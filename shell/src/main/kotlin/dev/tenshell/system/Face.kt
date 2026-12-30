@@ -120,7 +120,7 @@ class Face(context: Context) : View(context) {
         val i = CalendarContract.Instances.BEGIN; val e = CalendarContract.Instances.END
         CalendarContract.Instances.query(context.contentResolver, arrayOf(i, e, CalendarContract.Instances.ALL_DAY), now, end).use { c ->
             var best = longArrayOf(Long.MAX_VALUE, 0)
-            while (c.moveToNext()) if (c.getInt(2) == 0 && c.getLong(0) > now && c.getLong(0) < best[0]) best = longArrayOf(c.getLong(0), c.getLong(1))
+            while (c?.moveToNext() == true) if (c.getInt(2) == 0 && c.getLong(0) > now && c.getLong(0) < best[0]) best = longArrayOf(c.getLong(0), c.getLong(1))
             if (best[0] == Long.MAX_VALUE) return null
             val min = ((best[1] - best[0]) / 60000).toInt(); val (t, h) = Bar.clock(context, best[0])
             val long = listOfNotNull(if (min >= 60) "${min / 60} hr" else null, if (min % 60 > 0) "${min % 60} min" else null).joinToString(" ")

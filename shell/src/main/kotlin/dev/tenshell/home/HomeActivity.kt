@@ -48,7 +48,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
             finish(); return
         }
         window.setDecorFitsSystemWindows(false)
-        Look.load(this); dev.tenshell.mail.Post.start(this)
+        Look.load(this); Look.paper(this); dev.tenshell.mail.Post.start(this)
         val list = HubPage(this)
         pages = Pages(this, list, true); pages.out = { home.back() }
         home = HomeView(this); home.toHub = { at -> if (at) { pages.requestFocus(); pages.top.seen() } else { pages.hideKeys(); home.requestFocus() } }

@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.MONITOR_INPUT" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.MANAGE_ACTIVITY_TASKS" />
     <uses-permission android:name="android.permission.START_TASKS_FROM_RECENTS" />
     <uses-permission android:name="android.permission.REMOVE_TASKS" />
@@ -291,6 +292,7 @@
 
         <activity
             android:name=".system.Unlock"
+            android:directBootAware="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="dev.tenshell.unlock"

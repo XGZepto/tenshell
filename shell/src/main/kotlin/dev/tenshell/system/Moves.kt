@@ -163,7 +163,8 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val app = info.changes.firstOrNull { it.mode in OUT && it.taskInfo.isApp() }
         info.changes.firstOrNull { it.taskInfo?.activityType == WindowConfiguration.ACTIVITY_TYPE_HOME }?.let { start.show(it.leash).setAlpha(it.leash, 1f) }
         val leash = app?.leash
-        if (leash == null || home == null) { start.show(main, done); return }
+        // What asked for the password, or stood in for home after a restart, is no app: home is simply there.
+        if (leash == null || home == null || app.taskInfo.isNothing()) { leash?.let { start.setAlpha(it, 0f) }; start.show(main, done); return }
         if (app.taskInfo.isCall() && info.type == WindowManager.TRANSIT_CLOSE) { start.setLayer(leash, 10_000).show(leash); window = fade(leash, start, false) { done(); home.rest() }; return }
         val id = app.taskInfo!!.taskId
         start.setLayer(leash, 10_000).show(leash).setAlpha(leash, 1f)
@@ -240,6 +241,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
 
     private fun pkg(t: ActivityManager.RunningTaskInfo) = Own.id(t.topActivity ?: t.baseIntent.component)
     private fun ActivityManager.RunningTaskInfo?.isCall() = this != null && (topActivity ?: baseIntent.component)?.className == CallActivity::class.java.name
+    private fun ActivityManager.RunningTaskInfo?.isNothing() = (this?.topActivity ?: this?.baseIntent?.component)?.className.let { it == Unlock::class.java.name || it?.endsWith(".FallbackHome") == true }
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
     companion object {

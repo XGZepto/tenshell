@@ -77,6 +77,15 @@ object Look {
     fun line(c: Canvas, y0: Float, y1: Float, wide: Float = 720f) = c.drawRect(0f, y0, wide, y1, under)
     private val under = Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 720f, 0f, FOCUS, ACCENT, android.graphics.Shader.TileMode.CLAMP) }
 
+    /** Android's own wallpaper is ours too: it is what shows before home stands, and behind some apps. */
+    fun paper(context: Context) = Thread {
+        val file = File("$ORIGINALS/wallpaper.png"); val now = file.lastModified(); val kept = context.getSharedPreferences("look", 0)
+        if (kept.getLong("paper", -1) == now) return@Thread
+        val m = android.app.WallpaperManager.getInstance(context)
+        try { if (file.canRead()) file.inputStream().use { m.setStream(it) } else m.setBitmap(Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }); kept.edit().putLong("paper", now).apply() }
+        catch (e: java.io.IOException) { android.util.Log.w("TenShell", "wallpaper: $e") }
+    }.start()
+
     private fun picture(name: String): Bitmap? = File("$ORIGINALS/$name.png").let {
         if (it.canRead()) BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }) else null
     }

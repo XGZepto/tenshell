@@ -23,6 +23,7 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
+import dev.tenshell.home.HomeActivity
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
 import kotlin.math.abs
@@ -35,7 +36,7 @@ import kotlin.math.abs
 class Cover(context: Context, private val status: Status) : FrameLayout(context) {
     private val guard = context.getSystemService(KeyguardManager::class.java)
     private val shader = RuntimeShader(SUNRISE)
-    private val pad: Pad = Pad(context, { kind, word -> if (kind == Pad.OTHER) { shape = true; up(false) } else pass.told(word) }, { pass.refused(it) })
+    private val pad: Pad = Pad(context, { kind, word -> if (kind == Pad.OTHER) aside() else { if (kind != Pad.NONE) removeCallbacks(lost); pass.told(word) } }, { pass.refused(it) })
     private val pass: Pass = Pass(context, pad, { back() }, { help() })
     private val face = Face(context)
     private val hint = Hint(context)
@@ -48,8 +49,10 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private var asking = false
     /** No password: Android's lock may be gone already, the cover goes when the light is through. */
     private var leaving = false
-    /** A pattern can't be typed: Android's own page is on. */
+    /** A pattern can't be typed, and a pad that can't be reached must not shut anyone out: Android's own lock is on, until the screen goes off. */
     private var shape = false
+    private val lost = Runnable { Log.w(TAG, "no pad"); aside() }
+    private fun aside() { removeCallbacks(lost); up(false); shape = true }
 
     private val ticks = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -74,23 +77,30 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     /** All as it is when the screen goes on. */
     private fun rest() {
-        move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
+        removeCallbacks(lost); move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
         face.rest(); hint.rest(); bedside.rest(); pass.page = 0f; pass.visibility = GONE; pass.fresh(); face.visibility = VISIBLE; rise(0f)
     }
 
     /** SystemUI's word on Android's lock: shown, under another window (a call, an alarm, the camera), or asking for the PIN. */
     fun lock(showing: Boolean, covered: Boolean, pin: Boolean) {
         when {
-            !showing -> { if (asking || !leaving) up(false); leaving = false }
+            !showing -> { if (asking || !leaving) open(0); leaving = false }
             covered -> up(false)
-            shape -> if (!pin) { rest(); up(true) }
+            shape -> {}
             !leaving -> { up(true); if (pin && asking) pad.look() }
         }
     }
 
+    /** After a restart home is only being made: the cover stays until it stands. */
+    private fun open(n: Int) {
+        val made = HomeActivity.view?.isAttachedToWindow == true
+        if (up && !made && n < 60) postDelayed({ if (!guard.isKeyguardLocked) open(n + 1) }, 50)
+        else if (up && n > 0) postDelayed({ if (!guard.isKeyguardLocked) up(false) }, 150) else up(false)
+    }
+
     private fun up(on: Boolean) {
         if (on == up) return
-        if (on) rest() else bedside.rest()
+        if (on) rest() else { removeCallbacks(lost); bedside.rest() }
         visibility = if (on) VISIBLE else GONE
         window.keys = on
         if (on) { face.notes(); face.look(); top.look() }
@@ -127,7 +137,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private fun end(open: Boolean, then: PendingIntent? = null, page: Intent? = null) {
         move?.cancel(); val from = lift
-        if (open && guard.isDeviceLocked) { asking = true; window.tall = 719 /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true }
+        if (open && guard.isDeviceLocked) { asking = true; window.tall = 719 /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true; postDelayed(lost, 4000) }
         move = ValueAnimator.ofFloat(from, if (open) 1f else 0f).apply {
             duration = if (open) 300 else 200; interpolator = LinearInterpolator()
             addUpdateListener { rise(it.animatedValue as Float); if (open && !asking) top.alpha = 1 - it.animatedFraction }
