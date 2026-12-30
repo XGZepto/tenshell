@@ -9,4 +9,6 @@
     <dimen name="ongoing_appops_chip_min_width">40px</dimen>
     <!-- No bubble for what was copied, no card for a screenshot: it flashes and is kept, as on a BlackBerry. -->
     <dimen name="overlay_action_container_minimum_edge_spacing">800px</dimen>
+    <!-- Its buttons, out of the screen. -->
+    <dimen name="global_actions_lite_padding">2000px</dimen>
 </resources>

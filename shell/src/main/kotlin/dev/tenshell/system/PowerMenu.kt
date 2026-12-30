@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.os.Binder
 import android.os.PowerManager
 import android.os.ServiceManager
+import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -60,6 +61,13 @@ class PowerMenu(context: Context) : View(context) {
         if (!held) return
         AppLift.work.execute { val down = keyDown(); post { if (!down) let() else if (held) postDelayed(::watch, 80) } }
     }
+
+    /** Whether it is the power menu that Android opens: it says so a moment before the window is there. */
+    fun asked(): Boolean = try {
+        val end = SystemClock.uptimeMillis() + 500; var found = false
+        while (!found && SystemClock.uptimeMillis() < end) { found = String(TransferPipe.dumpAsync(ServiceManager.getService("input"))).contains(" GlobalActionsDialogLite"); if (!found) SystemClock.sleep(8) }
+        found
+    } catch (e: Exception) { Log.w(TAG, "windows: $e"); false }
 
     private fun keyDown(): Boolean = try {
         String(TransferPipe.dumpAsync(ServiceManager.getService("input"))).lineSequence().any { it.contains("KeyDowns:") && !it.contains("KeyDowns: 0") }

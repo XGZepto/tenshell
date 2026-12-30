@@ -38,8 +38,10 @@ class ShellService : Service() {
         override fun powerMenu(shown: Boolean) {
             if (shown == android) return
             android = shown
-            // Ours goes over Android's, which then closes.
-            if (shown) main.post { power?.show(); sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS).putExtra("reason", "power")) }
+            // Android says so of every window of its own; ours goes over the power menu alone, which then closes.
+            if (shown) AppLift.work.execute {
+                if (power?.asked() == true) main.post { power?.show(); sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS).putExtra("reason", "power")) }
+            }
         }
     }
 
