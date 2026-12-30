@@ -38,6 +38,11 @@ class AppLift(private val context: Context, private val main: Handler, private v
         app = apps.firstOrNull { it.mode == RemoteAnimationTarget.MODE_CLOSING }
         Log.i(TAG, "app in hand ${SystemClock.uptimeMillis() - began} ms after asking, ${apps.size} targets")
         if (app == null) { finish(false); return }
+        // Home is handed over hidden, for its launcher to bring in: under a lifted app it simply stands there.
+        SurfaceControl.Transaction().use { t ->
+            apps.filter { it.mode == RemoteAnimationTarget.MODE_OPENING }.forEach { t.setAlpha(it.leash, 1f).show(it.leash) }
+            t.apply()
+        }
         if (taken) place()
         ending?.invoke()
     }
