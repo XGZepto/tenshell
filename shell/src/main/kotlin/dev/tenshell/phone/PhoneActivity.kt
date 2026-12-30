@@ -18,13 +18,17 @@ import dev.tenshell.people.Person
 /** Phone. */
 class PhoneActivity : AppActivity() {
     private lateinit var page: PhonePage
+    /** While a call is up the Phone is that call, unless one more is to be made. */
+    override fun onResume() { super.onResume(); if (Lines.front != null && !Lines.adding) Lines.show(this) }
+    override fun onStop() { super.onStop(); Lines.adding = false }
     override fun first() = PhonePage(this).also { page = it }
     override fun asked(i: Intent) {
         val d = i.data
         when {
-            d?.scheme == "tel" -> { pages.drop(page); page.dial(Uri.decode(d.schemeSpecificPart)) }
+            d?.scheme == "tel" -> { if (Lines.front != null) Lines.adding = true; pages.drop(page); page.dial(Uri.decode(d.schemeSpecificPart)) }
             d?.scheme == "voicemail" -> Dial.voicemail(this)
             i.action == Intent.ACTION_DIAL -> { pages.drop(page); page.turn(PhonePage.PAD) }
+            i.action == Intent.ACTION_CALL_BUTTON -> { pages.drop(page); page.turn(PhonePage.CALLS) }
             i.action == Intent.ACTION_VIEW && i.type == CallLog.Calls.CONTENT_TYPE -> { pages.drop(page); page.turn(PhonePage.CALLS) }
         }
     }

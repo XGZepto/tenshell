@@ -127,7 +127,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
 
     private val ops = context.getSystemService(AppOpsManager::class.java)
     private val using = HashSet<String>()
-    private val uses = AppOpsManager.OnOpActiveChangedListener { op, uid, pkg, active -> main.post { val k = "$op $uid $pkg"; if (active) using += k else using -= k; val now = using.map { it.substringBefore(' ') }.toSet().size; if (watched != now) { watched = now; changed() } } }
+    private val uses = AppOpsManager.OnOpActiveChangedListener { op, uid, pkg, active -> main.post { val k = "$op $uid $pkg"; if (active) using += k else using -= k; val now = using.map { it.substringBefore(' ').replace("phone_call_microphone", "record_audio") }.toSet().size; if (watched != now) { watched = now; changed() } } }
 
     init {
         val f = IntentFilter().apply {
@@ -145,7 +145,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
             light = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
             cameras.registerTorchCallback(torches, main)
         }
-        safely("ops") { ops.startWatchingActive(arrayOf(AppOpsManager.OPSTR_CAMERA, AppOpsManager.OPSTR_RECORD_AUDIO), context.mainExecutor, uses) }
+        safely("ops") { ops.startWatchingActive(arrayOf(AppOpsManager.OPSTR_CAMERA, AppOpsManager.OPSTR_RECORD_AUDIO, AppOpsManager.OPSTR_PHONE_CALL_MICROPHONE), context.mainExecutor, uses) }
         read()
     }
 

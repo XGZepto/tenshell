@@ -9,6 +9,7 @@ import android.view.KeyEvent
 import dev.tenshell.home.HomeActivity
 import dev.tenshell.kit.Act
 import dev.tenshell.phone.Dial
+import dev.tenshell.phone.Lines
 import dev.tenshell.kit.Band
 import dev.tenshell.kit.Desk
 import dev.tenshell.kit.Entry
@@ -63,7 +64,8 @@ class HubPage(context: Context) : ListPage(context) {
         val out = ArrayList<Row>(); var day = ""
         val format = DateFormat.getBestDateTimePattern(resources.configuration.locales[0], "EEEEdMMMMyyyy"); val hour = DateFormat.getTimeFormat(context)
         val on = if (searching || files) emptyList() else if (view == "notes") items.going else if (view == "hub") items.going.filter { it.moves } else emptyList()
-        if (on.isNotEmpty()) { out += Band("Ongoing"); out += on }
+        val call = Lines.front != null && !searching && !files && view == "hub"
+        if (on.isNotEmpty() || call) { out += Band("Ongoing"); if (call) out += OnCall(context); out += on }
         for (i in all) {
             val d = DateFormat.format(format, Date(i.time)).toString()
             if (d != day) { val at = i.time; out += Band(d) { bandActs(d, at) }; day = d }

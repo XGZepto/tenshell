@@ -13,6 +13,7 @@ import android.provider.ContactsContract
 import android.provider.Telephony
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import dev.tenshell.phone.Lines
 import dev.tenshell.system.TAG
 import java.util.concurrent.Executors
 
@@ -54,6 +55,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     /** What goes on now. */
     var going = listOf<Going>(); private set
+    private var call: Any? = null
     private val desk = Executors.newSingleThreadExecutor()
     private val load = Runnable { desk.execute { val list = read(); val on = part("going") { Notices.going().sortedBy { it.key }.map { Going(context, it) } }; main.post { all = list; going = on; changed() } } }
 
@@ -62,6 +64,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
         for (uri in listOf(Telephony.MmsSms.CONTENT_URI, CallLog.Calls.CONTENT_URI, ContactsContract.Contacts.CONTENT_URI))
             context.contentResolver.registerContentObserver(uri, true, watch)
         Notices.changed += ::soon
+        Lines.heard += { val now = Lines.front?.let { c -> Triple(c, Lines.held, Lines.talking) }; if (now != call) { call = now; changed() } }
         soon()
     }
 

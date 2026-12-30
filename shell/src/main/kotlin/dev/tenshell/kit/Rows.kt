@@ -110,7 +110,7 @@ object Type {
     }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
     /** Head and shoulders in a square of 1. */
-    private val someone = android.graphics.Path().apply {
+    val someone = android.graphics.Path().apply {
         moveTo(.5f, .1f); cubicTo(.65f, .1f, .7f, .21f, .7f, .36f); cubicTo(.7f, .52f, .59f, .64f, .5f, .64f); cubicTo(.41f, .64f, .3f, .52f, .3f, .36f); cubicTo(.3f, .21f, .35f, .1f, .5f, .1f); close()
         moveTo(.06f, .94f); cubicTo(.08f, .83f, .12f, .79f, .2f, .76f); lineTo(.38f, .67f); lineTo(.5f, .75f); lineTo(.62f, .67f); lineTo(.8f, .76f); cubicTo(.88f, .79f, .92f, .83f, .94f, .94f); close()
     }

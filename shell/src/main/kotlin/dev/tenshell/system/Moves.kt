@@ -145,8 +145,11 @@ class Moves(private val context: Context, private val shell: IBinder) {
             from.towards(Pose.FULL, k).put(id, leash, x)
             foot?.put(x, Pose.last!!.height, 1 - ms / 50f)
             if (before == null) home.leaving(ms)
-        }) { foot?.close(); done(); home.rest(); main.postDelayed({ homeUnder(id) }, 50) }
+        }) { seen(leash); foot?.close(); done(); home.rest(); main.postDelayed({ homeUnder(id) }, 50) }
     }
+
+    /** Cut off before it was to be seen, a window would stay clear for good, and Android gives a clear window no keys. */
+    private fun seen(leash: SurfaceControl) { if (leash.isValid) SurfaceControl.Transaction().use { it.setAlpha(leash, 1f).apply() } }
 
     private fun leave(info: TransitionInfo, start: SurfaceControl.Transaction, done: () -> Unit) {
         window?.cut()
@@ -211,7 +214,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
             val leash = top?.leash ?: under?.leash
             if (leash == null) { start.apply(); done(); return }
             start.setLayer(leash, 10_000)
-            page = Move(pages, 150f, start, { ms, x -> (ms / 150f).coerceAtMost(1f).let { x.setAlpha(leash, if (back) 1 - it else it) } }) { done() }
+            page = Move(pages, 150f, start, { ms, x -> (ms / 150f).coerceAtMost(1f).let { x.setAlpha(leash, if (back) 1 - it else it) } }) { if (!back) seen(leash); done() }
             return
         }
         val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -223,7 +226,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         page = Move(pages, ms, start, { t, x ->
             val k = Swipe.outCubic((t / ms).coerceAtMost(1f)); val at = Swipe.SCREEN * if (back) k else 1 - k
             x.setPosition(top.leash, at, 0f).setAlpha(under.leash, .3f + .7f * at / Swipe.SCREEN)
-        }) { SurfaceControl.Transaction().use { it.remove(ground).apply() }; done() }
+        }) { SurfaceControl.Transaction().use { it.remove(ground).apply() }; seen(if (back) under.leash else top.leash); done() }
     }
 
     private fun TransitionInfo.offset(c: TransitionInfo.Change) = getRoot(0).offset.takeIf { c.parent == null } ?: android.graphics.Point(c.endAbsBounds.left - c.endRelOffset.x, c.endAbsBounds.top - c.endRelOffset.y)

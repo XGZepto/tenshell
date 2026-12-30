@@ -19,6 +19,7 @@
         <permission name="android.permission.DUMP" />
         <permission name="android.permission.WATCH_APPOPS" />
         <permission name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" />
+        <permission name="android.permission.TURN_SCREEN_ON" />
     </privapp-permissions>
     <hidden-api-whitelisted-app package="dev.tenshell" />
 </permissions>

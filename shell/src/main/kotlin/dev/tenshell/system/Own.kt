@@ -7,7 +7,7 @@ import android.content.Context
 object Own {
     private const val US = "dev.tenshell"
     /** Android's apps that ours stand in for; their pictures are ours too. */
-    private val INSTEAD = mapOf("MessagesActivity" to "com.android.messaging", "PhoneActivity" to "com.android.dialer", "ContactsActivity" to "com.android.contacts", "MailActivity" to "mail")
+    private val INSTEAD = mapOf("MessagesActivity" to "com.android.messaging", "PhoneActivity" to "com.android.dialer", "CallActivity" to "com.android.dialer", "ContactsActivity" to "com.android.contacts", "MailActivity" to "mail")
     fun id(c: ComponentName?): String = c?.let { if (it.packageName == US) US + "/" + it.className.substringAfterLast('.') else it.packageName } ?: ""
     fun app(id: String) = id.startsWith("$US/") && id != "$US/HomeActivity" && id != "$US/Unlock"
     fun picture(id: String) = INSTEAD[id.substringAfter('/')] ?: id

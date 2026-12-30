@@ -118,7 +118,7 @@ class HomeView(context: Context) : View(context) {
         if (slip.at > slip.end) slip.to(slip.end)
         if (lit >= frames.size && on == On.FRAMES) lit = frames.size - 1
     }
-    private fun dressed(f: Frame) { if (f.icon == null) f.icon = apps.firstOrNull { Own.id(it.info.componentName) == f.packageName }?.icon }
+    private fun dressed(f: Frame) { if (f.icon == null) f.icon = apps.firstOrNull { Own.id(it.info.componentName) == f.packageName.replace("CallActivity", "PhoneActivity") }?.icon }
     private var recent = listOf<Int>()
     private val slip = Scroll()
 

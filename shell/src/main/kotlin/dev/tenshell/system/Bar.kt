@@ -116,6 +116,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
             if (percent > 0f) { digits.alpha = (percent * 255).toInt(); sign.alpha = digits.alpha; val t = "${s.level}"; c.drawText(t, 10f, 30f, digits); c.drawText("%", 11f + digits.measureText(t), 30f, sign) }
             if (percent < 1f) { val n = if (percent > 0f) c.saveLayerAlpha(0f, 0f, 70f, 40f, ((1 - percent) * 255).toInt()) else c.save(); battery(c, s, light); c.restoreToCount(n) }
             var x = 92f
+            if (dev.tenshell.phone.Lines.front != null && !dev.tenshell.phone.CallActivity.front) { Look.icon(c, "phone-fill", x, 20f, 32f, 0xFF779933.toInt()); x += 36f }
             fun mark(name: String) { Look.icon(c, name, x, 20f, 32f, INK); x += 36f }
             if (s.airplane) mark("airplane-tilt-fill")
             if (s.alarm != 0L) mark("alarm-fill")

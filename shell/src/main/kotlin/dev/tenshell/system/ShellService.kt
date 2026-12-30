@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import dev.tenshell.phone.Lines
 import dev.tenshell.ui.Look
 
 /** SystemUI's side door to us: through it we hold the edges, the app in front, the bar and the lock screen's face. */
@@ -50,13 +51,18 @@ class ShellService : Service() {
         val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.invalidate() }
         status = s
         bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this); reminder = Reminder(this).also { it.look() }; Lamp.open(this)
+        Lines.heard += calls
         top = TopEdge(sheet!!) { cover?.up != true }
         getSystemService(StatusBarManager::class.java).disable(
             StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS or StatusBarManager.DISABLE_ONGOING_CALL_CHIP,
         )
     }
 
+    private var busy = false
+    private val calls: () -> Unit = { bar?.invalidate(); val now = Lines.ringing != null || dev.tenshell.phone.CallActivity.front; if (now != busy) { busy = now; reminder?.look() } }
+
     private fun undress() {
+        Lines.heard -= calls
         top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); reminder?.close(); Lamp.close(this); status?.close()
         top = null; bar = null; sheet = null; cover = null; power = null; preview = null; reminder = null; status = null
     }

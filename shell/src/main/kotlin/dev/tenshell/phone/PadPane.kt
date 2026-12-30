@@ -284,7 +284,7 @@ class PadPane(context: Context) : Page(context) {
     }
     override fun left() { removeCallbacks(hold); pressed = -1; lit = -1 }
 
-    private companion object {
+    companion object {
         const val BAND = 153f; const val KEYS = 172f; const val KEY = 86f; const val CALL = 522f
         const val CALLKEY = 12; const val BACK = 13; const val FIELD = 14; const val ADD = 15; const val SHADE = 16; const val MATCH = 20
         const val DIGITS = "123456789*0#"

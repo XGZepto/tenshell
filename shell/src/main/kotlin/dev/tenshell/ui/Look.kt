@@ -80,7 +80,7 @@ object Look {
             ink.colorFilter = null
             return
         }
-        val path = Icons.path(name) ?: return
+        val path = Icons.path(name) ?: Icons.path(name.removeSuffix("-fill")) ?: return
         ink.color = color; ink.alpha = (Color.alpha(color) * alpha).toInt()
         c.save(); c.translate(x - size / 2, y - size / 2); c.scale(size / 256f, size / 256f)
         c.drawPath(path, ink); c.restore()

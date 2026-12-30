@@ -21,6 +21,8 @@ import dev.tenshell.hub.AppTalk
 import dev.tenshell.hub.Notices
 import dev.tenshell.kit.Desk
 import dev.tenshell.kit.Glide
+import dev.tenshell.phone.CallActivity
+import dev.tenshell.phone.Lines
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
 import java.util.Date
@@ -61,7 +63,8 @@ class Reminder(context: Context) : View(context) {
     }
     private fun settle(list: List<Due>) {
         // On a locked phone only an alarm speaks up; the rest waits for the unlock.
-        val now = if (ShellService.cover?.up == true) list.filter { it.alarm } else list
+        // A call comes before them all.
+        val now = if (Lines.ringing != null || CallActivity.front) emptyList() else if (ShellService.cover?.up == true) list.filter { it.alarm } else list
         val was = all; all = now.sortedBy { if (it.alarm) 0L else it.start }
         if (all.none { it.n.key == choosing?.n?.key }) choosing = null
         if (all.size < 2 || all.none { it.n.key == open }) open = null
