@@ -26,6 +26,7 @@ import android.widget.FrameLayout
 import dev.tenshell.home.HomeActivity
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
+import dev.tenshell.ui.loud
 import kotlin.math.abs
 
 /**
@@ -74,6 +75,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     fun notes() = face.notes()
     /** The battery or a radio changed. */
     fun changed() = top.invalidate()
+    fun played() = face.invalidate()
 
     /** All as it is when the screen goes on. */
     private fun rest() {
@@ -251,8 +253,9 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private var armed = 0L
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
-    override fun onKeyUp(code: Int, e: KeyEvent): Boolean { if (face.holding && code == KeyEvent.KEYCODE_DPAD_CENTER) { hold(false); hint.show() }; return true }
+    override fun onKeyUp(code: Int, e: KeyEvent): Boolean { if (loud(code)) return false; if (face.holding && code == KeyEvent.KEYCODE_DPAD_CENTER) { hold(false); hint.show() }; return true }
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (loud(code)) return false
         if (bedside.on) { if (e.repeatCount == 0 && !bedside.touched() && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_CALL || code == KeyEvent.KEYCODE_ENDCALL)) bedside.end(false); return true }
         if (asking) return if (pass.page >= 1f) pass.key(code, e) else true
         when (code) {

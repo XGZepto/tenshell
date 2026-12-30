@@ -17,6 +17,7 @@ import android.view.animation.LinearInterpolator
 import dev.tenshell.kit.Glide
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
+import dev.tenshell.ui.loud
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -202,6 +203,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (loud(code)) return false
         val last = tiles.size * 2 - 1
         if (keyed) {
             when (code) {

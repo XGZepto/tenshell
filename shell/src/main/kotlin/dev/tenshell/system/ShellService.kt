@@ -18,7 +18,6 @@ class ShellService : Service() {
     private var side: CardEdge? = null
     private var moves: Moves? = null
     private var status: Status? = null
-    private var power: PowerMenu? = null
 
     private val proxy = object : LauncherProxy() {
         override fun connected(recents: RecentTasks?, transitions: IBinder?) {
@@ -29,7 +28,7 @@ class ShellService : Service() {
                 edge?.close()
                 edge = recents?.let { BottomEdge(this@ShellService, it) }
                 side?.close(); side = recents?.let { CardEdge(this@ShellService, it) }
-                dress()
+                dress(); volume?.take()
             }
         }
 
@@ -50,7 +49,8 @@ class ShellService : Service() {
         Look.load(this)
         val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.changed() }
         status = s
-        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); preview = Preview(this); reminder = Reminder(this).also { it.look() }; power = PowerMenu(this); Lamp.open(this)
+        playing = Playing(this).also { it.heard += tunes }
+        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); preview = Preview(this); reminder = Reminder(this).also { it.look() }; volume = Volume(this, playing!!); power = PowerMenu(this); Lamp.open(this)
         Lines.heard += calls
         top = TopEdge { cover?.takeIf { it.up }.let { if (it != null) it.night() else sheet?.takeIf { s -> !s.open } } }
         getSystemService(StatusBarManager::class.java).disable(
@@ -58,13 +58,14 @@ class ShellService : Service() {
         )
     }
 
+    private val tunes: () -> Unit = { cover?.takeIf { it.up }?.played() }
     private var busy = false
     private val calls: () -> Unit = { bar?.invalidate(); val now = Lines.ringing != null || dev.tenshell.phone.CallActivity.front; if (now != busy) { busy = now; reminder?.look() } }
 
     private fun undress() {
         Lines.heard -= calls
-        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); reminder?.close(); Lamp.close(this); status?.close()
-        top = null; bar = null; sheet = null; cover = null; power = null; preview = null; reminder = null; status = null
+        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); volume?.close(); playing?.close(); reminder?.close(); Lamp.close(this); status?.close()
+        top = null; bar = null; sheet = null; cover = null; power = null; preview = null; volume = null; playing = null; reminder = null; status = null
     }
 
     override fun onBind(intent: Intent): IBinder = proxy
@@ -77,5 +78,8 @@ class ShellService : Service() {
         var cover: Cover? = null; private set
         var preview: Preview? = null; private set
         var reminder: Reminder? = null; private set
+        var playing: Playing? = null; private set
+        var volume: Volume? = null; private set
+        var power: PowerMenu? = null; private set
     }
 }

@@ -3,7 +3,6 @@ package dev.tenshell.system
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
 import android.app.Notification
-import android.content.ComponentName
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -13,10 +12,6 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.os.SystemClock
 import android.provider.CalendarContract
 import android.provider.Settings
@@ -100,24 +95,18 @@ class Face(context: Context) : View(context) {
     // ---- the next event, and the music
 
     private var event: List<String>? = null
-    var music: MediaController? = null; private set
+    private val playing get() = ShellService.playing
+    val music get() = playing?.now != null
 
     /** Asked each minute and when the screen comes on. */
     fun look() {
         Desk.work.execute {
             val next = try { nextEvent() } catch (e: Exception) { Log.w(TAG, "event: $e"); null }
-            val plays = try { context.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(context, Notices::class.java)).firstOrNull { it.playbackState?.state.let { s -> s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_PAUSED || s == PlaybackState.STATE_BUFFERING } && it.metadata != null } } catch (e: Exception) { null }
             post {
                 event = next
-                if (plays?.sessionToken != music?.sessionToken) { music?.unregisterCallback(tune); music = plays; plays?.registerCallback(tune) }
                 invalidate()
             }
         }
-    }
-    private val tune = object : MediaController.Callback() {
-        override fun onPlaybackStateChanged(s: PlaybackState?) { if (s == null || s.state == PlaybackState.STATE_STOPPED || s.state == PlaybackState.STATE_NONE) look() else invalidate() }
-        override fun onMetadataChanged(m: MediaMetadata?) = invalidate()
-        override fun onSessionDestroyed() = look()
     }
 
     private fun nextEvent(): List<String>? {
@@ -136,8 +125,8 @@ class Face(context: Context) : View(context) {
     }
 
     /** Previous, play or pause, next: 0, 1, 2 under the finger. */
-    fun playAt(x: Float, y: Float): Int? = if (music == null || shown != null || y !in 408f..492f) null else (0..2).firstOrNull { x in PLAY + it * 88f - 44f..PLAY + it * 88f + 44f }
-    fun play(n: Int) = music?.transportControls?.run { when (n) { 0 -> skipToPrevious(); 2 -> skipToNext(); else -> if (music?.playbackState?.state == PlaybackState.STATE_PLAYING) pause() else play() } }
+    fun playAt(x: Float, y: Float): Int? = if (!music || shown != null || y !in 408f..492f) null else (0..2).firstOrNull { x in PLAY + it * 88f - 44f..PLAY + it * 88f + 44f }
+    fun play(n: Int) { when (n) { 0 -> playing?.back(); 2 -> playing?.next(); else -> playing?.turn() } }
 
     // ---- the trackpad: icons, their messages (100 on), the music (200 on), the camera
 
@@ -145,7 +134,7 @@ class Face(context: Context) : View(context) {
         set(n) { if (field != n) { field = n; invalidate() } }
     /** One step with the trackpad; false where there is nothing further. */
     fun step(dx: Int, dy: Int) {
-        val icons = groups.indices.toList(); val texts = if (shown != null) rows.indices.map { 100 + it } else emptyList(); val plays = if (music != null && shown == null) listOf(200, 201, 202) else emptyList()
+        val icons = groups.indices.toList(); val texts = if (shown != null) rows.indices.map { 100 + it } else emptyList(); val plays = if (music && shown == null) listOf(200, 201, 202) else emptyList()
         at = when {
             at == NONE -> icons.firstOrNull() ?: plays.getOrNull(1) ?: CAMERA
             at == CAMERA -> if (dy < 0 || dx < 0) plays.lastOrNull() ?: texts.lastOrNull() ?: icons.lastOrNull() ?: CAMERA else CAMERA
@@ -258,11 +247,11 @@ class Face(context: Context) : View(context) {
 
     /** Beside the icons: the music with its keys, else the next event. */
     private fun beside(c: Canvas) {
-        val m = music?.metadata
+        val m = playing?.takeIf { it.now != null }
         if (m != null) {
-            c.drawText(Look.short((m.getString(MediaMetadata.METADATA_KEY_TITLE) ?: m.description?.title ?: "").toString(), head, 552f).toString(), 152f, 355f, head)
-            c.drawText(Look.short((m.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: m.description?.subtitle ?: "").toString(), plain, 552f).toString(), 152f, 391f, plain)
-            val on = music?.playbackState?.state == PlaybackState.STATE_PLAYING
+            c.drawText(Look.short(m.title, head, 552f).toString(), 152f, 355f, head)
+            c.drawText(Look.short(m.artist, plain, 552f).toString(), 152f, 391f, plain)
+            val on = m.on
             for (n in 0..2) {
                 val x = PLAY + n * 88f
                 if (at == 200 + n) { fill.color = Look.FOCUS; c.drawRect(x - 42f, 408f, x + 42f, 492f, fill) }

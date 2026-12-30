@@ -15,7 +15,7 @@ import dev.tenshell.ui.Look
 import kotlin.math.max
 
 /** BB10's card with a question, white in both themes. */
-class Dialog(context: Context, private val pages: Pages) : View(context) {
+class Dialog(context: Context) : View(context) {
     private var title = ""; private var text: StaticLayout? = null
     private var acts = listOf<Act>(); private var lit = -1; private var pressed = -1
     var up = false; private set

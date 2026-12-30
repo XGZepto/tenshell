@@ -57,7 +57,7 @@ class Preview(context: Context) : FrameLayout(context) {
     private val shade = Paint()
 
     // The BlackBerry key, while the band is out, gives it the trackpad.
-    private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (n != null) { awhile(); lit = if (canReply) 1 else 2; window.keys = true; requestFocus(); invalidate() } } }
+    private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (n != null && ShellService.volume?.visibility != VISIBLE) { awhile(); lit = if (canReply) 1 else 2; window.keys = true; requestFocus(); invalidate() } } }
 
     init {
         visibility = GONE; setWillNotDraw(false); isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; descendantFocusability = FOCUS_BEFORE_DESCENDANTS
@@ -92,7 +92,7 @@ class Preview(context: Context) : FrameLayout(context) {
     private fun stay() = removeCallbacks(out)
     private fun awhile() { stay(); if (!replying) postDelayed(out, 5000) }
     private fun hide() { stay(); removeCallbacks(turn); replying = false; n = null; visibility = GONE; window.keys = false; band(false); field.fill("") }
-    private fun band(up: Boolean) = context.sendBroadcast(Intent(Keys.BAND_UP).setPackage(context.packageName).putExtra("up", up).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+    private fun band(up: Boolean) = Band.up(context, this, up)
     private fun size() { window.tall = BAND + SHADOW + if (replying) ROW + (if (hints.isEmpty()) 0 else CHIPS) else 0 }
 
     private fun open() {

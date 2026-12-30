@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.media.AudioManager
 import android.net.Uri
 import android.provider.CalendarContract
 import android.service.notification.StatusBarNotification
@@ -25,6 +26,7 @@ import dev.tenshell.phone.CallActivity
 import dev.tenshell.phone.Lines
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
+import dev.tenshell.ui.loud
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
@@ -233,6 +235,11 @@ class Reminder(context: Context) : View(context) {
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        // While it rings, the volume keys are for the alarm.
+        if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && all.any { (it.alarm || it.timer) && it.n.isOngoing }) {
+            context.getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_ALARM, if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return true
+        }
+        if (loud(code)) return false
         val here = zones.firstOrNull { it.name == lit }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {

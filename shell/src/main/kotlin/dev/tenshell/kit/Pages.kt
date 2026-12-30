@@ -16,6 +16,7 @@ import android.widget.FrameLayout
 import dev.tenshell.kit.Page.Companion.H
 import dev.tenshell.kit.Page.Companion.W
 import dev.tenshell.ui.early
+import dev.tenshell.ui.loud
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -33,7 +34,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     fun has(p: Page) = p in list
     fun before(p: Page): Page? = list.getOrNull(list.indexOf(p) - 1)
     val menu = Menu(context, this)
-    val dialog = Dialog(context, this)
+    val dialog = Dialog(context)
     val toast = Toast(context)
     /** Nothing left to leave: what Back does then. */
     var out: () -> Unit = {}
@@ -167,7 +168,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::key)
     override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
         val c = e.keyCode
-        if ((dialog.up || menu.up) && c != KeyEvent.KEYCODE_BACK && !KeyEvent.isMediaSessionKey(c) && c !in LOUD) { key(c, e); return true }
+        if ((dialog.up || menu.up) && c != KeyEvent.KEYCODE_BACK && !loud(c)) { key(c, e); return true }
         return super.dispatchKeyEventPreIme(e)
     }
 
@@ -202,5 +203,5 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     /** The theme changed. */
     fun restyle() { list.forEach { it.restyle() } }
 
-    private companion object { const val SLOP = 33f; val LOUD = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE) }
+    private companion object { const val SLOP = 33f }
 }
