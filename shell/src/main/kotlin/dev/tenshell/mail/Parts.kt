@@ -106,23 +106,27 @@ class Choice(private val label: String, private val list: List<String>, start: I
     private companion object { const val ROW = 80f; val name = Look.text(24f, Look.lightItalic, 0); val value = Look.text(31.7f, Look.regular, 0) }
 }
 
-/** BB10's switch, behind what it is for. */
+/** BB10's switch, behind what it is for: a pill of 96 x 56 px, its knob with a ring on it while off and a bar while on. */
 class Switch(private val words: String, start: Boolean, private val turned: (Boolean) -> Unit = {}) : Part() {
     var on = start; private set
-    private val glide: Glide = Glide(if (start) 1f else 0f) { form.invalidate() }
+    private val knob: Glide = Glide(if (start) 1f else 0f) { form.invalidate() }
+    private val tint: Glide = Glide(if (start) 1f else 0f) { form.invalidate() }
     override val tall = 88f
-    override val stops = listOf(Stop(0f, 720f, 0f, 86f, key = this) { on = !on; glide.go(if (on) 1f else 0f, 150f); turned(on) })
+    override val stops = listOf(Stop(0f, 720f, 0f, 86f, key = this) { on = !on; val to = if (on) 1f else 0f; knob.go(to, 215f); if (on) tint.go(to, 250f, ease = { 1 - (1 - it) * (1 - it) }) else tint.set(to); turned(on) })
     override fun draw(c: Canvas, y: Float) {
-        val p = form.paint; val lit = form.lights(this); val bright = form.colors.bright
-        if (lit) { p.color = Look.FOCUS; c.drawRect(0f, y, 720f, y + 86f, p) }
-        ink.color = if (lit) Color.WHITE else form.colors.text; val s = Look.short(words, ink, 520f); c.drawText(s, 0, s.length, 16f, y + 54f, ink)
-        val t = glide.at; val x = 572f; val top = y + 19f
-        p.color = Look.mix(if (bright) 0xFFCCCCCC.toInt() else 0xFF4B4B4B.toInt(), Look.ACCENT, t); c.drawRoundRect(x, top, x + 132f, top + 48f, 4f, 4f, p)
-        word.color = Look.fade(Color.WHITE, t); c.drawText("On", x + 34f, top + 33f, word); word.color = Look.fade(if (bright) 0xFF4B4B4B.toInt() else Color.WHITE, 1f - t); c.drawText("Off", x + 98f, top + 33f, word)
-        val k = x + 2f + 64f * t; p.color = if (bright) Color.WHITE else 0xFFE6E6E6.toInt(); c.drawRoundRect(k, top + 2f, k + 64f, top + 46f, 4f, 4f, p); if (lit) { p.color = 0x330092CC; c.drawRoundRect(k, top + 2f, k + 64f, top + 46f, 4f, 4f, p) }
+        val p = form.paint; val lit = form.lights(this); val bright = form.colors.bright; val mid = y + 43f; val t = tint.at
+        ink.color = form.colors.text; val s = Look.short(words, ink, 560f); c.drawText(s, 0, s.length, 16f, y + 54f, ink)
+        // Under the trackpad the pill darkens and a halo lies round the knob.
+        p.color = Look.mix(if (bright) (if (lit) 0xFF909090 else 0xFFCCCCCC).toInt() else (if (lit) 0xFF383838 else 0xFF4A4A4A).toInt(), if (lit) DEEP else Look.ACCENT, t)
+        c.drawRoundRect(608f, mid - 28f, 704f, mid + 28f, 28f, 28f, p)
+        val x = 636f + 40f * knob.at
+        if (lit) { p.color = Look.fade(DEEP, .5f); c.drawCircle(x, mid, 41f, p) } else if (form.presses(this)) { p.color = if (bright) 0x26000000 else 0x26FFFFFF; c.drawCircle(x, mid, 41f, p) }
+        p.color = Color.WHITE; c.drawCircle(x, mid, 22f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Look.fade(0xFF989898.toInt(), 1f - t); c.drawCircle(x, mid, 7f, p); p.style = Paint.Style.FILL
+        p.color = Look.fade(Look.FOCUS, t); c.drawRect(x - 1f, mid - 8f, x + 1f, mid + 8f, p)
         p.color = form.colors.rule; c.drawRect(0f, y + 86f, 720f, y + 88f, p)
     }
-    private companion object { val ink = Look.text(31.7f, Look.regular, 0); val word = Look.text(24f, Look.semibold, 0, Paint.Align.CENTER) }
+    private companion object { val ink = Look.text(31.7f, Look.regular, 0); const val DEEP = 0xFF087099.toInt() }
 }
 
 /** A file that goes with the letter. [step]: how much of it is here, null when all is. */

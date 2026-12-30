@@ -1,0 +1,6 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack" android:paddingLeft="8px" android:paddingRight="8px">
+    <item><selector android:exitFadeDuration="250">
+        <item android:state_checked="true" android:drawable="@drawable/toggle_on" />
+        <item android:drawable="@drawable/toggle_off" />
+    </selector></item>
+</layer-list>

@@ -1,0 +1,4 @@
+<resources>
+    <!-- The palette is ours (look): SystemUI does not draw one from the wallpaper over it. -->
+    <bool name="flag_monet">false</bool>
+</resources>
