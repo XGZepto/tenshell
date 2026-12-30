@@ -18,7 +18,7 @@ class Tasks(private val context: Context) {
         ActivityTaskManager.getInstance().getRecentTasks(20, ActivityManager.RECENT_IGNORE_UNAVAILABLE, context.userId)
             .filter { it.baseIntent?.component?.packageName != context.packageName && (it.numActivities > 0 || known.any { f -> f.taskId == it.taskId }) }
             .mapNotNull { t ->
-                val pkg = (t.topActivity ?: t.baseIntent.component)?.packageName ?: return@mapNotNull null
+                val pkg = (t.baseIntent.component ?: t.topActivity)?.packageName ?: return@mapNotNull null
                 val name = try { context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString() } catch (e: Exception) { pkg }
                 Frame(t.taskId, name, pkg, known.firstOrNull { it.taskId == t.taskId }?.picture ?: picture(t.taskId))
             }

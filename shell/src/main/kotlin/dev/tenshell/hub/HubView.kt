@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import dev.tenshell.home.HomeActivity
+import dev.tenshell.system.Go
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.Scroll
@@ -297,7 +298,7 @@ class HubView(context: Context) : View(context) {
     }
 
     private fun open(i: HubItem) = i.open(null)
-    private fun compose() = context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
+    private fun compose() = context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")), Go.plain())
     private fun find() { search = ""; layout() }
 
     /** Back: out of the search, the panel, a single account; false when there is nothing left to leave. */

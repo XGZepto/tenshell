@@ -17,7 +17,7 @@ class Unlock : Activity() {
             override fun onDismissSucceeded() {
                 try {
                     intent.getParcelableExtra(THEN, PendingIntent::class.java)?.send()
-                    intent.getParcelableExtra(PAGE, Intent::class.java)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    intent.getParcelableExtra(PAGE, Intent::class.java)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) }
                 } catch (e: Exception) { Log.w(TAG, "after unlocking: $e") }
                 finish()
             }

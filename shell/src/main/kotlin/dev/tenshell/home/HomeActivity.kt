@@ -36,7 +36,7 @@ class HomeActivity : Activity() {
         window.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
         apps.registerCallback(changes)
         home.loadApps()
-        view = home
+        view = home; home.requestFocus()
         // Without this Back would end home itself.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!home.atHub || hub?.back() != true) home.back() }
     }

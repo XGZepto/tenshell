@@ -20,6 +20,7 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.animation.LinearInterpolator
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.early
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -182,7 +183,7 @@ class Sheet(context: Context, private val status: Status) : View(context) {
 
     private fun go(action: String) {
         hide(0f)
-        try { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Log.w(TAG, "open $action: $e") }
+        try { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "open $action: $e") }
     }
 
     private fun bright() { brightUntil = System.currentTimeMillis() + 4000; invalidate(); postDelayed(dimOut, 4000) }
@@ -192,6 +193,7 @@ class Sheet(context: Context, private val status: Status) : View(context) {
 
     // ---- the keys
 
+    override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         val last = tiles.size * 2 - 1
         when (code) {

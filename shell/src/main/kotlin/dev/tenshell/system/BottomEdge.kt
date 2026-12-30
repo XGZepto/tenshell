@@ -55,7 +55,7 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 onHome = HomeActivity.inFront
-                watching = lift?.running != true && ShellService.cover?.up != true && ShellService.sheet?.open != true
+                watching = y >= Swipe.SCREEN - Swipe.EDGE && lift?.running != true && ShellService.cover?.up != true && ShellService.sheet?.open != true
                 downY = y
                 speed.clear(); track(e)
             }

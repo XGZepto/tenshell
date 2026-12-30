@@ -17,6 +17,7 @@ import android.view.View
 import android.view.WindowManager
 import com.android.internal.os.TransferPipe
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.early
 
 /** While the power key is held it counts from three to turning off; let go, and it offers Cancel, Lock and Restart. */
 class PowerMenu(context: Context) : View(context) {
@@ -79,6 +80,7 @@ class PowerMenu(context: Context) : View(context) {
         return true
     }
 
+    override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         when (code) {
             KeyEvent.KEYCODE_BACK -> hide()

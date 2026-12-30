@@ -27,6 +27,7 @@ import android.view.WindowManager
 import android.view.animation.LinearInterpolator
 import dev.tenshell.hub.Notices
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.early
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -156,6 +157,7 @@ class Cover(context: Context, private val status: Status) : View(context) {
         return true
     }
 
+    override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (e.repeatCount == 0 && (e.isPrintingKey || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER)) open()
         return true
@@ -165,7 +167,7 @@ class Cover(context: Context, private val status: Status) : View(context) {
         if (pressed == 1) return open(page = Intent(Intent.ACTION_DIAL))
         if (pressed == 2) {
             // Over the lock, with nothing else opened.
-            try { context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { Log.w(TAG, "camera: $e") }
+            try { context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "camera: $e") }
             return
         }
         val list = shown

@@ -26,7 +26,7 @@ class TopEdge(private val sheet: Sheet, private val may: () -> Boolean) {
 
     private fun touch(e: MotionEvent) {
         val y = e.rawY
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { watching = !sheet.open && may(); taken = false; y0 = y; speed.clear() }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { watching = y < Bar.HEIGHT && !sheet.open && may(); taken = false; y0 = y; speed.clear() }
         if (!watching) return
         val moved = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }; speed.addMovement(moved); moved.recycle()
         when (e.actionMasked) {

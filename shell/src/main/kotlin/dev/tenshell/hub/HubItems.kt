@@ -15,6 +15,7 @@ import android.provider.Telephony
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import dev.tenshell.system.AppLift
+import dev.tenshell.system.Go
 import dev.tenshell.system.TAG
 
 enum class Kind { MESSAGE, CALL, NOTICE }
@@ -115,13 +116,13 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
         return HubItem(n.key, if (n.notification.category == Notification.CATEGORY_MESSAGE) Kind.MESSAGE else Kind.NOTICE, icon,
             title.ifEmpty { app }, text.replace('\n', ' ').ifEmpty { app }, n.postTime, true, n.packageName, { o ->
                 val go = n.notification.contentIntent
-                try { if (go != null) go.send(context, 0, null, null, null, null, o) else context.packageManager.getLaunchIntentForPackage(n.packageName)?.let { start(it, o) } }
+                try { if (go != null) go.send(context, 0, null, null, null, null, o ?: Go.plain()) else context.packageManager.getLaunchIntentForPackage(n.packageName)?.let { start(it, o) } }
                 catch (e: PendingIntent.CanceledException) { Log.w(TAG, "notice", e) }
                 if (n.notification.flags and Notification.FLAG_AUTO_CANCEL != 0) Notices.remove(n.key)
             }, { Notices.remove(n.key) })
     }
 
-    private fun start(intent: Intent, options: Bundle?) = try { context.startActivity(intent, options) } catch (e: Exception) { Log.w(TAG, "open", e); Unit }
+    private fun start(intent: Intent, options: Bundle?) = try { context.startActivity(intent, options ?: Go.plain()) } catch (e: Exception) { Log.w(TAG, "open", e); Unit }
 
     private fun name(number: String): String = names.getOrPut(number) {
         if (number.isEmpty()) return@getOrPut "Private Number"
