@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -19,6 +21,7 @@ import dev.tenshell.ui.early
 import dev.tenshell.ui.loud
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * Pages one over the other. The next comes in from the right over the one before, which stands still;
@@ -49,8 +52,24 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         descendantFocusability = FOCUS_BEFORE_DESCENDANTS
         addView(menu); addView(dialog); addView(toast)
         add(first)
-        setOnApplyWindowInsetsListener { _, i -> top.lift(i.getInsets(WindowInsets.Type.ime()).bottom); i }
+        setOnApplyWindowInsetsListener { _, i -> heard(i); i }
     }
+
+    // ---- the keyboard, which pushes the page's foot up as it comes: in step with it, not after it
+
+    private val board = Slide { top.lift(board()) }
+    private fun board(): Int = board.at.roundToInt()
+    private var told = 0L
+    private val check = Runnable { rootWindowInsets?.let { heard(it) } }
+    /** The keyboard's own word: how tall it will be, and when it sets out. */
+    fun board(tall: Int, start: Long) { told = start; board.go(tall.toFloat(), start) }
+    /** Android's, for another keyboard than ours, and when ours went without a word. */
+    private fun heard(i: WindowInsets) {
+        val now = SystemClock.uptimeMillis(); removeCallbacks(check)
+        if (now < told + QUIET) postDelayed(check, told + QUIET - now) else board.go(i.getInsets(WindowInsets.Type.ime()).bottom.toFloat(), now)
+    }
+    // Android would slide the keyboard in once more by itself.
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); windowInsetsController?.setAnimationsDisabled(true) }
 
     private fun add(p: Page) { p.pages = this; list += p; addView(p, indexOfChild(menu)) }
 
@@ -61,7 +80,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         add(p); under = before
         x.set(W); p.translationX = W
         before.left(); keys()
-        rootWindowInsets?.let { p.lift(it.getInsets(WindowInsets.Type.ime()).bottom) }
+        p.lift(board())
         p.came()
         if (now) { x.set(0f); rest(); return }
         // It has drawn itself once before it moves: no frame is lost on its way in.
@@ -96,8 +115,13 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     private fun place() { if (deep) top.translationX = x.at; invalidate() }
 
     /** The keys are the page's, not a field's it no longer shows. */
-    private fun keys() { requestFocus(); hideKeys() }
-    fun hideKeys() { context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0) }
+    private fun keys() { hideKeys(); requestFocus() }
+    fun hideKeys() {
+        val field = findFocus(); if (field !is Field) return
+        val start = SystemClock.uptimeMillis() + Slide.AHEAD
+        if (board.to > 0f) { context.getSystemService(InputMethodManager::class.java).sendAppPrivateCommand(field, Slide.BOARD, Bundle().apply { putLong("start", start) }); board(0, start) }
+        requestFocus()
+    }
 
     override fun drawChild(c: Canvas, child: View, time: Long): Boolean {
         val more = super.drawChild(c, child, time)
@@ -203,5 +227,5 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     /** The theme changed. */
     fun restyle() { list.forEach { it.restyle() } }
 
-    private companion object { const val SLOP = 33f }
+    private companion object { const val SLOP = 33f; const val QUIET = 400L }
 }

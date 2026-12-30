@@ -317,6 +317,18 @@
         </service>
 
         <service
+            android:name=".typing.Typing"
+            android:directBootAware="true"
+            android:exported="true"
+            android:label="BlackBerry keyboard"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:process=":typing"
+            android:theme="@style/Typing">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/typing" />
+        </service>
+
+        <service
             android:name=".system.Keys"
             android:directBootAware="true"
             android:exported="true"

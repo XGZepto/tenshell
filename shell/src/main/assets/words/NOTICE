@@ -1,0 +1,28 @@
+The on-screen keyboard's word lists are built from two word lists in
+https://codeberg.org/Helium314/aosp-dictionaries:
+
+main_en_US.combined, the Android Open Source Project's English word list
+(via OpenBoard), under the Apache License 2.0.
+
+main_en_GB__experimental.combined, built from the Leipzig Corpora
+Collection (https://wortschatz.uni-leipzig.de) word lists, under the
+Creative Commons Attribution 4.0 International licence
+(https://creativecommons.org/licenses/by/4.0/). The British spellings,
+common words and next-word data in en_GB.lex and en_US.lex come from it,
+merged with the AOSP list.
+
+fr_FR.lex, de_DE.lex and es_ES.lex are built from main_fr.combined,
+main_de.combined and main_es.combined in the same repository: the
+Android Open Source Project's word lists, under the Apache License 2.0.
+
+zh_CN.pinyin, for typing Chinese in pinyin, is built from:
+- jieba's dictionary (https://github.com/fxsjy/jieba), Copyright (c) 2013
+  Sun Junyi, under the MIT License;
+- pinyin-data (https://github.com/mozillazg/pinyin-data), Copyright (c)
+  2016 mozillazg, under the MIT License;
+- phrase-pinyin-data (https://github.com/mozillazg/phrase-pinyin-data),
+  Copyright (c) 2017 mozillazg, under the MIT License.
+The MIT License: permission is hereby granted, free of charge, to any person
+obtaining a copy of the software, to deal in it without restriction, provided
+the copyright notice and this permission notice are included in all copies
+or substantial portions of it. It is provided "as is", without warranty.

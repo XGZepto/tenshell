@@ -7,6 +7,8 @@ android {
     compileSdk = 37
     defaultConfig { applicationId = "dev.tenshell"; minSdk = 37; targetSdk = 37; versionCode = 1; versionName = "0.1" }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }
+    // The keyboard's word lists are read where they lie.
+    androidResources { noCompress += "words" }
     packaging { resources { pickFirsts += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/mailcap", "META-INF/mimetypes.default") } }
 }
 

@@ -42,6 +42,11 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
         })
         restyle()
     }
+    override fun onPrivateIMECommand(action: String?, data: android.os.Bundle?): Boolean {
+        if (action != Slide.BOARD || data == null) return super.onPrivateIMECommand(action, data)
+        var p = parent; while (p != null && p !is Pages) p = p.parent
+        (p as? Pages)?.board(data.getInt("tall"), data.getLong("start")); return true
+    }
     fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.italic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
     /** Written in the ink of the page, not in black. */
     var plain = false
