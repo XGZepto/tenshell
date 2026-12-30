@@ -9,7 +9,7 @@ import android.util.Log
 import android.window.TaskSnapshotManager
 import dev.tenshell.system.TAG
 
-class Frame(val taskId: Int, val name: String, val packageName: String, var picture: Bitmap?)
+class Frame(val taskId: Int, val name: String, val packageName: String, var picture: Bitmap?, var icon: Bitmap? = null)
 
 /** The apps that are open, newest first, as Android keeps them. */
 class Tasks(private val context: Context) {
@@ -23,12 +23,12 @@ class Tasks(private val context: Context) {
             }
     } catch (e: Exception) { Log.w(TAG, "open apps", e); emptyList() }
 
-    private fun picture(id: Int): Bitmap? = try {
+    fun picture(id: Int): Bitmap? = try {
         TaskSnapshotManager.getInstance().getTaskSnapshot(id, TaskSnapshotManager.RESOLUTION_ANY)?.wrapToBitmap()
     } catch (e: Exception) { null }
 
-    fun open(id: Int, options: Bundle) = try {
-        ActivityTaskManager.getService().startActivityFromRecents(id, options); true
+    fun open(id: Int, options: Bundle?) = try {
+        val said = ActivityTaskManager.getService().startActivityFromRecents(id, options); Log.i(TAG, "open $id: $said"); said >= 0
     } catch (e: Exception) { Log.w(TAG, "open $id", e); false }
 
     fun close(id: Int) = try { ActivityTaskManager.getInstance().removeTask(id) } catch (e: Exception) { false }
