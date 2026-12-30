@@ -51,7 +51,7 @@ abstract class ListPage(context: Context) : Page(context) {
     protected open fun picked(keys: Set<String>): List<Act> = emptyList()
     protected open val top get() = TOP
     /** Where the list ends. */
-    protected open val foots get() = (if (searching && !footStays) H else FOOT) - lift
+    protected open val foots get() = (if (searching && !footStays || unfoldAt > 0f) H else FOOT) - lift
 
     private val none = Look.words(28f, Look.regular, 0, Paint.Align.CENTER)
     private val side = Look.words(36f, Look.regular, Color.WHITE)

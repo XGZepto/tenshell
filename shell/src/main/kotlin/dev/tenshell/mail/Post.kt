@@ -216,7 +216,7 @@ object Post {
                     }
                     store.done(j.id)
                 } catch (e: Exception) {
-                    if (e is SendFailedException || e.message?.contains("550") == true) { store.stuck(d.optLong("letter"), "Not Sent"); store.done(j.id); say(); Told.failed(app) }
+                    if (Wire.never(e)) { store.stuck(d.optLong("letter"), "Not Sent"); store.done(j.id); say(); Told.failed(app) }
                     // What the server will never do is not asked of it for ever.
                     else if (generateSequence<Throwable>(e) { it.cause }.any { it is com.sun.mail.iap.CommandFailedException || it is com.sun.mail.iap.BadCommandException } || e is javax.mail.FolderNotFoundException) { Log.w(TAG, "job ${j.what}", e); store.done(j.id) }
                     else throw e

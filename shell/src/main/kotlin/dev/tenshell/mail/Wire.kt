@@ -10,6 +10,8 @@ import javax.mail.FetchProfile
 import javax.mail.Flags
 import javax.mail.Folder
 import javax.mail.Message
+import javax.mail.MessagingException
+import javax.mail.SendFailedException
 import javax.mail.Session
 import javax.mail.UIDFolder
 import javax.mail.internet.MimeMessage
@@ -119,6 +121,13 @@ class Wire(private val user: String, private val secret: String, private val inc
     }
 
     companion object {
+        /** The server will not have this letter, now or later. A 4xx answer only means: not just now. */
+        fun never(e: Throwable): Boolean {
+            val all = ArrayList<Throwable>(); var x: Throwable? = e
+            while (x != null && all.size < 40) { all += x; x = (x as? MessagingException)?.nextException ?: x.cause }
+            val codes = all.mapNotNull { when (it) { is com.sun.mail.smtp.SMTPSendFailedException -> it.returnCode; is com.sun.mail.smtp.SMTPAddressFailedException -> it.returnCode; is com.sun.mail.smtp.SMTPSenderFailedException -> it.returnCode; else -> null } }
+            return if (codes.isNotEmpty()) codes.any { it in 500..599 } else all.any { it is SendFailedException || it is javax.mail.internet.AddressException }
+        }
         /** Why it did not work, in a few words. */
         fun why(e: Throwable): String {
             var x: Throwable? = e; while (x != null) {

@@ -136,7 +136,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
     init { put(tree, 0, TOP.toInt(), W.toInt(), DROP.toInt()); tree.visibility = INVISIBLE; tree.end = { }; items.soon() }
     override val unfolds get() = !searching
     override val drop get() = DROP * unfoldAt
-    override fun unfolding() { tree.visibility = if (unfoldAt > 0f) VISIBLE else INVISIBLE; tree.clipBounds = android.graphics.Rect(0, 0, W.toInt(), drop.toInt()); tree.translationX = panelX }
+    override fun unfolding() { tree.visibility = if (unfoldAt > 0f) VISIBLE else INVISIBLE; tree.clipBounds = android.graphics.Rect(0, 0, W.toInt(), drop.toInt()); tree.translationX = panelX; foot.translationY = 130f * unfoldAt }
     override fun unfold() {
         if (unfolded) { unfolded = false; tree.leave(); pages.requestFocus(); pages.hideKeys(); return }
         slide(0f); selectNone(); scroll.grab(); tree.field.setText(""); tree.show(nodes()); unfolded = true; tree.field.requestFocus()
@@ -156,7 +156,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     /** Shows a conversation at once, as when it was opened from outside. */
     fun talk(key: String, now: Boolean) {
-        if (pages.deep) pages.drop(this)
+        if (pages.deep) pages.drop(this); if (unfolded) unfold()
         if (key == "mail") { Desk.work.execute { Letters.of(context).boxes().let { l -> post { go(l.singleOrNull()?.let { "box${it.id}" } ?: "hub") } } }; return }
         if (key.startsWith("letter")) { letter(key.drop(6).toLong(), now); return }
         Desk.work.execute {
@@ -194,14 +194,17 @@ class HubPage(context: Context) : ListPage(context), Erases {
         }
         if (i.kind == Kind.TALK || i.kind == Kind.MAIL) add(Act("Open in ${AppTalk.label(context, i.whose)}", "arrow-square-out", "O") { i.talk(context)!!.title() })
         (i.note ?: Notices.forTalk(i.key))?.let { addAll(Notices.acts(context, it).filter { a -> a.icon != "envelope-open" && a.icon != "trash" }) }
-        add(if (i.unread) Act("Mark Read", "envelope-open", "K") { read(listOf(i), true) } else Act("Mark Unread", "envelope-simple", "K") { read(listOf(i), false) })
-        if (i.kind == Kind.LETTER) {
+        // One's own, not sent yet: nothing of what is done with one that came.
+        val own = i.kind == Kind.LETTER && i.letters.size == 1 && i.letters[0].let { it.out || it.role == Role.DRAFTS }
+        if (own && i.letters[0].trouble.isNotEmpty()) add(Act("Send Again", "arrow-counter-clockwise") { Desk.work.execute { Post.again(i.letters[0]) } })
+        if (!own) add(if (i.unread) Act("Mark Read", "envelope-open", "K") { read(listOf(i), true) } else Act("Mark Unread", "envelope-simple", "K") { read(listOf(i), false) })
+        if (i.kind == Kind.LETTER && !own) {
             val on = i.letters.any { it.flag }; add(Act(if (on) "Clear Flag" else "Flag", "flag", "W") { Desk.work.execute { Post.flag(if (on) i.letters else i.letters.take(1), !on) } })
             if (i.letters.all { it.uid > 0 }) add(Act("File", "folder", "I") { pages.push(ShelfPage(context, i.letters[0].box, "File Message", i.letters[0].folder) { f -> fold(i.key) { gone += i.key; list(); Desk.work.execute { Post.move(i.letters, f); postDelayed({ gone -= i.key }, 1500) } }; pages.toast.say("Filed") }) })
         }
-        if (i.kind != Kind.NOTICE) add(Act(if (i.dear) "Remove Priority" else "Add Priority", "star") { Store.of(context).dear(i.who, !i.dear); items.soon() })
+        if (i.kind != Kind.NOTICE && !own) add(Act(if (i.dear) "Remove Priority" else "Add Priority", "star") { Store.of(context).dear(i.who, !i.dear); items.soon() })
         if (number != null) add(Act("Copy Number", "copy") { copy(number) })
-        add(Act("Search by Sender", "magnifying-glass") { search(true, i.title) })
+        if (!own) add(Act("Search by Sender", "magnifying-glass") { search(true, i.title) })
         add(Act("Select More", "list-checks") { selectMore(i.key) })
         add(Act("Delete", "trash", "Del", last = true) { delete(listOf(i)) })
     }

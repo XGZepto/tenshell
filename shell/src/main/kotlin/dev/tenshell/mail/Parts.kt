@@ -24,6 +24,7 @@ import kotlin.math.max
 /** One line with its name in it: in the row's middle while it is empty, small over what is written after that. */
 class Named(context: Context, private val label: String, start: String = "", secret: Boolean = false, private val changed: (String) -> Unit = {}) : Part() {
     val field: Field = Field(context, "", 37f) { lift(); changed(it) }.apply {
+        plain = true
         maxLines = 1; isSingleLine = true; if (start.isNotEmpty()) fill(start)
         inputType = InputType.TYPE_CLASS_TEXT or if (secret) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         if (secret) { typeface = Look.regular; transformationMethod = android.text.method.PasswordTransformationMethod.getInstance() }
@@ -48,6 +49,7 @@ class Named(context: Context, private val label: String, start: String = "", sec
 /** What the letter says: it grows with it. [room]: how far down it reaches at the least. */
 class Words(context: Context, start: String, private val room: () -> Float, private val changed: () -> Unit) : Part() {
     val field: Field = Field(context, "", 27.5f * Look.scale) { form.arrange(); changed() }.apply {
+        plain = true
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
         gravity = Gravity.TOP; setPadding(0, 40, 0, 0); isSingleLine = false; maxLines = Int.MAX_VALUE; setLineSpacing(0f, 1.02f); if (start.isNotEmpty()) { fill(start); setSelection(0) }
         addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (last != layout?.height) { last = layout?.height; post { form.arrange() } } }

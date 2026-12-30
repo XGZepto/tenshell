@@ -1,6 +1,8 @@
 package dev.tenshell.mail
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
 import android.net.Uri
 import android.provider.ContactsContract
 import android.view.KeyEvent
@@ -16,6 +18,7 @@ import dev.tenshell.kit.Item
 import dev.tenshell.kit.ListPage
 import dev.tenshell.kit.Mate
 import dev.tenshell.kit.Part
+import dev.tenshell.kit.Stop
 import dev.tenshell.kit.Row
 import dev.tenshell.kit.Whom
 import dev.tenshell.people.Cards
@@ -176,17 +179,25 @@ class WritePage(
 }
 
 /** How much it matters. */
-class RankPage(context: Context, private val now: Int, private val got: (Int) -> Unit) : ListPage(context) {
+class RankPage(context: Context, private val now: Int, private val got: (Int) -> Unit) : FormPage(context) {
     override val name = "Importance"
-    override val searches get() = false
-    init {
-        foot.set { start = Foot.Start.BACK; onStart = { pages.back() } }
-        show(listOf(1 to "High", 0 to "Normal", -1 to "Low").map { (n, w) -> object : Row("rank$n", 88f) {
-            override val name = w
-            override fun open() { got(n); pages.pop() }
-            override fun draw(c: android.graphics.Canvas, l: ListPage, y: Float, lit: Boolean) { ink.color = if (lit) android.graphics.Color.WHITE else l.colors.text; c.drawText(w, 16f, y + 54f, ink); if (n == now) Look.icon(c, "check-bold", 684f, y + 43f, 36f, if (lit) android.graphics.Color.WHITE else Look.ACCENT) }
-        } })
+    override val accept = ""
+    override val ready get() = false
+    override fun save() {}
+    override fun cancel() = pages.pop()
+    override val bottomEdge get() = H
+    init { foot.visibility = INVISIBLE; edge(); for ((n, w) in listOf(1 to "High", 0 to "Normal", -1 to "Low")) parts += Rank(n, w); arrange() }
+    override fun came() { if (!isInTouchMode) stand(now) }
+
+    private inner class Rank(private val n: Int, private val words: String) : Part() {
+        override val tall = 88f
+        override val stops get() = listOf(Stop(0f, W, 0f, 88f, key = n) { got(n); pages.pop() })
+        override fun draw(c: Canvas, y: Float) {
+            val lit = lights(n); val p = paint
+            if (lit) { p.color = Look.FOCUS; c.drawRect(0f, y, W, y + 86f, p) } else if (presses(n)) { p.color = press; c.drawRect(0f, y, W, y + 86f, p) }
+            p.color = colors.rule; c.drawRect(0f, y + 86f, W, y + 88f, p)
+            ink.color = if (lit) Color.WHITE else colors.text; c.drawText(words, 16f, y + 58f, ink); if (n == now) Look.icon(c, "check-bold", 685f, y + 43f, 44f, ink.color)
+        }
     }
-    override fun came() { if (!isInTouchMode) light("rank$now") }
-    private companion object { val ink = Look.text(31.7f, Look.regular, 0) }
+    private companion object { val ink = Look.text(37.5f, Look.regular, 0) }
 }

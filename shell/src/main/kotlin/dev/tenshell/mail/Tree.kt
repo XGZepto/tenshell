@@ -26,7 +26,7 @@ class Node(val key: String, val icon: String, val name: String, val kids: List<N
 /** BB10's folders: a field to find one, and the tree of them. What is typed shows only those that match. */
 class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context) {
     var nodes = listOf<Node>(); private set
-    private val open = HashSet<String>(); private var known = false
+    private val open = HashSet<String>(); private val met = HashSet<String>()
     private var flat = listOf<Pair<Node, Int>>()
     val field: Field = Field(context, "Find a Folder", 32f) { lay() }.apply { maxLines = 1; isSingleLine = true; enter = { flat.firstOrNull { it.first.go != null }?.first?.go?.invoke(); true }; way = { c -> if (c == KeyEvent.KEYCODE_DPAD_DOWN) step(1) else if (c == KeyEvent.KEYCODE_DPAD_UP) out(); true } }
     private var colors = Look.colors(context)
@@ -42,7 +42,7 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
     fun restyle() { colors = Look.colors(context); field.restyle(); invalidate() }
     fun show(l: List<Node>) {
         nodes = l
-        if (!known && l.isNotEmpty()) { known = true; fun way(n: Node): Boolean { val under = n.kids.any(::way); if (under) open += n.key; return n.on || under }; l.forEach(::way); if (l.size == 1) open += l[0].key }
+        if (l.any { met.add(it.key) }) { fun way(n: Node): Boolean { val under = n.kids.any(::way); if (under) open += n.key; return n.on || under }; l.forEach(::way); if (l.size == 1) open += l[0].key }
         lay()
     }
     private fun lay() {

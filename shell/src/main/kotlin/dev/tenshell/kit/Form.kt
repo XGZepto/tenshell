@@ -21,9 +21,9 @@ import kotlin.math.roundToInt
 
 /**
  * A place in a form the trackpad can stand on, and a finger press: a field, or something to do.
- * [pad] is kept free at a field's right; [held]: the menu of what is held.
+ * With [finger] only a finger finds it. [pad] is kept free at a field's right; [held]: the menu of what is held.
  */
-class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field: Field? = null, val key: Any = Unit, val pad: Float = 60f, val held: (() -> Held)? = null, val run: () -> Unit = {})
+class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field: Field? = null, val key: Any = Unit, val pad: Float = 60f, val held: (() -> Held)? = null, val finger: Boolean = false, val run: () -> Unit = {})
 
 /** One piece of a form, from edge to edge. */
 abstract class Part {
@@ -117,7 +117,7 @@ abstract class FormPage(context: Context) : Page(context) {
     }
     private fun place() { for (p in live) for (s in p.stops) s.field?.translationY = p.y + s.y0 + 1f - scroll.at }
 
-    private fun all() = live.flatMap { p -> p.stops.map { p to it } }
+    private fun all() = live.flatMap { p -> p.stops.filter { !it.finger }.map { p to it } }
     private val lit: Pair<Part, Stop>? get() = if (on == On.FORM) all().firstOrNull { it.second.key == litKey } else null
     fun lights(key: Any) = on == On.FORM && litKey == key
     fun presses(key: Any) = pressed == key && (SystemClock.uptimeMillis() - pressedAt >= 100 || run { postInvalidateDelayed(100); false })
@@ -161,7 +161,7 @@ abstract class FormPage(context: Context) : Page(context) {
     private fun head(c: Canvas) {
         super.head(c, TOP)
         val lamp = on == On.HEAD
-        for (n in 0..1) {
+        for (n in 0..if (accept.isEmpty()) 0 else 1) {
             val x0 = if (n == 0) 0f else 600f; val x1 = if (n == 0) 120f else W; val able = n == 0 || ready
             if (lamp && headAt == n) { fill.color = Look.FOCUS; c.drawRect(x0, BAR, x1, 116f, fill) } else if (presses("head$n")) { fill.color = press; c.drawRect(x0, BAR, x1, 116f, fill) }
             button.color = Look.fade(if (lamp && headAt == n) Color.WHITE else Look.ACCENT, if (able) 1f else .4f)
@@ -262,8 +262,8 @@ abstract class FormPage(context: Context) : Page(context) {
         val to = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> l.filter { abs(mid(it) - y) < 28 && it.second.x1 <= s.x0 }.maxByOrNull { it.second.x0 }
             KeyEvent.KEYCODE_DPAD_RIGHT -> l.filter { abs(mid(it) - y) < 28 && it.second.x0 >= s.x1 }.minByOrNull { it.second.x0 }
-            KeyEvent.KEYCODE_DPAD_UP -> l.filter { mid(it) < y - 28 }.let { u -> u.maxOfOrNull(::mid)?.let { m -> u.filter { mid(it) > m - 14 }.minByOrNull(::gap) } }
-            else -> l.filter { mid(it) > y + 28 }.let { u -> u.minOfOrNull(::mid)?.let { m -> u.filter { mid(it) < m + 14 }.minByOrNull(::gap) } }
+            KeyEvent.KEYCODE_DPAD_UP -> l.filter { mid(it) < y - 28 }.let { u -> u.maxOfOrNull(::mid)?.let { m -> u.filter { mid(it) > m - 28 }.minByOrNull(::gap) } }
+            else -> l.filter { mid(it) > y + 28 }.let { u -> u.minOfOrNull(::mid)?.let { m -> u.filter { mid(it) < m + 28 }.minByOrNull(::gap) } }
         }
         if (to != null) stand(to.first, to.second)
         else if (code == KeyEvent.KEYCODE_DPAD_UP) toHead()

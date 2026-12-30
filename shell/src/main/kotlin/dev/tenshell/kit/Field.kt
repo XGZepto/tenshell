@@ -43,7 +43,10 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
         restyle()
     }
     fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.italic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
-    fun restyle() { val c = Look.colors(context); val bright = c.bright; setTextColor(if (bright) android.graphics.Color.BLACK else c.text); setHintTextColor(if (bright) 0xFF7B7B7B.toInt() else c.second) }
+    /** Written in the ink of the page, not in black. */
+    var plain = false
+        set(on) { field = on; restyle() }
+    fun restyle() { val c = Look.colors(context); val bright = c.bright; setTextColor(if (bright && !plain) android.graphics.Color.BLACK else c.text); setHintTextColor(if (bright) 0xFF7B7B7B.toInt() else c.second) }
     /** Its text, without telling the listener. */
     fun fill(words: String) { val was = quiet; quiet = true; setText(words); setSelection(text.length); quiet = was }
 

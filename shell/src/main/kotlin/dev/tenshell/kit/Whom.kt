@@ -31,7 +31,7 @@ class Whom(
     val words get() = type.text.toString().trim()
 
     fun add(m: Mate) { if (list.none { it.at == m.at }) list += m; type.fill(""); found = emptyList(); open = null; over(); form.stand(type); changed() }
-    fun put(l: List<Mate>) { list.clear(); list += l; float.set(1f) }
+    fun put(l: List<Mate>) { list.clear(); list += l; float.set(if (l.isEmpty()) 0f else 1f) }
     private fun away(m: Mate) { list.remove(m); open = null; form.arrange(); form.stand(type); changed() }
     /** What is still being typed counts too. */
     fun settle() { if (words.isNotEmpty()) { val m = make(words); if (list.none { it.at == m.at }) list += m; type.fill(""); found = emptyList(); over(); changed() } }
@@ -43,7 +43,13 @@ class Whom(
         open = null; val n = ++turn; over(); changed()
         if (t.isBlank()) found = emptyList() else find(t.trim()) { l -> if (n == turn) { found = l; form.arrange() } }
     }
-    override fun enter(f: Field): Boolean { if (!typing) return false; add(found.firstOrNull() ?: make(words)); return true }
+    override fun enter(f: Field): Boolean {
+        if (!typing) return false
+        val w = words; val m = found.firstOrNull() ?: make(w); add(m)
+        // Faster than the names were found: it becomes who was meant as soon as they are.
+        if (!m.good) find(w) { l -> val n = list.indexOf(m); val who = l.firstOrNull(); if (n >= 0 && who != null) { if (list.any { it.at == who.at }) list.removeAt(n) else list[n] = who; form.arrange(); changed() } }
+        return true
+    }
     override fun turned(f: Field, has: Boolean) { if (has) open = null else if (!f.text.isBlank() && !form.lights(this to 0) && found.indices.none { form.lights(this to it) }) f.post { if (!f.isFocused && found.indices.none { form.lights(this to it) }) settle() }; f.post { over() } }
 
     // Where the next one goes.
@@ -59,13 +65,13 @@ class Whom(
             if (m === open) out += Stop(x + 170f, x + 218f, y, y + 48f, key = this to "gone") { away(m) }
             out += Stop(x, if (m === open) x + 170f else x + 218f, y, y + 48f, key = m, held = { Held(m.name, m.at, listOf(Act("Copy", "copy") { copy(m) }) + held(m) + Act("Remove", "trash", "Del", last = true) { away(m) }) }) { open = if (open === m) null else m; form.pagesFocus(m); form.arrange() }
         }
-        if (adds) out += Stop(655f, 719f, plusAt - 30f, plusAt + 30f, key = this to "plus") { settle(); plus() }
         val row = cell / 3; val shut = !type.isFocused && list.isNotEmpty() && row >= lines
         val top = if (typing) 44f else if (row == 0) 42f else 38f + 60f * row
         val x = 1f + 234f * (if (shut) 0 else cell % 3)
         out += Stop(x, 655f, if (shut) base - 8f else top, if (shut) base - 6f else top + 48f, type, type, pad = 15f)
+        if (adds) out += Stop(655f, 719f, plusAt - 30f, plusAt + 30f, key = this to "plus") { settle(); plus() }
         if (typing) for ((n, m) in found.withIndex()) out += Stop(0f, 720f, 91f + n * ROW, 91f + (n + 1) * ROW, key = this to n) { add(m) }
-        else { open?.let { m -> out += Stop(0f, 720f, base, base + ROW, key = this to "card") { held(m).firstOrNull()?.run?.invoke() } }; out += Stop(0f, 0f, 0f, 0f); out += Stop(0f, 655f, 0f, base, key = this to "row") { form.stand(type) } }
+        else { open?.let { m -> out += Stop(0f, 720f, base, base + ROW, key = this to "card") { held(m).firstOrNull()?.run?.invoke() } }; out += Stop(0f, 655f, 0f, base, key = this to "row", finger = true) { form.stand(type) } }
         return out.filter { it.x1 > it.x0 }
     }
     /** A full line that is not written in has no room for it, as on a BlackBerry. */
