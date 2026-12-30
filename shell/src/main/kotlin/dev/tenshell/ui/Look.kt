@@ -21,6 +21,8 @@ import java.io.File
  */
 object Look {
     const val ORIGINALS = "/system_ext/media/tenshell"
+    /** Android's font scale at BlackBerry's 8 points. */
+    private const val NORMAL = 1.3f
     const val ACCENT = 0xFF0098F0.toInt()
     const val FOCUS = 0xFF087099.toInt()
 
@@ -37,7 +39,7 @@ object Look {
     var scale = 1f; private set
 
     fun load(context: Context) {
-        scale = context.resources.configuration.fontScale
+        scale = context.resources.configuration.fontScale / NORMAL
         if (ready) return
         ready = true
         fun face(name: String, own: Int): Typeface {

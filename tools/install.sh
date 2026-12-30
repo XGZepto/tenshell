@@ -15,7 +15,7 @@ up() { until [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
 case ${1:-all} in
 quick) $A install -r -d "$apk"; allow; exit;;
 undo)
-	$A remount >/dev/null; $A shell 'rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop'
+	$A remount >/dev/null; $A shell 'rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop; settings put system font_scale 1.0'
 	$A reboot; exit;;
 esac
 if ! $A remount 2>&1 | tee /dev/stderr | grep -qi "remount succeeded"; then
@@ -26,8 +26,9 @@ $A push "$apk" /system_ext/priv-app/TenShell/TenShell.apk
 $A push "$rro" /system_ext/overlay/TenShellRecents.apk
 $A push "$sizes" /system_ext/overlay/TenShellSizes.apk
 $A push "$here/device/privapp-permissions-tenshell.xml" /system_ext/etc/permissions/
-# The Classic's density: Android's own lists and text come out at BlackBerry 10's sizes.
-$A shell 'sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=320/" /vendor/build.prop; wm density reset'
+# Android spaces its rows and buttons wider than BlackBerry 10: 240 dpi brings those down, and the
+# normal text step, 1.3, keeps the type at BlackBerry 10's size.
+$A shell 'sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=240/" /vendor/build.prop; wm density reset; settings put system font_scale 1.3'
 # The End key hangs up or goes home, the BlackBerry key is a menu key.
 $A shell 'sed -i -E "s/^key 172 .*/key 172   ENDCALL/; s/^key 580 .*/key 580   MENU/" /vendor/usr/keylayout/Q25_keyboard.kl'
 $A shell 'chmod 755 /system_ext/priv-app/TenShell; chmod 644 /system_ext/priv-app/TenShell/TenShell.apk /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; restorecon -R /system_ext/priv-app/TenShell /system_ext/overlay /system_ext/etc/permissions'
