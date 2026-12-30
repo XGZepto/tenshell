@@ -1,5 +1,7 @@
 package dev.tenshell.home
 
+import dev.tenshell.system.Own
+
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
@@ -77,13 +79,13 @@ class HomeView(context: Context) : View(context) {
 
     fun loadApps() = AppLift.work.execute {
         val list = context.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
-            .filter { it.componentName.packageName != context.packageName }
+            .filter { !Own.hidden(context, it.componentName.packageName) }
             .map { App(it, bitmap(it), it.label.toString()) }.sortedBy { it.name.lowercase() }
         post { apps = list; frames.forEach(::dressed); invalidate() }
     }
 
     private fun bitmap(info: LauncherActivityInfo): Bitmap {
-        Look.appIcon(info.componentName.packageName)?.let { return if (info.componentName.packageName == "org.lineageos.etar") today(it) else it }
+        Look.appIcon(Own.picture(Own.id(info.componentName)))?.let { return if (info.componentName.packageName == "org.lineageos.etar") today(it) else it }
         val b = Bitmap.createBitmap(ICON, ICON, Bitmap.Config.ARGB_8888)
         info.getIcon(320).apply { setBounds(0, 0, ICON, ICON) }.draw(Canvas(b))
         return b.copy(Bitmap.Config.HARDWARE, false)
@@ -116,7 +118,7 @@ class HomeView(context: Context) : View(context) {
         if (slip.at > slip.end) slip.to(slip.end)
         if (lit >= frames.size && on == On.FRAMES) lit = frames.size - 1
     }
-    private fun dressed(f: Frame) { if (f.icon == null) f.icon = apps.firstOrNull { it.info.componentName.packageName == f.packageName }?.icon }
+    private fun dressed(f: Frame) { if (f.icon == null) f.icon = apps.firstOrNull { Own.id(it.info.componentName) == f.packageName }?.icon }
     private var recent = listOf<Int>()
     private val slip = Scroll()
 
@@ -212,7 +214,7 @@ class HomeView(context: Context) : View(context) {
     private fun place(id: Int, pkg: String): Int {
         val n = frames.indexOfFirst { it.taskId == id }.let { if (it >= 0) it else frames.indexOfFirst { f -> pkg != "" && f.packageName == pkg } }
         if (n >= 0) return n
-        frames = frames + Frame(id, apps.firstOrNull { it.info.componentName.packageName == pkg }?.name ?: "", pkg, null).also(::dressed)
+        frames = frames + Frame(id, apps.firstOrNull { Own.id(it.info.componentName) == pkg }?.name ?: "", pkg, null).also(::dressed)
         slip.end = reach()
         loadFrames()
         return frames.size - 1
@@ -236,6 +238,9 @@ class HomeView(context: Context) : View(context) {
         if (y < slip.at) slip.to(y) else if (y > slip.at + 273f) slip.to(y - 273f)
     }
 
+    /** The next app that is left goes off the Hub. */
+    var hubNext = false
+    fun toHubNow() { slide(-1f) }
     fun showHub() { pane = -1f; place() }
 
     /** The Hub's own drag, pulling home back in from the right. */
@@ -243,7 +248,10 @@ class HomeView(context: Context) : View(context) {
     fun letGo(speed: Float) = slide(if (speed < -300 || (speed < 300 && pane > -.5f)) 0f else -1f)
 
     /** Home stands beside the Hub: it moves as one, and nothing on it is drawn again. */
-    private fun place() { if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
+    /** The keys go to what is in front. */
+    var toHub: (Boolean) -> Unit = {}
+    private var there = false
+    private fun place() { if (atHub != there) { there = atHub; toHub(there) }; if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
 
     private var leaving = -1f
     /** An app grows out of its frame since [ms]: the others shrink away to the middle, the dock sinks. */
@@ -511,7 +519,7 @@ class HomeView(context: Context) : View(context) {
 
     /** Home goes to the frames, and the app grows out of its own. */
     private fun open(a: App) {
-        val pkg = a.info.componentName.packageName
+        val pkg = Own.id(a.info.componentName)
         var n = frames.indexOfFirst { it.packageName == pkg }
         if (n < 0) { frames = frames + Frame(-1, a.name, pkg, null, a.icon); n = frames.size - 1; slip.end = reach() }
         show(n)

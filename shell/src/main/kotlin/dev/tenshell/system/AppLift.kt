@@ -97,7 +97,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
     private fun toFrame() {
         val home = HomeActivity.view; val id = app?.taskId ?: -1; val leash = app?.leash
         val from = Pose.centred(Swipe.size(lift), side); val sd = side
-        val to = Pose.of(home?.landing(id, app?.taskInfo?.topActivity?.packageName ?: "") ?: FrameLook.rect(0, 0f))
+        val to = Pose.of(home?.landing(id, Own.id(app?.taskInfo?.topActivity)) ?: FrameLook.rect(0, 0f))
         picture()
         val foot = leash?.let { Foot(it, home?.frame(id)) }
         run(Swipe.FLIGHT_MS, { t ->
@@ -111,7 +111,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
 
     private fun showHub() {
         picture()
-        val id = app?.taskId ?: -1; val pkg = app?.taskInfo?.topActivity?.packageName ?: ""
+        val id = app?.taskId ?: -1; val pkg = Own.id(app?.taskInfo?.topActivity)
         slide.toHub { HomeActivity.view?.run { landing(id, pkg); showHub() }; finish(true) }
     }
 

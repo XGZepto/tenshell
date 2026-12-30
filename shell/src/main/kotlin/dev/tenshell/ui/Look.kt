@@ -86,6 +86,23 @@ object Look {
         c.drawPath(path, ink); c.restore()
     }
 
+    /** A shape that is only its alpha, in one colour. */
+    fun glyph(c: Canvas, b: Bitmap, x: Float, y: Float, size: Float, color: Int) {
+        ink.color = Color.BLACK; ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+        box.set(x - size / 2, y - size / 2, x + size / 2, y + size / 2); c.drawBitmap(b, null, box, ink); ink.colorFilter = null
+    }
+
+    private val star = Paint(Paint.ANTI_ALIAS_FLAG)
+    /** BB10's red star: something new. */
+    fun spark(c: Canvas, x: Float, y: Float, r: Float) {
+        star.color = 0xFFE8302F.toInt(); c.drawCircle(x, y, r, star); star.color = Color.WHITE
+        for (i in 0 until 5) { c.save(); c.rotate(i * 72f, x, y); c.drawRect(x - r * .1f, y - r * .67f, x + r * .1f, y, star); c.restore() }
+    }
+
+    fun fade(color: Int, by: Float) = (color and 0xFFFFFF) or ((Color.alpha(color) * by).toInt() shl 24)
+    fun mix(a: Int, b: Int, t: Float): Int { fun m(s: Int): Int { val u = (a shr s) and 255; val v = (b shr s) and 255; return (u + (v - u) * t).toInt() shl s }; return m(24) or m(16) or m(8) or m(0) }
+    fun short(s: CharSequence, p: TextPaint, room: Float): CharSequence = android.text.TextUtils.ellipsize(s, p, room, android.text.TextUtils.TruncateAt.END)
+
     fun colors(context: Context) =
         if (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) DARK else BRIGHT
 

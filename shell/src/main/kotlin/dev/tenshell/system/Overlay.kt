@@ -30,6 +30,12 @@ class Overlay(context: Context, private val view: View, name: String, height: In
             if (on) view.requestFocus()
         }
 
+    /** Where it begins, and how far down it goes. */
+    var top = 0
+        set(y) { field = y; params.y = y; windows.updateViewLayout(view, params) }
+    var tall = height
+        set(h) { if (field != h) { field = h; params.height = h; windows.updateViewLayout(view, params) } }
+
     fun close() = windows.removeViewImmediate(view)
 
     private fun still(touch: Boolean) = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or

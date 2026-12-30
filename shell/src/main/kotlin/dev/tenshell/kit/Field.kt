@@ -1,0 +1,48 @@
+package dev.tenshell.kit
+
+import android.content.Context
+import android.graphics.drawable.GradientDrawable
+import android.text.Editable
+import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextWatcher
+import android.text.style.TypefaceSpan
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import dev.tenshell.ui.Look
+
+/** Where one writes: no line and no frame, the accent's cursor, a light slanted hint. */
+class Field(context: Context, hint: String, size: Float = 32f, private val changed: (String) -> Unit = {}) : EditText(context) {
+    /** Enter; true when that is all it does. */
+    var enter: () -> Boolean = { false }
+    /** It tells nobody of what is put in while it is being made. */
+    private var quiet = true
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); quiet = false }
+    init {
+        background = null; setPadding(0, 0, 0, 0); includeFontPadding = false; gravity = Gravity.CENTER_VERTICAL
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size); typeface = Look.regular
+        inputType = InputType.TYPE_CLASS_TEXT; imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
+        hint(hint); defaultFocusHighlightEnabled = false; highlightColor = 0x800098F0.toInt()
+        textCursorDrawable = GradientDrawable().apply { setColor(Look.ACCENT); setSize(3, (size * 1.2f).toInt()) }
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable) { if (!quiet) changed(s.toString()) }
+        })
+        restyle()
+    }
+    fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.lightItalic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
+    fun restyle() { val c = Look.colors(context); setTextColor(c.text); setHintTextColor(c.second) }
+    /** Its text, without telling the listener. */
+    fun fill(words: String) { quiet = true; setText(words); setSelection(text.length); quiet = false }
+
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (code == KeyEvent.KEYCODE_ENTER && !e.isShiftPressed && enter()) return true
+        // The trackpad's click has nothing to press in here.
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER) return false
+        return super.onKeyDown(code, e)
+    }
+}

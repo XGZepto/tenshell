@@ -24,12 +24,16 @@ class Keys : AccessibilityService() {
     }
 
     // Only an accessibility service may put the screen to sleep.
-    private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) } }
-    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK), RECEIVER_NOT_EXPORTED).let {}
+    private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == LOCK) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) else { band = i.getBooleanExtra("up", false); Log.i(TAG, "band $band") } } }
+    /** A message stands over the app: the key goes to it. */
+    private var band = false; private var mine = false
+    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP) }, RECEIVER_NOT_EXPORTED).let {}
     override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; return false }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_MENU) return false
+        if (band && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) { mine = true; sendBroadcast(Intent(BAND).setPackage(packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) }
+        if (mine) { if (e.action == KeyEvent.ACTION_UP) mine = false; return true }
         if (e.action == KeyEvent.ACTION_DOWN) {
             if (e.repeatCount == 0) button = try { menuButton() } catch (x: RuntimeException) { null }
             return button != null
@@ -50,5 +54,5 @@ class Keys : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
     override fun onInterrupt() {}
 
-    companion object { const val LOCK = "dev.tenshell.LOCK" }
+    companion object { const val LOCK = "dev.tenshell.LOCK"; const val BAND = "dev.tenshell.BAND"; const val BAND_UP = "dev.tenshell.BAND_UP" }
 }

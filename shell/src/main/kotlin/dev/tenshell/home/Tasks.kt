@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import android.util.Log
 import android.window.TaskSnapshotManager
+import dev.tenshell.system.Own
 import dev.tenshell.system.TAG
 
 class Frame(val taskId: Int, val name: String, val packageName: String, var picture: Bitmap?, var icon: Bitmap? = null)
@@ -16,10 +17,9 @@ class Tasks(private val context: Context) {
     /** An app that ended by Back keeps its frame, as on BlackBerry 10, and starts anew from it. */
     fun load(known: List<Frame>): List<Frame> = try {
         ActivityTaskManager.getInstance().getRecentTasks(20, ActivityManager.RECENT_IGNORE_UNAVAILABLE, context.userId)
-            .filter { it.baseIntent?.component?.packageName != context.packageName && (it.numActivities > 0 || known.any { f -> f.taskId == it.taskId }) }
+            .filter { it.baseIntent?.component.let { c -> c?.packageName != context.packageName || Own.app(Own.id(c)) } && (it.numActivities > 0 || known.any { f -> f.taskId == it.taskId }) }
             .mapNotNull { t ->
-                val pkg = (t.baseIntent.component ?: t.topActivity)?.packageName ?: return@mapNotNull null
-                val name = try { context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString() } catch (e: Exception) { pkg }
+                val c = t.baseIntent.component ?: t.topActivity ?: return@mapNotNull null; val pkg = Own.id(c); val name = Own.name(context, c)
                 Frame(t.taskId, name, pkg, known.firstOrNull { it.taskId == t.taskId }?.picture ?: picture(t.taskId))
             }
     } catch (e: Exception) { Log.w(TAG, "open apps", e); emptyList() }

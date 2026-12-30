@@ -1,20 +1,32 @@
 package dev.tenshell.home
 
 import android.app.Activity
+import android.app.WindowConfiguration
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.LauncherApps
+import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import android.os.UserHandle
 import android.view.KeyEvent
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.window.OnBackInvokedDispatcher
-import dev.tenshell.hub.HubView
+import dev.tenshell.hub.Attaches
+import dev.tenshell.hub.HubPage
+import dev.tenshell.kit.Pages
+import dev.tenshell.kit.Picker
 import dev.tenshell.system.ShellService
+import dev.tenshell.system.homeIntent
 import dev.tenshell.ui.Look
 
-class HomeActivity : Activity() {
+class HomeActivity : Activity(), Attaches {
+    private var spare = false
     private lateinit var home: HomeView
+    private lateinit var pages: Pages
     private val apps by lazy { getSystemService(LauncherApps::class.java) }
     private val changes = object : LauncherApps.Callback() {
         override fun onPackageRemoved(name: String, user: UserHandle) = home.loadApps()
@@ -24,40 +36,58 @@ class HomeActivity : Activity() {
         override fun onPackagesUnavailable(names: Array<String>, user: UserHandle, replacing: Boolean) = home.loadApps()
     }
 
+    // With home in front already Android says nothing of the End key but this, and only here without a reason.
+    private val end = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (inFront && i.getStringExtra("reason") == null) home.goHome() } }
+
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        // SystemUI also starts home as its list of recent apps: there is one home, and this is not it.
+        if (resources.configuration.windowConfiguration.activityType == WindowConfiguration.ACTIVITY_TYPE_RECENTS) {
+            spare = true
+            intent.getStringExtra("talk")?.let { startActivity(homeIntent(this).putExtra("talk", it)) }
+            finish(); return
+        }
         window.setDecorFitsSystemWindows(false)
         Look.load(this)
-        val under = HubView(this)
-        home = HomeView(this)
-        setContentView(FrameLayout(this).apply { clipChildren = false; addView(under); addView(home) })
-        under.news = { home.invalidate() }
-        hub = under
+        val list = HubPage(this)
+        pages = Pages(this, list, true); pages.out = { home.back() }
+        home = HomeView(this); home.toHub = { at -> if (at) { pages.requestFocus(); pages.top.seen() } else { pages.hideKeys(); home.requestFocus() } }
+        setContentView(FrameLayout(this).apply { clipChildren = false; addView(pages); addView(list.shade); addView(home) })
+        list.news = { home.invalidate() }
+        hub = list
         window.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
         apps.registerCallback(changes)
+        registerReceiver(end, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         home.loadApps()
         view = home; home.requestFocus()
         // Without this Back would end home itself.
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!home.atHub || hub?.back() != true) home.back() }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (home.atHub) pages.back() else home.back() }
     }
 
-    override fun onResume() { super.onResume(); inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh() }
-    override fun onPause() { super.onPause(); inFront = false; ShellService.bar?.invalidate() }
-    override fun onDestroy() { super.onDestroy(); apps.unregisterCallback(changes); if (view === home) view = null }
+    override fun onResume() { super.onResume(); if (spare) return; inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh(); pages.top.seen() }
+    override fun onPause() { super.onPause(); if (spare) return; inFront = false; ShellService.bar?.invalidate() }
+    override fun onDestroy() { super.onDestroy(); if (spare) return; unregisterReceiver(end); apps.unregisterCallback(changes); if (view === home) view = null }
+    override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
-    // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open.
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (inFront) home.goHome() }
+    // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open. An open message stays where it is.
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { if (inFront) { home.hubNext = false; if (!home.atHub) home.toHubNow() }; hub?.talk(talk, !inFront || !home.atHub) } else if (inFront) home.goHome() }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {
+            home.atHub -> pages.key(code, e) || super.onKeyDown(code, e)
             code == KeyEvent.KEYCODE_MENU -> { if (e.repeatCount == 0) ShellService.sheet?.toggle(); true }
-            home.atHub -> hub?.key(code, e) == true || super.onKeyDown(code, e)
             else -> home.key(code) || super.onKeyDown(code, e)
         }
+    override fun onKeyUp(code: Int, e: KeyEvent) = home.atHub && pages.key(code, e) || super.onKeyUp(code, e)
+
+    override val seen get() = inFront && home.atHub
+    private val picker = Picker(this)
+    override fun pick(got: (Uri) -> Unit) = picker.pick(got)
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); picker.got(code, data) }
 
     companion object {
         var view: HomeView? = null
-        var hub: HubView? = null
+        var hub: HubPage? = null
         var inFront = false
     }
 }

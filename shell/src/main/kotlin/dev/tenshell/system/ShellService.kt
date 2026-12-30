@@ -47,7 +47,7 @@ class ShellService : Service() {
         Look.load(this)
         val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.invalidate() }
         status = s
-        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this)
+        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this)
         top = TopEdge(sheet!!) { cover?.up != true }
         getSystemService(StatusBarManager::class.java).disable(
             StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS,
@@ -55,8 +55,8 @@ class ShellService : Service() {
     }
 
     private fun undress() {
-        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); status?.close()
-        top = null; bar = null; sheet = null; cover = null; power = null; status = null
+        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); status?.close()
+        top = null; bar = null; sheet = null; cover = null; power = null; preview = null; status = null
     }
 
     override fun onBind(intent: Intent): IBinder = proxy
@@ -67,5 +67,8 @@ class ShellService : Service() {
         var bar: Bar? = null; private set
         var sheet: Sheet? = null; private set
         var cover: Cover? = null; private set
+        var preview: Preview? = null; private set
+        /** Whether something new waits. */
+        fun spark() {}
     }
 }

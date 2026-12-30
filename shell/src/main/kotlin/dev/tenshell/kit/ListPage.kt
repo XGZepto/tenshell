@@ -1,0 +1,492 @@
+package dev.tenshell.kit
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.SystemClock
+import android.view.Choreographer
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.VelocityTracker
+import dev.tenshell.system.Swipe
+import dev.tenshell.ui.Look
+import dev.tenshell.ui.Scroll
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** An entry of the side panel. */
+class Entry(val key: String, val icon: String, val name: String, val sub: String = "", val fresh: Int = 0, val glyph: android.graphics.Bitmap? = null, val ticked: Boolean? = null, val go: () -> Unit)
+
+/**
+ * A page that is a list, as BB10 makes them: title, rows under their bands, the side panel under it all,
+ * a menu for a held row, Select More, a search in place of the title, and every bit of it by trackpad and keys.
+ */
+abstract class ListPage(context: Context) : Page(context) {
+    abstract val name: String
+    val paint get() = fill
+    var rows = listOf<Row>(); private set
+    private var tops = FloatArray(0)
+    protected val scroll = Scroll()
+    var lit: String? = null; private set
+    protected open val empty = "Nothing here yet"
+    /** At the title's right, behind a line. */
+    protected open val corner: Act? = null
+    protected open val cornerOn get() = false
+    /** The title opens something: its mark at the right. */
+    protected open fun unfold() {}
+    protected open val unfolds get() = false
+    protected var unfolded = false
+        set(on) { field = on; turn.go(if (on) 1f else 0f, 250f) }
+    private val turn = Glide { invalidate() }
+    protected open fun searched(words: String) {}
+    protected open val searches get() = true
+    protected open fun entries(): List<Entry> = emptyList()
+    protected open val entry: String? = null
+    /** What can be done with several at once; the first two stand in the bar. */
+    protected open fun picked(keys: Set<String>): List<Act> = emptyList()
+    protected open val top get() = TOP
+    /** Where the list ends. */
+    protected open val foots get() = (if (searching) H else FOOT) - lift
+
+    private val none = Look.words(28f, Look.regular, 0, Paint.Align.CENTER)
+    private val side = Look.words(36f, Look.regular, Color.WHITE)
+    private val sub = Look.words(24f, Look.light, 0xFF9A9A9A.toInt())
+    private val count = Look.text(17f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
+    private val cancel = Look.text(28f, Look.semibold, Look.ACCENT, Paint.Align.RIGHT)
+
+    /** The list as it is now; what one looks at stays where it is. */
+    fun show(list: List<Row>) {
+        val at = if (scroll.at > 0f) rows.indices.firstOrNull { tops[it] + rows[it].tall > scroll.at } else null
+        val key = at?.let { rows[it].key }; val off = at?.let { scroll.at - tops[it] } ?: 0f
+        rows = list
+        tops = FloatArray(list.size); var y = 0f
+        for (n in list.indices) { tops[n] = y; y += list[n].tall }
+        scroll.end = max(0f, y - (foots - top))
+        if (key != null && !scroll.moving && !dragging) list.indices.firstOrNull { list[it].key == key }?.let { scroll.to(tops[it] + off) }
+        if (scroll.at > scroll.end && !dragging) scroll.to(scroll.end)
+        if (lit != null && list.none { it.key == lit }) lit = null
+        ticks.retainAll(list.map { it.key }.toSet())
+        invalidate()
+    }
+
+    override fun lift(px: Int) { super.lift(px); scroll.end = max(0f, (if (rows.isEmpty()) 0f else tops.last() + rows.last().tall) - (foots - top)); if (scroll.at > scroll.end) scroll.to(scroll.end) }
+
+    // ---- drawing
+
+    override fun onDraw(c: Canvas) {
+        fill.color = Color.BLACK; c.drawRect(0f, 0f, W, H, fill)
+        if (panel.at > 0f) panel(c)
+        c.save(); c.translate(panel.at, 0f)
+        ground(c)
+        c.save(); c.clipRect(0f, top, W, foots); list(c); c.restore()
+        bar(c); over(c)
+        c.restore()
+        if (scroll.step(Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+    }
+
+    protected open fun ground(c: Canvas) { fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill) }
+    /** Between the list and the title. */
+    protected open fun over(c: Canvas) {}
+
+    override fun dispatchDraw(c: Canvas) {
+        super.dispatchDraw(c)
+        val lost = ((panel.at - 250f) / (OPEN - 250f)).coerceIn(0f, 1f) * .34f
+        if (lost > 0f) { fill.color = Color.argb((lost * 255).toInt(), 0, 0, 0); c.drawRect(panel.at, 0f, W, H, fill) }
+    }
+
+    protected open fun bar(c: Canvas) {
+        head(c)
+        if (searching) {
+            fill.color = colors.text; for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
+            fill.color = if (colors.surface == -1) Color.WHITE else 0xFF191919.toInt(); c.drawRect(80f, 52f, 586f, 108f, fill)
+            fill.color = colors.bandRule; c.drawRect(602f, 52f, 603f, 106f, fill)
+            c.drawText("Cancel", 701f, 90f, cancel)
+            if (at == On.HEAD) { fill.color = 0x26808080; c.drawRect(604f, 40f, W, 116f, fill) }
+            return
+        }
+        val lamp = at == On.HEAD
+        val k = corner; val pipe = if (k != null) 603f else W
+        if (lamp && headAt == 0) { fill.color = Look.FOCUS; c.drawRect(0f, 40f, pipe, 116f, fill) }
+        if (lamp && headAt == 1) { fill.color = Look.FOCUS; c.drawRect(pipe + 1, 40f, W, 116f, fill) }
+        big.typeface = Look.semibold; big.color = if (lamp && headAt == 0) Color.WHITE else colors.text; big.textAlign = Paint.Align.LEFT
+        val t = Look.short(name, big, pipe - if (unfolds) 90f else 30f); c.drawText(t, 0, t.length, 18f, 94f, big)
+        if (unfolds) {
+            c.save(); c.rotate(180f * turn.at, pipe - 38f, 80f); fill.color = big.color; fill.strokeWidth = 3f; fill.strokeCap = Paint.Cap.ROUND
+            c.drawLine(pipe - 49f, 75f, pipe - 38f, 86f, fill); c.drawLine(pipe - 38f, 86f, pipe - 27f, 75f, fill); fill.strokeCap = Paint.Cap.BUTT; c.restore()
+        }
+        if (k != null) {
+            fill.color = colors.bandRule; c.drawRect(603f, 55f, 604f, 103f, fill)
+            Look.icon(c, k.icon, 667f, 80f, 48f, if (lamp && headAt == 1) Color.WHITE else if (cornerOn) Look.ACCENT else colors.text)
+        }
+    }
+
+    /** Where the rows begin: a panel unfolded from the title pushes them down. */
+    protected open val drop get() = 0f
+
+    private fun list(c: Canvas) {
+        c.translate(0f, drop)
+        if (rows.isEmpty()) {
+            none.color = colors.second
+            c.drawText(if (searching && words.isNotBlank()) "No matches" else empty, W / 2, (top + foots) / 2, none); return
+        }
+        for (n in rows.indices) {
+            val y = top + tops[n] - scroll.at; val r = rows[n]
+            if (y > foots) break
+            if (y + r.tall >= top) row(c, n, r, y)
+        }
+        // The band stays at the top while its rows pass under it.
+        val b = rows.indices.lastOrNull { !rows[it].lights && tops[it] <= scroll.at } ?: -1
+        if (b >= 0 && scroll.at > tops[b]) {
+            val next = (b + 1 until rows.size).firstOrNull { !rows[it].lights }?.let { tops[it] - scroll.at - rows[b].tall } ?: 0f
+            rows[b].draw(c, this, top + minOf(0f, next), at == On.LIST && rows[b].key == lit)
+        }
+        line(c)
+        c.translate(0f, -drop)
+    }
+
+    private fun row(c: Canvas, n: Int, r: Row, y: Float) {
+        val on = (at == On.LIST && r.key == lit) || r.key == held
+        if (!r.lights || r.own) { r.draw(c, this, y, on); return }
+        val tick = slid[r.key]?.at ?: 0f
+        val foot = y + r.tall - 2f
+        if (tick > 0f && !on) { fill.color = Look.fade(if (colors.surface == -1) 0xFFD5E9EF.toInt() else 0xFF14323E.toInt(), tick); c.drawRect(0f, y, W, foot, fill) }
+        if (on) { fill.color = Look.FOCUS; c.drawRect(0f, y, W, foot, fill) }
+        if (r.key == pressed) {
+            val t = SystemClock.uptimeMillis() - pressedAt
+            if (t < 100) postInvalidateDelayed(100 - t) else { fill.color = press; c.drawRect(0f, y, W, foot, fill) }
+        } else if (r.key == faded && fade.at > 0f) { fill.color = Look.fade(press, fade.at); c.drawRect(0f, y, W, foot, fill) }
+        fill.color = colors.rule; c.drawRect(0f, foot, W, foot + 2f, fill)
+        val shrink = leaving[r.key]
+        c.save(); c.clipRect(0f, y, W, y + r.tall)
+        if (shrink != null) c.scale(1f, shrink.at, 0f, y)
+        if (tick > 0f) {
+            fill.color = Look.ACCENT; c.drawRect(40f * tick - 40f, y, 40f * tick, foot, fill); Look.icon(c, "check-bold", 40f * tick - 20f, y + r.tall / 2 - 1, 26f, Color.WHITE)
+            c.translate(40f * tick, 0f)
+        }
+        r.draw(c, this, y, on)
+        c.restore()
+    }
+
+    private val press get() = if (colors.surface == -1) 0x1A000000 else 0x26FFFFFF
+
+    /** BB10's line at the right while the list moves. */
+    private var seen = 0L
+    private fun line(c: Canvas) {
+        if (scroll.end <= 0f) return
+        val now = System.nanoTime() / 1_000_000
+        if (scroll.moving || dragging) seen = now
+        val a = 1f - ((now - seen - 520f) / 290f).coerceIn(0f, 1f)
+        if (a <= 0f || seen == 0L) return
+        val view = foots - top; val h = view * view / (view + scroll.end); val y = top + (view - h) * (scroll.at / scroll.end).coerceIn(0f, 1f)
+        fill.color = colors.scroll; fill.alpha = (0x24 * a).toInt(); c.drawRect(W - 8f, y, W - 4f, y + h, fill)
+        postInvalidateOnAnimation()
+    }
+
+    // ---- the side panel, which the page slides off
+
+    protected val panel: Glide = Glide { foot.translationX = panelX; pick?.translationX = panelX; field?.translationX = panelX; invalidate() }
+    private val panelX: Float get() = panel.at
+    private var panelLit = -1
+    val panelOut get() = panel.to > 0f
+    protected fun slide(to: Float) { if (to == 0f) panelLit = -1; panel.go(to, Glide.ms(to - panel.at)) }
+
+    private fun panel(c: Canvas) {
+        val list = entries(); val tall = (88f * Type.k).roundToInt().toFloat(); val y0 = entriesTop(list.size, tall)
+        c.save(); c.clipRect(0f, BAR, OPEN, H)
+        for ((n, e) in list.withIndex()) {
+            val y = y0 + n * tall
+            if (e.key == entry) { fill.color = Look.FOCUS; c.drawRect(0f, y, OPEN, y + tall - 2f, fill) }
+            if (n == panelLit) { fill.color = if (e.key == entry) 0x33FFFFFF else 0xFF2F2F2F.toInt(); c.drawRect(0f, y, OPEN, y + tall - 2f, fill) }
+            fill.color = 0xFF191919.toInt(); c.drawRect(0f, y + tall - 2f, OPEN, y + tall, fill)
+            if (e.glyph != null) Look.glyph(c, e.glyph, 48f, y + tall / 2 - 1f, 60f, Color.WHITE) else Look.icon(c, e.icon, 48f, y + tall / 2 - 1f, 48f, Color.WHITE)
+            if (e.ticked == true) Look.icon(c, "check-bold", OPEN - 40f, y + tall / 2 - 1f, 36f, Look.ACCENT)
+            c.drawText(Look.short(e.name, side, OPEN - 110f).toString(), 97f, y + if (e.sub.isEmpty()) tall / 2 + 12f * Type.k else 40f * Type.k, side)
+            if (e.sub.isNotEmpty()) c.drawText(e.sub, 97f, y + 73f * Type.k, sub)
+            if (e.fresh > 0) {
+                Look.spark(c, 68f, y + 22f, 11f)
+                fill.color = Color.BLACK; c.drawCircle(48f, y + tall - 14f, 11f, fill); c.drawText(if (e.fresh > 99) "99" else "${e.fresh}", 48f, y + tall - 8f, count)
+            }
+        }
+        c.restore()
+    }
+    private var panelScroll = 0f
+    private fun entriesTop(n: Int, tall: Float) = BAR + max(0f, (H - BAR - n * tall) / 2) - panelScroll
+    private fun entryAt(y: Float): Entry? { val l = entries(); val tall = (88f * Type.k).roundToInt().toFloat(); val t = entriesTop(l.size, tall); return if (y < t) null else l.getOrNull(((y - t) / tall).toInt()) }
+
+    // ---- the finger
+
+    private val speed = VelocityTracker.obtain()
+    private var x0 = 0f; private var y0 = 0f; private var last = 0f; private var p0 = 0f
+    protected var dragging = false; private set
+    private var way = 0     // 1 the list, 2 the panel, 3 what lies to the right, 4 only taps, 5 a menu, 6 the panel's own list
+    protected var held: String? = null
+    protected var pressed: String? = null; private set
+    private var pressedAt = 0L
+    var pressedCell: Act? = null; private set
+    private var faded: String? = null; private val fade = Glide { invalidate() }
+    private val hold = Runnable { holding() }
+
+    /** To the left, where there is something: how far, then how fast it was let go. */
+    protected open fun aside(dx: Float): Boolean = false
+    protected open fun asideEnd(vx: Float) {}
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val x = e.rawX; val y = e.rawY
+        val raw = MotionEvent.obtain(e).apply { offsetLocation(x - e.x, y - e.y) }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) speed.clear()
+        speed.addMovement(raw); raw.recycle()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                x0 = x; y0 = y; last = y; p0 = panel.at
+                way = if (scroll.moving) 1 else if (y > EDGE) 4 else if (x < panel.at) 6 else 0
+                dragging = way == 1; scroll.grab(); panel.stop()
+                val r = if (way == 0) rowAt(x, y) else null
+                pressedCell = r?.let { cellAt(it, x) }
+                pressed = if (pressedCell == null) r?.key else null; pressedAt = SystemClock.uptimeMillis()
+                if (at != On.NONE) { at = On.NONE; foot.light(-1); pick?.light(-1) }
+                if (r != null && pressedCell == null && picking == null && r.acts().isNotEmpty()) postDelayed(hold, 500)
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (way == 0) {
+                    val dx = x - x0; val dy = y - y0
+                    if (abs(dy) > SLOP && abs(dy) > abs(dx) && panel.at == 0f) { way = 1; last = y0 }
+                    else if (abs(dx) > SLOP && abs(dx) > abs(dy)) {
+                        way = if (dx < 0 && panel.at == 0f) (if (aside(dx)) 3 else 4) else if (entries().isNotEmpty()) 2 else 4; x0 = x
+                    }
+                    if (way != 0) { dragging = way == 1; release() }
+                }
+                when (way) {
+                    1 -> { scroll.drag(y - last); last = y; moved(); invalidate() }
+                    2 -> panel.set((p0 + x - x0).coerceIn(0f, OPEN))
+                    3 -> aside(x - x0)
+                    5 -> pages.menu.finger(x, y)
+                    6 -> { val l = entries().size * (88f * Type.k); panelScroll = (panelScroll + last - y).coerceIn(0f, max(0f, l - (H - BAR))); last = y; invalidate() }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(hold)
+                speed.computeCurrentVelocity(1000)
+                val vx = speed.xVelocity; val vy = speed.yVelocity
+                dragging = false
+                when (way) {
+                    0, 4, 6 -> { val a = pressedCell; val was = way; release(); if (e.actionMasked == MotionEvent.ACTION_UP && abs(x - x0) < 20 && abs(y - y0) < 20) { if (a != null) a.run() else if (was == 6 && panelLit < 0) entryAt(y)?.let { it.go(); if (it.ticked == null) slide(0f) else invalidate() } else tap(x, y) } }
+                    1 -> { scroll.release(-vy, System.nanoTime()); released(); invalidate() }
+                    2 -> { val d = panel.at; slide(when { vx > 400 -> OPEN; vx < -400 -> 0f; d < 48 -> 0f; d < 192 -> ICONS; else -> OPEN }) }
+                    3 -> asideEnd(vx)
+                    5 -> pages.menu.let()
+                }
+            }
+        }
+        return true
+    }
+    /** The list is dragged; let go. */
+    protected open fun moved() {}
+    protected open fun released() {}
+
+    private fun release() { removeCallbacks(hold); if (pressed != null && SystemClock.uptimeMillis() - pressedAt > 100) { faded = pressed; fade.set(1f); fade.go(0f, 300f) }; pressed = null; pressedCell = null; invalidate() }
+
+    private fun holding() {
+        val r = rows.firstOrNull { it.key == pressed } ?: return
+        way = 5; pressed = null; held = r.key
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        pages.menu.closed = { held = null; invalidate() }
+        pages.menu.hold(Held(r.name, r.about, r.acts()), acts())
+        invalidate()
+    }
+
+    protected fun rowAt(x: Float, y: Float): Row? {
+        if (x < panel.at || y < top || y > foots || panel.at > ICONS) return null
+        val b = y - top - drop + scroll.at
+        return rows.indices.firstOrNull { b >= tops[it] && b < tops[it] + rows[it].tall }?.let { rows[it] }
+    }
+    private fun cellAt(r: Row, x: Float): Act? { if (picking != null) return null; val n = ((W + panel.at - x) / Item.CELL).toInt(); return r.cells.asReversed().getOrNull(n) }
+
+    protected open fun tap(x: Float, y: Float) {
+        if (panel.at > ICONS) { slide(0f); return }
+        if (searching) { if (y < top) { if (x > 603f) search(false) else if (x < 70f && entries().isNotEmpty()) slide(OPEN); return } }
+        else if (y < top) { if (y > BAR) { if (corner != null && x > 603f) corner!!.run() else if (unfolds) unfold() }; return }
+        rowAt(x, y)?.let(::hit)
+    }
+    protected open fun hit(r: Row) { if (picking != null) { if (r.ticks) tick(r.key) } else r.open() }
+
+    // ---- several at once
+
+    private var picking: String? = null
+    val selecting get() = picking != null
+    private val ticks = LinkedHashSet<String>()
+    private val slid = HashMap<String, Glide>()
+    private var pick: Foot? = null
+    private val rise = Glide(0f) { pick?.translationY = (1 - riseAt) * 96f; foot.alpha = 1 - riseAt }
+    private val riseAt: Float get() = rise.at
+
+    fun selectMore(from: String?) {
+        if (picking != null) return
+        picking = "on"
+        val f = pick ?: Foot(context).also { it.dark = true; it.onDots = { pages.menu.open(Held(if (ticks.isEmpty()) "No items selected" else if (ticks.size == 1) "1 item selected" else "${ticks.size} items selected", "", picked(ticks.toSet()).map(::ends)), emptyList()) }; pick = it; addView(it, LayoutParams(W.toInt(), Foot.TALL).apply { topMargin = (H - Foot.TALL).toInt() }) }
+        f.visibility = VISIBLE; f.translationY = 96f
+        from?.let(::tick); picks(); rise.go(1f, 230f)
+    }
+    private fun ends(a: Act) = Act(a.name, a.icon, a.letter, a.on, a.last) { a.run(); selectNone() }
+    private fun picks() = pick?.set { row = listOf(Act("Cancel", "prohibit") { selectNone() }) + picked(ticks.toSet()).filter { !it.last }.take(2).map(::ends); dots = true; start = Foot.Start.NONE }
+    fun selectNone() {
+        if (picking == null) return
+        picking = null; ticks.toList().forEach { slid[it]?.go(0f, 150f) }; ticks.clear()
+        rise.go(0f, 150f) { pick?.visibility = GONE; slid.clear() }
+        invalidate()
+    }
+    private fun tick(key: String) {
+        val on = ticks.add(key); if (!on) ticks.remove(key)
+        slid.getOrPut(key) { Glide { invalidate() } }.go(if (on) 1f else 0f, 150f); picks()
+    }
+
+    /** A row folds away to its top edge before it goes. */
+    private val leaving = HashMap<String, Glide>()
+    fun fold(key: String, then: () -> Unit) {
+        val g = Glide(1f) { invalidate() }; leaving[key] = g
+        g.go(0f, 200f, ease = Glide::outQuart) { then(); postDelayed({ leaving.remove(key) }, 400) }
+    }
+
+    // ---- the search
+
+    protected var field: Field? = null
+    val searching get() = field != null
+    val words get() = field?.text?.toString()?.trim().orEmpty()
+    fun search(on: Boolean, start: String = "") {
+        if (on == searching) return
+        if (on) {
+            val f = Field(context, "Search") { scroll.to(0f); searched(it.trim()) }
+            f.enter = { at = On.LIST; rows.firstOrNull { it.lights }?.let { light(it.key) }; pages.requestFocus(); true }
+            field = f; foot.visibility = INVISIBLE
+            put(f, 94, 52, 480, 56); f.requestFocus()
+            if (start.isNotEmpty()) f.append(start)
+            searched(start)
+        } else { removeView(field); field = null; foot.visibility = VISIBLE; pages.requestFocus(); pages.hideKeys(); searched("") }
+        scroll.to(0f); lift(lift); invalidate()
+    }
+
+    override fun restyle() { super.restyle(); field?.restyle() }
+    override fun left() { release() }
+
+    override fun back(): Boolean {
+        when {
+            picking != null -> selectNone()
+            unfolded -> unfold()
+            panel.to > 0f -> slide(0f)
+            searching -> search(false)
+            else -> return false
+        }
+        return true
+    }
+
+    // ---- trackpad and keys
+
+    protected enum class On { NONE, HEAD, LIST, FOOT }
+    protected var at = On.NONE
+    protected var headAt = 0
+    private var clicked = 0L
+
+    fun light(key: String?) {
+        lit = key; at = if (key == null) On.NONE else On.LIST
+        val n = rows.indexOfFirst { it.key == key }
+        if (n >= 0) {
+            val view = foots - top; val y = tops[n]
+            val under = if (n > 0 && !rows[n - 1].lights) rows[n - 1].tall else rows.firstOrNull { !it.lights }?.tall ?: 0f
+            if (rows.take(n).none { it.lights }) scroll.to(0f) else if (y - under < scroll.at) scroll.to(y - under) else if (y + rows[n].tall > scroll.at + view) scroll.to(y + rows[n].tall - view)
+        }
+        invalidate()
+    }
+
+    override fun litActs(): Held? = rows.firstOrNull { at == On.LIST && it.key == lit }?.let { Held(it.name, it.about, it.acts()) }
+    protected val litRow get() = rows.firstOrNull { at == On.LIST && it.key == lit }
+
+    private fun move(by: Int) {
+        val list = rows.filter { it.lights }
+        if (list.isEmpty()) { if (by > 0) toFoot() else toHead(); return }
+        val n = list.indexOfFirst { it.key == lit }
+        val to = when {
+            at != On.LIST || n < 0 -> rows.indices.firstOrNull { rows[it].lights && tops[it] + rows[it].tall / 2 > scroll.at }?.let { list.indexOf(rows[it]) } ?: 0
+            else -> n + by
+        }
+        if (to < 0) toHead() else if (to >= list.size) toFoot() else light(list[to].key)
+    }
+    protected open fun toFoot() { if (!searching && (pick?.takeIf { selecting } ?: foot).enter()) { at = On.FOOT; invalidate() } }
+    protected open fun toHead() {
+        if (searching) { at = On.NONE; field!!.requestFocus(); invalidate(); return }
+        if (unfolds || corner != null) { at = On.HEAD; headAt = if (unfolds) 0 else 1; invalidate() }
+    }
+
+    override fun key(code: Int, e: KeyEvent): Boolean {
+        if (panel.to >= OPEN) return panelKey(code)
+        val bar = pick?.takeIf { selecting } ?: foot
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> when (at) { On.FOOT -> {}; On.HEAD -> { at = On.NONE; move(1) }; else -> { if (searching) pages.requestFocus(); move(1) } }
+            KeyEvent.KEYCODE_DPAD_UP -> if (at == On.FOOT) { bar.light(-1); at = On.LIST; rows.lastOrNull { it.lights && tops[rows.indexOf(it)] < scroll.at + foots - top }?.let { light(it.key) } ?: toHead() } else if (at != On.HEAD) move(-1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> return false }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> return false }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (at == On.NONE) return false
+                if (e.repeatCount == 0) clicked = e.eventTime
+                else if (clicked > 0 && at == On.LIST) { clicked = 0; litRow?.takeIf { it.acts().isNotEmpty() && !selecting }?.let { pages.menu.open(Held(it.name, it.about, it.acts()), acts()) } }
+            }
+            // Letters go on into the search.
+            else -> if (searching) { if (e.unicodeChar < 32) return false; at = On.NONE; field!!.requestFocus(); return field!!.dispatchKeyEvent(e) } else if (e.repeatCount == 0) return letter(code, e) else return false
+        }
+        return true
+    }
+
+    override fun keyUp(code: Int, e: KeyEvent): Boolean {
+        if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER || clicked == 0L) return false
+        clicked = 0
+        when (at) {
+            On.LIST -> litRow?.let(::hit)
+            On.FOOT -> (pick?.takeIf { selecting } ?: foot).click()
+            On.HEAD -> if (searching) search(false) else if (headAt == 1) corner?.run() else unfold()
+            On.NONE -> return false
+        }
+        return true
+    }
+
+    private fun panelKey(code: Int): Boolean {
+        val l = entries()
+        if (panelLit < 0) panelLit = l.indexOfFirst { it.key == entry }.coerceAtLeast(0)
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> panelLit = minOf(l.size - 1, panelLit + 1)
+            KeyEvent.KEYCODE_DPAD_UP -> panelLit = max(0, panelLit - 1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> slide(0f)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> l.getOrNull(panelLit)?.let { it.go(); if (it.ticked == null) slide(0f) }
+            else -> return false
+        }
+        val tall = 88f * Type.k; val y = panelLit * tall
+        if (l.size * tall > H - BAR) panelScroll = panelScroll.coerceIn(max(0f, y + tall - (H - BAR)), y)
+        invalidate(); return true
+    }
+
+    /** T top, B bottom, N and P the next and last band, S search, Space a screenful; the rest is the page's. */
+    protected open fun letter(code: Int, e: KeyEvent): Boolean {
+        val list = rows.filter { it.lights }
+        when (code) {
+            KeyEvent.KEYCODE_T -> list.firstOrNull()?.let { light(it.key) }
+            KeyEvent.KEYCODE_B -> list.lastOrNull()?.let { light(it.key) }
+            KeyEvent.KEYCODE_S -> if (searches) { pages.post { search(true) } } else return false
+            KeyEvent.KEYCODE_N, KeyEvent.KEYCODE_P -> {
+                val here = rows.indexOfFirst { it.key == lit }.takeIf { it >= 0 } ?: rows.indices.firstOrNull { tops[it] >= scroll.at } ?: return true
+                val bands = rows.indices.filter { !rows[it].lights }
+                val to = if (code == KeyEvent.KEYCODE_N) bands.firstOrNull { it > here } else bands.lastOrNull { it < here - 1 }
+                if (to != null) rows.getOrNull(to + 1)?.let { light(it.key) }
+            }
+            KeyEvent.KEYCODE_SPACE -> { val view = foots - top - 40f; scroll.to(scroll.at + if (e.isShiftPressed) -view else view); lit = null; invalidate() }
+            KeyEvent.KEYCODE_DEL -> litRow?.acts()?.firstOrNull { it.letter == "Del" && it.on }?.run?.invoke() ?: return false
+            else -> {
+                val ch = e.unicodeChar.toChar().uppercase()
+                val a = litRow?.acts()?.firstOrNull { it.letter == ch && it.on } ?: acts().firstOrNull { it.letter == ch && it.on } ?: return false
+                a.run()
+            }
+        }
+        return true
+    }
+
+    protected companion object { const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f; const val EDGE = 690f }
+}

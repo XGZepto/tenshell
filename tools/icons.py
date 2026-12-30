@@ -6,7 +6,14 @@ want = """envelope envelope-open bell phone phone-incoming phone-outgoing phone-
 magnifying-glass note-pencil dots-three-vertical camera house trash x check caret-down caret-left caret-right
 wifi-high wifi-slash bluetooth airplane-tilt flashlight speaker-high speaker-slash vibrate gear lock power battery-full
 battery-charging-vertical cell-signal-full cell-signal-x arrow-counter-clockwise star user sun moon alarm
-arrow-right check-square share-network lightbulb cell-signal-none battery-vertical-full map-pin prohibit caret-up lock-open bell-slash contactless-payment lightning envelope-simple chats tray device-rotate broadcast list-checks paperclip""".split()
+arrow-right check-square share-network lightbulb cell-signal-none battery-vertical-full map-pin prohibit caret-up lock-open bell-slash contactless-payment lightning envelope-simple chats tray device-rotate broadcast list-checks paperclip
+arrow-left arrow-up arrow-down arrow-bend-up-left arrow-bend-double-up-left arrow-bend-up-right paper-plane-right copy link
+folder folder-open flag file file-text image images download-simple warning-circle clock checks microphone microphone-slash
+pause play skip-back skip-forward speaker-low speaker-none user-plus users address-book dots-nine phone-call phone-disconnect
+phone-pause phone-plus arrows-merge arrows-left-right voicemail cake globe buildings note music-note eye eye-slash push-pin
+archive plus minus backspace calendar-blank at keyboard timer navigation-arrow stop record pencil-simple funnel floppy-disk
+arrow-square-out selection-plus headset hand sign-out calendar-check""".split()
+bold = "check x caret-down caret-up".split()
 rows = []
 for name in want:
     for style in ("regular", "fill"):
@@ -15,6 +22,9 @@ for name in want:
         except OSError: print("no", f); continue
         d = " ".join(re.findall(r'<path d="([^"]+)"', svg))
         rows.append(f'        "{name}{"-fill" if style == "fill" else ""}" to "{d}",')
+for name in bold:
+    d = " ".join(re.findall(r'<path d="([^"]+)"', open(f"{src}/bold/{name}-bold.svg").read()))
+    rows.append(f'        "{name}-bold" to "{d}",')
 open(out, "w").write("""package dev.tenshell.ui
 
 import android.graphics.Path

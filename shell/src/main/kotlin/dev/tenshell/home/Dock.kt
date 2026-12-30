@@ -46,11 +46,7 @@ class Dock {
         }
         shape(c, HUB, 70f, Y, 56f, 54f, 1f, INK, 1f)
         shape(c, CAMERA, 650f, Y - 4f, 52f, 40f, 1f, INK, 1f)
-        if (news) {
-            paint.style = Paint.Style.FILL; paint.color = 0xFFE8302F.toInt(); c.drawCircle(97f, Y - 27f, 12f, paint)
-            paint.color = Color.WHITE
-            for (i in 0 until 5) { c.save(); c.rotate(i * 72f, 97f, Y - 27f); c.drawRect(95.8f, Y - 35f, 98.2f, Y - 27f, paint); c.restore() }
-        }
+        if (news) Look.spark(c, 97f, Y - 27f, 12f)
         if (shown <= 0f) return false
         var turning = false
         for (i in 0 until pages) {

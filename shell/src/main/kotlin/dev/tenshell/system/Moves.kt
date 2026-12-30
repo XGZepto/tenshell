@@ -168,6 +168,16 @@ class Moves(private val context: Context, private val shell: IBinder) {
             return
         }
         card = -1
+        if (home.hubNext) {
+            // To a message in the Hub: the app goes off it to the right, as under a finger.
+            home.hubNext = false; home.showHub()
+            window = Move(main, 268f, start, { t, x ->
+                val k = Swipe.outCubic(t / 268f)
+                x.setPosition(leash, Swipe.SCREEN * k, 0f)
+                HomeActivity.hub?.dim(.34f * (1 - k))
+            }) { done(); home.rest() }
+            return
+        }
         val from = Pose.taken(id) ?: Pose.FULL
         val to = Pose.of(home.landing(id, pkg(app.taskInfo!!), lit = true))
         val foot = Foot(leash, home.frame(id)); val ground = ground(info, start)
@@ -218,7 +228,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
 
     private fun TransitionInfo.offset(c: TransitionInfo.Change) = getRoot(0).offset.takeIf { c.parent == null } ?: android.graphics.Point(c.endAbsBounds.left - c.endRelOffset.x, c.endAbsBounds.top - c.endRelOffset.y)
 
-    private fun pkg(t: ActivityManager.RunningTaskInfo) = (t.topActivity ?: t.baseIntent.component)?.packageName ?: ""
+    private fun pkg(t: ActivityManager.RunningTaskInfo) = Own.id(t.topActivity ?: t.baseIntent.component)
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
     private companion object {

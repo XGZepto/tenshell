@@ -15,7 +15,7 @@ class Scroll {
     private var from = 0f; private var v = 0f; private var t0 = 0L
     private var spring = false; private var pull = 0f; private var pullV = 0f; private var home = 0f
 
-    fun grab() { finger = at; moving = false; spring = false }
+    fun grab() { finger = at; moving = false; spring = false; gliding = false }
 
     fun drag(by: Float) {
         finger -= by
@@ -35,7 +35,11 @@ class Scroll {
         else { from = at; v = speed; moving = abs(speed) > 40; spring = false }
     }
 
-    fun to(place: Float) { at = place.coerceIn(0f, end); moving = false }
+    /** There in a third of a second, slowing down. */
+    fun glide(place: Float, now: Long = System.nanoTime()) { from = at; aim = place.coerceIn(0f, end); t0 = now; spring = false; gliding = true; moving = true }
+    private var aim = 0f; private var gliding = false
+
+    fun to(place: Float) { at = place.coerceIn(0f, end); moving = false; gliding = false }
 
     private fun bounce(place: Float, speed: Float, now: Long) {
         home = if (place <= 0) 0f else end
@@ -46,6 +50,7 @@ class Scroll {
     fun step(now: Long): Boolean {
         if (!moving) return false
         val t = (now - t0) / 1e9f
+        if (gliding) { val u = (t / .33f).coerceIn(0f, 1f); val r = 1 - u; at = from + (aim - from) * (1 - r * r * r); if (u >= 1f) { gliding = false; moving = false }; return moving }
         if (spring) {
             val e = exp(-W * t)
             at = home + (pull + (pullV + W * pull) * t) * e
