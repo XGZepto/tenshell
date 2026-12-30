@@ -48,7 +48,7 @@ abstract class ListPage(context: Context) : Page(context) {
     protected open fun picked(keys: Set<String>): List<Act> = emptyList()
     protected open val top get() = TOP
     /** Where the list ends. */
-    protected open val foots get() = (if (searching) H else FOOT) - lift
+    protected open val foots get() = (if (searching && !footStays) H else FOOT) - lift
 
     private val none = Look.words(28f, Look.regular, 0, Paint.Align.CENTER)
     private val side = Look.words(36f, Look.regular, Color.WHITE)
@@ -222,13 +222,22 @@ abstract class ListPage(context: Context) : Page(context) {
     protected var dragging = false; private set
     private var way = 0     // 1 the list, 2 the panel, 3 what lies to the right, 4 only taps, 5 a menu, 6 the panel's own list
     protected var held: String? = null
+    private var heldCell: Act? = null
+    private var pressedRow: String? = null
     protected var pressed: String? = null; private set
     private var pressedAt = 0L
+    fun presses(key: String) = pressed == key && (SystemClock.uptimeMillis() - pressedAt >= 100 || run { postInvalidateDelayed(100); false })
     var pressedCell: Act? = null; private set
     /** The cell of the lit row the trackpad is on; -1: the row itself. It stays as one goes down the rows. */
     private var cell = -1
-    private val litCell get() = if (cell < 0 || picking != null) null else litRow?.cells?.let { it.getOrNull(minOf(cell, it.size - 1)) }
-    fun lights(a: Act) = at == On.LIST && litCell === a
+    private var kindLit: Any? = null
+    private val litCell: Act? get() {
+        val r = litRow ?: return null
+        if (picking != null) return null
+        if (cell == LEFT && r.left != null) return r.left
+        return if (cell < 0 && r.whole) null else r.cells.getOrNull(cell.coerceIn(0, max(0, r.cells.size - 1)))
+    }
+    fun lights(a: Act) = at == On.LIST && litCell === a || heldCell === a
     private var faded: String? = null; private val fade = Glide { invalidate() }
     private val hold = Runnable { holding() }
 
@@ -248,9 +257,9 @@ abstract class ListPage(context: Context) : Page(context) {
                 dragging = way == 1; scroll.grab(); panel.stop()
                 val r = if (way == 0) rowAt(x, y) else null
                 pressedCell = r?.let { cellAt(it, x) }
-                pressed = if (pressedCell == null) r?.key else null; pressedAt = SystemClock.uptimeMillis()
+                pressed = if (pressedCell == null) r?.key else null; pressedRow = r?.key; pressedAt = SystemClock.uptimeMillis()
                 if (at != On.NONE) { at = On.NONE; foot.light(-1); pick?.light(-1) }
-                if (r != null && pressedCell == null && picking == null && r.acts().isNotEmpty()) postDelayed(hold, 500)
+                if (r != null && picking == null && (pressedCell?.held != null || r.acts().isNotEmpty())) postDelayed(hold, 500)
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
@@ -293,11 +302,12 @@ abstract class ListPage(context: Context) : Page(context) {
     private fun release() { removeCallbacks(hold); if (pressed != null && SystemClock.uptimeMillis() - pressedAt > 100) { faded = pressed; fade.set(1f); fade.go(0f, 300f) }; pressed = null; pressedCell = null; invalidate() }
 
     private fun holding() {
-        val r = rows.firstOrNull { it.key == pressed } ?: return
-        way = 5; pressed = null; held = r.key
+        val r = rows.firstOrNull { it.key == pressedRow } ?: return
+        val what = pressedCell?.held?.invoke() ?: if (r.acts().isEmpty()) return else Held(r.name, r.about, r.acts())
+        way = 5; pressed = null; heldCell = pressedCell?.takeIf { it.held != null }; pressedCell = null; if (heldCell == null) held = r.key
         performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        pages.menu.closed = { held = null; invalidate() }
-        pages.menu.hold(Held(r.name, r.about, r.acts()), acts())
+        pages.menu.closed = { held = null; heldCell = null; invalidate() }
+        pages.menu.hold(what, acts())
         invalidate()
     }
 
@@ -306,7 +316,7 @@ abstract class ListPage(context: Context) : Page(context) {
         val b = y - top - drop + scroll.at
         return rows.indices.firstOrNull { b >= tops[it] && b < tops[it] + rows[it].tall }?.let { rows[it] }
     }
-    private fun cellAt(r: Row, x: Float): Act? { if (picking != null) return null; val n = ((W + panel.at - x) / Item.CELL).toInt(); return r.cells.asReversed().getOrNull(n) }
+    private fun cellAt(r: Row, x: Float): Act? = if (picking != null) null else r.cellAt(x - panel.at)
 
     protected open fun tap(x: Float, y: Float) {
         if (panel.at > ICONS) { slide(0f); return }
@@ -356,16 +366,20 @@ abstract class ListPage(context: Context) : Page(context) {
 
     // ---- the search
 
+    /** Where one types it, and whether the foot stays under it. */
+    protected open val place = intArrayOf(94, 52, 480, 56)
+    protected open val footStays get() = false
+    protected open val hint = "Search"
     protected var field: Field? = null
     val searching get() = field != null
     val words get() = field?.text?.toString()?.trim().orEmpty()
     fun search(on: Boolean, start: String = "") {
         if (on == searching) return
         if (on) {
-            val f = Field(context, "Search") { scroll.to(0f); searched(it.trim()) }
+            val f = Field(context, hint) { scroll.to(0f); searched(it.trim()) }
             f.enter = { at = On.LIST; rows.firstOrNull { it.lights }?.let { light(it.key) }; pages.requestFocus(); true }
-            field = f; foot.visibility = INVISIBLE
-            put(f, 94, 52, 480, 56); f.requestFocus()
+            field = f; if (!footStays) foot.visibility = INVISIBLE
+            put(f, place[0], place[1], place[2], place[3]); f.requestFocus()
             if (start.isNotEmpty()) f.append(start)
             searched(start)
         } else { removeView(field); field = null; foot.visibility = VISIBLE; pages.requestFocus(); pages.hideKeys(); searched("") }
@@ -397,6 +411,7 @@ abstract class ListPage(context: Context) : Page(context) {
         lit = key; at = if (key == null) { cell = -1; On.NONE } else On.LIST
         val n = rows.indexOfFirst { it.key == key }
         if (n >= 0) {
+            if (rows[n].kind != kindLit) { kindLit = rows[n].kind; cell = rows[n].start }
             val view = foots - top; val y = tops[n]
             val under = if (n > 0 && !rows[n - 1].lights) rows[n - 1].tall else rows.firstOrNull { !it.lights }?.tall ?: 0f
             if (rows.take(n).none { it.lights }) scroll.to(0f) else if (y - under < scroll.at) scroll.to(y - under) else if (y + rows[n].tall > scroll.at + view) scroll.to(y + rows[n].tall - view)
@@ -404,7 +419,7 @@ abstract class ListPage(context: Context) : Page(context) {
         invalidate()
     }
 
-    override fun litActs(): Held? = rows.firstOrNull { at == On.LIST && it.key == lit }?.let { Held(it.name, it.about, it.acts()) }
+    override fun litActs(): Held? = litCell?.held?.let { return it() } ?: litRow?.let { Held(it.name, it.about, it.acts()) }
     protected val litRow get() = rows.firstOrNull { at == On.LIST && it.key == lit }
 
     private fun move(by: Int) {
@@ -417,7 +432,15 @@ abstract class ListPage(context: Context) : Page(context) {
         }
         if (to < 0) toHead() else if (to >= list.size) toFoot() else light(list[to].key)
     }
-    protected open fun toFoot() { if (!searching && (pick?.takeIf { selecting } ?: foot).enter()) { at = On.FOOT; invalidate() } }
+    fun toTabs() = toFoot()
+    /** Slides just so far that the row is seen whole. */
+    /** What is lit does what a click does. */
+    fun press() { if (at == On.LIST) litCell?.run?.invoke() ?: litRow?.let(::hit) }
+    protected fun reveal(key: String) {
+        val n = rows.indexOfFirst { it.key == key }; if (n < 0) return
+        val low = tops[n] + rows[n].tall - (foots - top); if (low > scroll.at) { scroll.glide(low); invalidate() }
+    }
+    protected open fun toFoot() { if ((!searching || footStays) && (pick?.takeIf { selecting } ?: foot).enter()) { at = On.FOOT; invalidate() } }
     protected open fun toHead() {
         if (searching) { at = On.NONE; field!!.requestFocus(); invalidate(); return }
         if (unfolds || corner != null) { at = On.HEAD; headAt = if (unfolds) 0 else 1; invalidate() }
@@ -429,12 +452,12 @@ abstract class ListPage(context: Context) : Page(context) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_DOWN -> when (at) { On.FOOT -> {}; On.HEAD -> { at = On.NONE; move(1) }; else -> { if (searching) pages.requestFocus(); move(1) } }
             KeyEvent.KEYCODE_DPAD_UP -> if (at == On.FOOT) { bar.light(-1); at = On.LIST; rows.lastOrNull { it.lights && tops[rows.indexOf(it)] < scroll.at + foots - top }?.let { light(it.key) } ?: toHead() } else if (at != On.HEAD) move(-1)
-            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> if (litCell != null) { cell--; invalidate() } else return false }
+            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> { val r = litRow?.takeIf { picking == null } ?: return false; val least = if (r.left != null) LEFT else if (r.whole) -1 else 0; if (cell <= least) return false; cell--; invalidate() } }
             KeyEvent.KEYCODE_DPAD_RIGHT -> when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 if (at == On.NONE) return false
                 if (e.repeatCount == 0) clicked = e.eventTime
-                else if (clicked > 0 && at == On.LIST) { clicked = 0; litRow?.takeIf { it.acts().isNotEmpty() && !selecting }?.let { pages.menu.open(Held(it.name, it.about, it.acts()), acts()) } }
+                else if (clicked > 0 && at == On.LIST) { clicked = 0; litActs()?.takeIf { it.acts.isNotEmpty() && !selecting }?.let { pages.menu.open(it, acts()) } }
             }
             // Letters go on into the search.
             else -> if (searching) { if (e.unicodeChar < 32) return false; at = On.NONE; field!!.requestFocus(); return field!!.dispatchKeyEvent(e) } else if (e.repeatCount == 0) return letter(code, e) else return false
@@ -446,7 +469,7 @@ abstract class ListPage(context: Context) : Page(context) {
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER || clicked == 0L) return false
         clicked = 0
         when (at) {
-            On.LIST -> litCell?.run?.invoke() ?: litRow?.let(::hit)
+            On.LIST -> press()
             On.FOOT -> (pick?.takeIf { selecting } ?: foot).click()
             On.HEAD -> if (searching) search(false) else if (headAt == 1) corner?.run() else unfold()
             On.NONE -> return false
@@ -493,5 +516,5 @@ abstract class ListPage(context: Context) : Page(context) {
         return true
     }
 
-    protected companion object { const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f; const val EDGE = 690f }
+    protected companion object { private const val LEFT = -2; const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f; const val EDGE = 690f }
 }

@@ -78,17 +78,17 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
         p.lit = p.acts.indexOfFirst { it.on }.coerceAtLeast(0)
         if (p.name == null) pages.top.foot.main?.let { m -> p.acts.indexOfFirst { it.name == m.name }.let { if (it >= 0) p.lit = it } }
         see(p); p.shown.set(0f); p.shown.go(1f, if (p.name != null) 260f else 300f, ease = if (p.name != null) Swipe::outCubic else Glide::outQuart)
-        pages.top.foot.half = p.name != null
+        pages.top.bottom.half = p.name != null
         requestFocus(); invalidate()
     }
 
-    fun close() { val p = front ?: return; front = null; other = null; held = false; gone = p; pages.top.foot.half = false; p.shown.go(0f, 260f) { gone = null }; closed(); invalidate() }
+    fun close() { val p = front ?: return; front = null; other = null; held = false; gone = p; pages.top.bottom.half = false; p.shown.go(0f, 260f) { gone = null }; closed(); invalidate() }
 
     private fun swap() {
         val p = front ?: return; val o = other ?: return
         front = o; other = p; gone = p; o.rest(); o.wide.set(1f); o.lit = o.acts.indexOfFirst { it.on }.coerceAtLeast(0); see(o)
         p.shown.go(0f, 300f) { gone = null }; o.shown.set(0f); o.shown.go(1f, 300f, ease = Glide::outQuart)
-        pages.top.foot.half = o.name != null
+        pages.top.bottom.half = o.name != null
     }
 
     private fun run(n: Int) {

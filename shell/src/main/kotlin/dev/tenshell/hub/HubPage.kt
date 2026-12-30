@@ -8,6 +8,7 @@ import android.text.format.DateFormat
 import android.view.KeyEvent
 import dev.tenshell.home.HomeActivity
 import dev.tenshell.kit.Act
+import dev.tenshell.phone.Dial
 import dev.tenshell.kit.Band
 import dev.tenshell.kit.Desk
 import dev.tenshell.kit.Entry
@@ -199,6 +200,6 @@ class HubPage(context: Context) : ListPage(context) {
     companion object {
         const val GREY = 0xFF8C8C8C.toInt()
         private val DAYS = setOf("Today", "Yesterday", "Last 7 Days")
-        fun call(c: Context, number: String) { try { c.startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)), Go.plain()) } catch (e: Exception) {} }
+        fun call(c: Context, number: String) = Dial.call(c, number)
     }
 }

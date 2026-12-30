@@ -12,7 +12,8 @@ folder folder-open flag file file-text image images download-simple warning-circ
 pause play skip-back skip-forward speaker-low speaker-none user-plus users address-book dots-nine phone-call phone-disconnect
 phone-pause phone-plus arrows-merge arrows-left-right voicemail cake globe buildings note music-note eye eye-slash push-pin
 archive plus minus backspace calendar-blank at keyboard timer navigation-arrow stop record pencil-simple funnel floppy-disk
-arrow-square-out selection-plus headset hand sign-out calendar-check""".split()
+arrow-square-out selection-plus headset hand sign-out calendar-check info arrow-line-up arrow-line-down swap clipboard-text briefcase identification-card cell-tower bluetooth-connected
+paper-plane-tilt tag cards-three text-aa selection-all scissors broom magnifying-glass-plus""".split()
 bold = "check x caret-down caret-up".split()
 rows = []
 for name in want:
@@ -25,6 +26,12 @@ for name in want:
 for name in bold:
     d = " ".join(re.findall(r'<path d="([^"]+)"', open(f"{src}/bold/{name}-bold.svg").read()))
     rows.append(f'        "{name}-bold" to "{d}",')
+# Ours: a keypad's twelve keys, the last row's outer two hollow; a call out and one in.
+def cell(r, c):
+    x, y = 21 + 75 * c, 12 + 59 * r
+    return f"M{x},{y}h64v48h-64Z" + (f"M{x + 11},{y + 11}v26h42v-26Z" if r == 3 and c != 1 else "")
+rows.append(f'        "keypad" to "{"".join(cell(r, c) for r in range(4) for c in range(3))}",')
+rows.append('        "calls" to "M50,16H155V121H122V71L54,139L32,117L100,49H50Z M201,229H96V124H129V174L197,106L219,128L151,196H201Z",')
 open(out, "w").write("""package dev.tenshell.ui
 
 import android.graphics.Path

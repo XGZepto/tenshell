@@ -12,6 +12,9 @@ import dev.tenshell.ui.Look
 import kotlin.math.abs
 import kotlin.math.hypot
 
+/** One of an app's tabs along its foot. */
+class Tab(val name: String, val icon: String, val fresh: Int = 0)
+
 /** The bar at a page's foot: Back or the side panel, up to three things to do, the menu. */
 class Foot(context: Context) : View(context) {
     enum class Start { NONE, BACK, PANEL }
@@ -20,16 +23,21 @@ class Foot(context: Context) : View(context) {
     var start = Start.NONE
     var left: Act? = null
     var main: Act? = null       // the disc
+    var disc = DISC_INK
     var middle: Act? = null     // instead of a disc
     var right: Act? = null
     var dots = false
     var dark = false
+    /** A tab each, in place of all these, and the one that is open. */
+    var tabs: List<Tab>? = null
+    var open = 0
     /** Named buttons side by side in place of all these, as over a selection. */
     var row: List<Act>? = null
     var half = false
         set(on) { if (field != on) { field = on; invalidate() } }
     var onStart: () -> Unit = {}
     var onDots: () -> Unit = {}
+    var onTab: (Int) -> Unit = {}
 
     private var stops = listOf<Stop>()
     private var pressed = -1
@@ -37,14 +45,16 @@ class Foot(context: Context) : View(context) {
     private val glow = Glide { invalidate() }
     private var fading = -1; private val fade = Glide { invalidate() }
     private val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER)
+    private val count = Look.text(17f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cut = Path()
 
     fun set(change: Foot.() -> Unit) {
         change()
         stops = buildList {
-            val r = row
-            if (r != null) for ((n, a) in r.withIndex()) { val x = PLACES[r.size.coerceIn(1, 4) - 1][n]; add(Stop(a, x, x - 60, x + 60, NAMED)) }
+            val r = row; val t = tabs
+            if (t != null) for ((n, a) in t.withIndex()) { val w = 720f / t.size; add(Stop(null, w * (n + .5f), w * n, w * (n + 1), TAB)) }
+            else if (r != null) for ((n, a) in r.withIndex()) { val x = PLACES[r.size.coerceIn(1, 4) - 1][n]; add(Stop(a, x, x - 60, x + 60, NAMED)) }
             else {
                 if (start == Start.BACK) add(Stop(null, 48f, 0f, 110f, BEGIN)) else if (start == Start.PANEL) add(Stop(null, 48f, 0f, 96f, BEGIN))
                 left?.let { add(Stop(it, 220f, 160f, 280f, NAMED)) }
@@ -52,7 +62,7 @@ class Foot(context: Context) : View(context) {
                 middle?.let { add(Stop(it, 360f, 300f, 420f, NAMED)) }
                 right?.let { add(Stop(it, 500f, 440f, 560f, NAMED)) }
             }
-            if (dots) add(Stop(null, 671f, 622f, 720f, DOTS))
+            if (dots && t == null) add(Stop(null, 671f, 622f, 720f, DOTS))
         }
         if (lit >= stops.size) lit = -1
         invalidate()
@@ -62,6 +72,7 @@ class Foot(context: Context) : View(context) {
         val colors = Look.colors(context); val bright = !dark && colors.surface == -1
         val ink = if (dark) Color.WHITE else colors.text
         p.color = if (dark) 0xFF282828.toInt() else colors.chrome; c.drawRect(0f, UP, 720f, TALL.toFloat(), p)
+        if (tabs != null) { p.color = Look.fade(colors.text, .12f); c.drawRect(0f, UP, 720f, UP + 1, p) }
         val sheet = if (bright) 0x1A000000 else 0x26FFFFFF
         for ((n, s) in stops.withIndex()) {
             val faded = if (half) .5f else if (s.act?.on == false) .4f else 1f
@@ -76,6 +87,7 @@ class Foot(context: Context) : View(context) {
                 }
             }
             when (s.what) {
+                TAB -> tab(c, n, s, n == lit, ink, bright, faded)
                 BEGIN -> if (start == Start.BACK) {
                     p.color = Look.fade(ink, faded); p.strokeWidth = 3f; p.strokeCap = Paint.Cap.ROUND
                     c.drawLine(56f, UP + 33f, 40f, UP + 48f, p); c.drawLine(40f, UP + 48f, 56f, UP + 63f, p)
@@ -85,7 +97,7 @@ class Foot(context: Context) : View(context) {
                 DOTS -> { p.color = Look.fade(ink, faded); for (i in -1..1) c.drawCircle(671f, UP + 48f + i * 11.5f, 2.6f, p) }
                 DISC -> {
                     val g = if (on) maxOf(glow.at, 0f) else glow.at
-                    p.color = Look.fade(Look.mix(DISC_INK, Look.FOCUS, g), faded); c.drawCircle(360f, UP + 16f, 48f + 5f * g, p)
+                    p.color = Look.fade(Look.mix(disc, Look.FOCUS, g), faded); c.drawCircle(360f, UP + 16f, 48f + 5f * g, p)
                     Look.icon(c, s.act!!.icon, 360f, UP + 16f, 48f, 0xFFF0F0F0.toInt(), faded)
                     small.color = Look.fade(ink, faded); c.drawText(s.act.name, 360f, UP + 88f, small)
                 }
@@ -94,6 +106,22 @@ class Foot(context: Context) : View(context) {
                     small.color = Look.fade(ink, faded); c.drawText(s.act.name, s.x, UP + 88f, small)
                 }
             }
+        }
+    }
+
+    private fun tab(c: Canvas, n: Int, s: Stop, lit: Boolean, ink: Int, bright: Boolean, faded: Float) {
+        val t = tabs!![n]; val on = n == open
+        if (lit) { p.color = Look.FOCUS; c.drawRect(s.from, UP, s.to, TALL.toFloat(), p) }
+        else if (on) { p.color = Look.ACCENT; c.drawRect(s.from, UP, s.to, UP + 4f, p) }
+        else if (n == pressed) { p.color = if (bright) 0xFFB0B0B0.toInt() else 0xFF444444.toInt(); c.drawRect(s.from, UP, s.to, UP + 4f, p) }
+        val tint = if (lit) Color.WHITE else if (on) Look.ACCENT else ink
+        Look.icon(c, t.icon, s.x, UP + 35f, 48f, tint, faded)
+        small.color = Look.fade(if (on && !lit && !bright) Look.mix(Look.ACCENT, Color.WHITE, .67f) else tint, faded)
+        c.drawText(t.name, s.x, UP + 88f, small)
+        if (t.fresh > 0) {
+            val w = if (t.fresh > 9) 34f else 24f
+            p.color = Item.RED; c.drawRoundRect(s.x + 25f - w / 2, UP + 5f, s.x + 25f + w / 2, UP + 29f, 12f, 12f, p)
+            c.drawText(if (t.fresh > 99) "99" else "${t.fresh}", s.x + 25f, UP + 22.5f, count)
         }
     }
 
@@ -118,19 +146,19 @@ class Foot(context: Context) : View(context) {
         if (n >= 0) { if (stops.getOrNull(n)?.what == DISC) glow.go(0f, 300f); fading = n; fade.set(1f); fade.go(0f, 300f) }
     }
 
-    private fun run(n: Int) { val s = stops.getOrNull(n) ?: return; if (s.act?.on == false) return; when (s.what) { BEGIN -> onStart(); DOTS -> onDots(); else -> s.act!!.run() } }
+    private fun run(n: Int) { val s = stops.getOrNull(n) ?: return; if (s.act?.on == false) return; when (s.what) { BEGIN -> onStart(); DOTS -> onDots(); TAB -> onTab(n); else -> s.act!!.run() } }
 
     // ---- the trackpad
 
     fun light(n: Int) { if (lit == n) return; lit = n; val disc = stops.getOrNull(n)?.what == DISC; if (disc) glow.go(1f, 300f) else if (glow.to != 0f) glow.go(0f, 300f); invalidate() }
     /** From above onto the bar: the main action, or the first there is. */
-    fun enter(): Boolean { if (stops.isEmpty()) return false; light(stops.indexOfFirst { it.what == DISC }.takeIf { it >= 0 } ?: stops.indexOfFirst { it.what == NAMED && it.act!!.on }.coerceAtLeast(0)); return true }
+    fun enter(): Boolean { if (stops.isEmpty()) return false; light(if (tabs != null) open else stops.indexOfFirst { it.what == DISC }.takeIf { it >= 0 } ?: stops.indexOfFirst { it.what == NAMED && it.act!!.on }.coerceAtLeast(0)); return true }
     fun step(by: Int) { var n = lit + by; while (n in stops.indices && stops[n].act?.on == false) n += by; if (n in stops.indices) light(n) }
     fun click() { if (lit >= 0) run(lit) }
 
     companion object {
         const val TALL = 160; const val UP = 64f
-        private const val BEGIN = 0; private const val NAMED = 1; private const val DISC = 2; private const val DOTS = 3
+        private const val BEGIN = 0; private const val NAMED = 1; private const val DISC = 2; private const val DOTS = 3; private const val TAB = 4
         private const val DISC_INK = 0xFF0092CC.toInt()
         private val PLACES = listOf(listOf(360f), listOf(48f, 360f), listOf(48f, 226f, 494f), listOf(48f, 196f, 344f, 492f))
     }

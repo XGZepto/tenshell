@@ -15,8 +15,12 @@ abstract class Page(context: Context) : FrameLayout(context) {
     protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     /** How far the word bar pushes the foot up. */
     var lift = 0; private set
-    val onTop get() = isAttachedToWindow && pages.top === this
+    /** The page this one is a tab of. */
+    var host: Page? = null
+    val onTop get() = isAttachedToWindow && isShown && pages.top === (host ?: this)
     val foot = Foot(context)
+    /** The bar one sees at the foot. */
+    open val bottom get() = foot
 
     init { setWillNotDraw(false); clipChildren = false; defaultFocusHighlightEnabled = false; addView(foot, LayoutParams(W.toInt(), Foot.TALL).apply { topMargin = (H - Foot.TALL).toInt() }) }
 
