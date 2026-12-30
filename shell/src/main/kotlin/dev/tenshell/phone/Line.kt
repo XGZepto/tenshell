@@ -1,6 +1,7 @@
 package dev.tenshell.phone
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -19,7 +20,6 @@ import android.util.Log
 import dev.tenshell.hub.People
 import dev.tenshell.people.Book
 import dev.tenshell.people.Person
-import dev.tenshell.system.Go
 
 /** Android's word on the calls there are. */
 class Line : InCallService() {
@@ -74,7 +74,7 @@ object Lines {
 
     private val Call.now get() = details.state
     private fun Call.rings() = now == Call.STATE_RINGING || now == Call.STATE_SIMULATED_RINGING
-    private fun Call.over() = now == Call.STATE_DISCONNECTED || now == Call.STATE_DISCONNECTING
+    private fun Call.over() = now == Call.STATE_DISCONNECTED
     private fun order(c: Call) = when (c.now) { Call.STATE_SELECT_PHONE_ACCOUNT -> 0; Call.STATE_ACTIVE, Call.STATE_DIALING, Call.STATE_CONNECTING, Call.STATE_PULLING_CALL, Call.STATE_NEW -> 1; else -> 2 }
 
     val ringing get() = calls.firstOrNull { it.rings() }
@@ -82,6 +82,8 @@ object Lines {
     val front get() = live.firstOrNull()
     val other get() = live.getOrNull(1)
     val any get() = ringing != null || front != null
+    /** It is being hung up. */
+    val ending get() = front?.now == Call.STATE_DISCONNECTING
     val held get() = front?.now == Call.STATE_HOLDING
     val talking get() = front?.now == Call.STATE_ACTIVE
     val since get() = front?.takeIf { talking || held }?.details?.connectTimeMillis ?: 0L
@@ -121,7 +123,7 @@ object Lines {
         heard.toList().forEach { it() }
     }
 
-    fun show(c: Context) { try { c.startActivity(Intent(c, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), Go.plain()) } catch (e: Exception) { Log.w(TAG, "show", e) } }
+    fun show(c: Context) { try { c.startActivity(Intent(c, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS).toBundle()) } catch (e: Exception) { Log.w(TAG, "show", e) } }
 
     fun who(c: Call): Who {
         val d = c.details

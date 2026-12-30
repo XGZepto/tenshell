@@ -33,6 +33,7 @@ import android.window.WindowContainerTransaction
 import android.window.WindowOrganizer
 import dev.tenshell.home.FrameLook
 import dev.tenshell.home.HomeActivity
+import dev.tenshell.phone.CallActivity
 import dev.tenshell.ui.Look
 import kotlin.math.roundToInt
 
@@ -80,7 +81,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
 
     // Android keeps an app under the one it was opened from; on BlackBerry 10 home is under every app.
     private val order = object : TaskStackListener() {
-        override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) { if (info.isApp()) homeUnder(info.taskId) }
+        override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) { if (info.isApp() && !info.isCall()) homeUnder(info.taskId) }
     }
 
     private fun homeUnder(id: Int) = AppLift.work.execute {
@@ -119,7 +120,9 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val app = info.changes.firstOrNull { it.mode in IN && it.taskInfo.isApp() }
         val before = info.changes.firstOrNull { it.mode in OUT && it.taskInfo.isApp() }
         val leash = app?.leash
-        if (leash == null || home == null) { start.apply(); done(); return }
+        if (leash == null || home == null) { start.show(main, done); return }
+        if (app.taskInfo.isCall()) { start.setLayer(leash, 10_000).show(leash); window = fade(leash, start, true, done); return }
+        if (before?.taskInfo.isCall()) { start.setLayer(leash, 9_000).show(leash).setAlpha(leash, 1f).setLayer(before!!.leash, 10_000).show(before.leash); window = fade(before.leash, start, false, done); return }
         val id = app.taskInfo!!.taskId; val pkg = pkg(app.taskInfo!!)
         start.setLayer(leash, 10_000).show(leash).setAlpha(leash, 1f)
         val asCard = before == null && home.atHub
@@ -148,6 +151,9 @@ class Moves(private val context: Context, private val shell: IBinder) {
         }) { seen(leash); foot?.close(); done(); home.rest(); main.postDelayed({ homeUnder(id) }, 50) }
     }
 
+    /** A call comes over what one does, and goes off it again: it has no frame to grow from. */
+    private fun fade(leash: SurfaceControl, start: SurfaceControl.Transaction, up: Boolean, done: () -> Unit) = Move(main, FADE, start, { ms, x -> (ms / FADE).coerceIn(0f, 1f).let { x.setAlpha(leash, if (up) it else 1 - it) } }) { if (up) seen(leash); done() }
+
     /** Cut off before it was to be seen, a window would stay clear for good, and Android gives a clear window no keys. */
     private fun seen(leash: SurfaceControl) { if (leash.isValid) SurfaceControl.Transaction().use { it.setAlpha(leash, 1f).apply() } }
 
@@ -157,7 +163,8 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val app = info.changes.firstOrNull { it.mode in OUT && it.taskInfo.isApp() }
         info.changes.firstOrNull { it.taskInfo?.activityType == WindowConfiguration.ACTIVITY_TYPE_HOME }?.let { start.show(it.leash).setAlpha(it.leash, 1f) }
         val leash = app?.leash
-        if (leash == null || home == null) { start.apply(); done(); return }
+        if (leash == null || home == null) { start.show(main, done); return }
+        if (app.taskInfo.isCall() && info.type == WindowManager.TRANSIT_CLOSE) { start.setLayer(leash, 10_000).show(leash); window = fade(leash, start, false) { done(); home.rest() }; return }
         val id = app.taskInfo!!.taskId
         start.setLayer(leash, 10_000).show(leash).setAlpha(leash, 1f)
         val back = info.type == WindowManager.TRANSIT_CLOSE || info.type == WindowManager.TRANSIT_TO_BACK
@@ -212,7 +219,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         if (top == null || top.hasFlags(TransitionInfo.FLAG_TRANSLUCENT) || under == null) {
             // A dialog that is a page of its own: it comes and goes as dialogs do.
             val leash = top?.leash ?: under?.leash
-            if (leash == null) { start.apply(); done(); return }
+            if (leash == null) { start.show(pages, done); return }
             start.setLayer(leash, 10_000)
             page = Move(pages, 150f, start, { ms, x -> (ms / 150f).coerceAtMost(1f).let { x.setAlpha(leash, if (back) 1 - it else it) } }) { if (!back) seen(leash); done() }
             return
@@ -232,6 +239,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
     private fun TransitionInfo.offset(c: TransitionInfo.Change) = getRoot(0).offset.takeIf { c.parent == null } ?: android.graphics.Point(c.endAbsBounds.left - c.endRelOffset.x, c.endAbsBounds.top - c.endRelOffset.y)
 
     private fun pkg(t: ActivityManager.RunningTaskInfo) = Own.id(t.topActivity ?: t.baseIntent.component)
+    private fun ActivityManager.RunningTaskInfo?.isCall() = this != null && (topActivity ?: baseIntent.component)?.className == CallActivity::class.java.name
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
     companion object {
@@ -241,6 +249,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         private val IN = intArrayOf(WindowManager.TRANSIT_OPEN, WindowManager.TRANSIT_TO_FRONT)
         private val OUT = intArrayOf(WindowManager.TRANSIT_CLOSE, WindowManager.TRANSIT_TO_BACK)
         private val TYPES = IN + OUT
+        private const val FADE = 150f
         private const val GROW = 250f       // transition_bezierinout_250
         private const val PUSH = 310f; private const val BACK = 260f
         private var window: Move? = null; private var page: Move? = null
@@ -248,16 +257,19 @@ class Moves(private val context: Context, private val shell: IBinder) {
     }
 }
 
-/** One movement, stepped in its own milliseconds; its first step goes out with the windows themselves. */
+/** The windows as Android hands them over, on the screen before anything else is said of them: ended sooner, Android puts a window away that is yet to come, and it is never seen again. */
+private fun SurfaceControl.Transaction.show(on: Handler, then: () -> Unit) { addTransactionCommittedListener({ on.post(it) }) { then() }; apply() }
+
+/** One movement, stepped in its own milliseconds; its first step goes out with the windows themselves, and its time runs from when they are there. */
 private class Move(on: Handler, private val ms: Float, start: SurfaceControl.Transaction, private val step: (Float, SurfaceControl.Transaction) -> Unit, private val until: () -> Boolean = { true }, private val wait: Float = 0f, private val end: () -> Unit) : Choreographer.FrameCallback {
     private val clock = Choreographer.getInstance()
     private var t0 = 0L
-    private var over = false
+    private var over = false; private var there = false
 
     init {
         check(on.looper.isCurrentThread)
-        step(-wait, start); start.apply()
-        clock.postFrameCallback(this)
+        step(-wait, start)
+        start.show(on) { there = true; if (over) end() else clock.postFrameCallback(this) }
     }
 
     override fun doFrame(now: Long) {
@@ -268,7 +280,7 @@ private class Move(on: Handler, private val ms: Float, start: SurfaceControl.Tra
         if (t < ms || !until()) clock.postFrameCallback(this) else { clock.postFrameCallback { if (!over) { over = true; Pose.last = null; end() } } }
     }
 
-    fun cut() { if (!over) { over = true; end() } }
+    fun cut() { if (!over) { over = true; if (there) end() } }
 }
 
 /** Where an app's window stands on its way between the whole screen and its frame. */

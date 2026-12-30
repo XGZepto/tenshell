@@ -92,7 +92,7 @@ class CallView(private val a: CallActivity) : View(a) {
             if (number.isNotEmpty() && Lines.who(r).name != "Private Number") plate("reply", 2, if (list == "reply") "caret-down" else "chat-circle-text", list == "reply") { list = if (list == "reply") null else "reply"; lay() }
             plate("reject", 3, "phone-x", fill = Dial.RED) { Lines.decline() }
         } else if (ch == null) {
-            val on = Lines.front != null; val up = Lines.talking || Lines.held; val two = Lines.other
+            val on = Lines.front != null && !Lines.ending; val up = Lines.talking || Lines.held; val two = Lines.other
             val loud = Lines.route == CallAudioState.ROUTE_SPEAKER; val blue = Lines.routes and CallAudioState.ROUTE_BLUETOOTH != 0
             val speaker: () -> Unit = { if (blue) { list = "audio"; lay() } else Lines.through(if (loud) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER) }
             val ears = if (Lines.route == CallAudioState.ROUTE_BLUETOOTH) "bluetooth" else "speaker-high"; val named = if (blue) "Audio" else "Speaker"
@@ -119,7 +119,7 @@ class CallView(private val a: CallActivity) : View(a) {
 
     private fun headline(): String {
         if (Lines.front == null) return Lines.last?.text ?: ""
-        return if (Lines.held) "Call Held" else if (!Lines.talking) "Calling" else if (Lines.muted) "Call Muted" else who()?.title.orEmpty()
+        return if (Lines.ending) "Call Ended" else if (Lines.held) "Call Held" else if (!Lines.talking) "Calling" else if (Lines.muted) "Call Muted" else who()?.title.orEmpty()
     }
     private fun sub(): String { val w = who() ?: return ""; val h = headline(); return if (h != w.title) w.title else if (w.name.isNotEmpty()) w.nice.ifEmpty { w.kind } else "" }
 

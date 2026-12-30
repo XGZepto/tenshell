@@ -147,7 +147,7 @@
             android:showWhenLocked="true"
             android:turnScreenOn="true"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
-            android:theme="@style/Home" />
+            android:theme="@style/Call" />
         <service android:name=".phone.Line" android:exported="true" android:permission="android.permission.BIND_INCALL_SERVICE">
             <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
             <intent-filter>
