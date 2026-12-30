@@ -214,7 +214,7 @@ class HomeView(context: Context) : View(context) {
     private fun place(id: Int, pkg: String): Int {
         val n = frames.indexOfFirst { it.taskId == id }.let { if (it >= 0) it else frames.indexOfFirst { f -> pkg != "" && f.packageName == pkg } }
         if (n >= 0) return n
-        frames = frames + Frame(id, apps.firstOrNull { Own.id(it.info.componentName) == pkg }?.name ?: "", pkg, null).also(::dressed)
+        frames = frames + Frame(id, apps.firstOrNull { Own.id(it.info.componentName) == Own.main(pkg) }?.name ?: "", pkg, null).also(::dressed)
         slip.end = reach()
         loadFrames()
         return frames.size - 1
