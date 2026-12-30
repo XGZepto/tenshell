@@ -20,6 +20,7 @@ import dev.tenshell.kit.Glide
 import dev.tenshell.kit.Page
 import dev.tenshell.kit.Type
 import dev.tenshell.people.Book
+import dev.tenshell.people.Cards
 import dev.tenshell.people.Hit
 import dev.tenshell.people.Typed
 import dev.tenshell.people.find
@@ -85,7 +86,7 @@ class PadPane(context: Context) : Page(context) {
     private fun y(n: Int) = KEYS + (n / 3) * KEY
 
     override fun onDraw(c: Canvas) {
-        val bright = colors.surface == -1; val ink = colors.text
+        val bright = colors.bright; val ink = colors.text
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
         for (n in 0..11) key(c, n, ink)
         // Call, and back over the last one.
@@ -150,10 +151,10 @@ class PadPane(context: Context) : Page(context) {
         for ((n, h) in hits.take(20).withIndex()) {
             val y = BAND + n * row - scroll.at; if (y > FOOT || y + row < BAND) continue
             val on = lit == MATCH + n; val k = Type.k; val size = row - 2f
-            if (on) { fill.color = Look.FOCUS; c.drawRect(0f, y, W, y + size, fill) } else if (pressed == MATCH + n && SystemClock.uptimeMillis() - at0 > 100) { fill.color = if (colors.surface == -1) 0x1A000000 else 0x26FFFFFF; c.drawRect(0f, y, W, y + size, fill) }
+            if (on) { fill.color = Look.FOCUS; c.drawRect(0f, y, W, y + size, fill) } else if (pressed == MATCH + n && SystemClock.uptimeMillis() - at0 > 100) { fill.color = if (colors.bright) 0x1A000000 else 0x26FFFFFF; c.drawRect(0f, y, W, y + size, fill) }
             fill.color = colors.rule; c.drawRect(0f, y + size, W, y + row, fill)
             val f = book.face(h.who) { invalidate() }
-            if (f != null) Type.face(c, f, 0f, y, size) else Type.figure(c, 0f, y, size, colors.surface == -1)
+            if (f != null) Type.face(c, f, 0f, y, size) else Type.figure(c, 0f, y, size, colors.bright)
             Type.name.typeface = Look.regular; Type.name.color = if (on) Color.WHITE else colors.text; Type.text.color = if (on) 0xD0FFFFFF.toInt() else colors.second
             written(c, Look.short(h.who.name, Type.name, W - size - 32f), size + 16f, y + 39f * k, Type.name, h.inName, on)
             val kind = if (h.number.kind.isEmpty()) "" else h.number.kind + ": "; c.drawText(kind, size + 16f, y + 74f * k, Type.text)
@@ -206,7 +207,7 @@ class PadPane(context: Context) : Page(context) {
     }
     private fun click(n: Int) { when {
         n == CALLKEY -> dial(); n == FIELD -> if (hits.isNotEmpty()) opened = !opened
-        n == ADD -> if (typed.number.isNotEmpty()) Book.add(context, typed.number)
+        n == ADD -> if (typed.number.isNotEmpty()) Cards.add(pages, typed.number)
         n == SHADE -> opened = false; n >= MATCH -> hits.getOrNull(n - MATCH)?.let(::choose)
     } }
     private fun holding() {
@@ -234,7 +235,7 @@ class PadPane(context: Context) : Page(context) {
         val p = paste()
         return listOf(Act("Paste", "note", on = p.isNotEmpty()) { add(p) }, Act("Copy", "copy", on = typed.number.isNotEmpty()) { Notices.copy(context, typed.number); pages.toast.say("Copied") },
             Act("Add Pause", "pause", on = typed.number.isNotEmpty()) { add("p") }, Act("Add Wait", "timer", on = typed.number.isNotEmpty()) { add("w") },
-            Act("Send Text Message", "chat-circle-text", on = typed.number.isNotEmpty()) { Dial.text(context, typed.number) }, Act("Add to Contact", "user-plus", on = typed.number.isNotEmpty()) { Book.add(context, typed.number) })
+            Act("Send Text Message", "chat-circle-text", on = typed.number.isNotEmpty()) { Dial.text(context, typed.number) }, Act("Add to Contact", "user-plus", on = typed.number.isNotEmpty()) { Cards.add(pages, typed.number) })
     }
     override fun back(): Boolean { if (opened && !typed.name) opened = false else if (!typed.empty) clear() else return false; return true }
 

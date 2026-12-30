@@ -19,6 +19,7 @@ import dev.tenshell.kit.ListPage
 import dev.tenshell.kit.Row
 import dev.tenshell.kit.Type
 import dev.tenshell.people.Book
+import dev.tenshell.people.Cards
 import dev.tenshell.people.ChoosePage
 import dev.tenshell.ui.Look
 import java.time.format.DateTimeFormatter
@@ -73,7 +74,7 @@ class CallsPane(context: Context) : ListPage(context) {
             val p = book.of(n); val shown = People.nice(n); val kind = p?.numbers?.firstOrNull { Book.same(it.number, n) }?.kind
             Tile(p?.name ?: shown, if (p == null) "" else listOfNotNull(shown, kind).joinToString(", "), p, Act(p?.name ?: shown, held = { Held(p?.name ?: shown, if (p == null) "" else shown, buildList {
                 add(Act("Copy Number", "copy") { copy(n) })
-                add(if (p == null) Act("Add to Contact", "user-plus") { Book.add(context, n) } else Act("View Contact", "user") { Book.view(context, p.id) })
+                add(if (p == null) Act("Add to Contact", "user-plus") { Cards.add(pages, n) } else Act("View Contact", "user") { Cards.view(pages, p.id) })
                 p?.numbers?.filter { it.speaks && !Book.same(it.number, n) }?.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }
                 add(Act("Send Text Message", "chat-circle-text", "M") { Dial.text(context, n) })
                 if (Speed.VOICEMAIL !in speed.all) add(Act("Add Voicemail", "voicemail") { speed.mail(true); list() })
@@ -98,7 +99,7 @@ class CallsPane(context: Context) : ListPage(context) {
         override val about = if (n.isEmpty() || p == null && r.last.name.isEmpty()) "" else People.nice(n)
         override fun open() { if (n.isNotEmpty()) Dial.call(context, n) }
         override val ticks get() = true
-        private val face = Act(if (p == null) "Add to Contact" else "View Contact", on = n.isNotEmpty()) { if (p != null) Book.view(context, p.id) else if (n.isNotEmpty()) Book.add(context, n, r.last.name) }
+        private val face = Act(if (p == null) "Add to Contact" else "View Contact", on = n.isNotEmpty()) { if (p != null) Cards.view(pages, p.id) else if (n.isNotEmpty()) Cards.add(pages, n, r.last.name) }
         override val left get() = face
         private val more = Act(if (on) "Close" else "More") { opened = if (on) null else r.key; list(); if (opened != null) postOnAnimation { reveal(r.key + "s") } }
         override val cells = listOf(more)
@@ -107,8 +108,8 @@ class CallsPane(context: Context) : ListPage(context) {
             add(Act("View Call Details", "info") { view(r) })
             if (n.isNotEmpty()) {
                 add(Act("Copy Number", "copy") { copy(n) }); add(Act("Send Text Message", "chat-circle-text", "M") { Dial.text(context, n) })
-                if (p == null) add(Act("Add to Contact", "user-plus") { Book.add(context, n, r.last.name) })
-                else { p.numbers.filter { it.speaks && !Book.same(it.number, n) }.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }; add(Act("View Contact", "user") { Book.view(context, p.id) }) }
+                if (p == null) add(Act("Add to Contact", "user-plus") { Cards.add(pages, n, r.last.name) })
+                else { p.numbers.filter { it.speaks && !Book.same(it.number, n) }.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }; add(Act("View Contact", "user") { Cards.view(pages, p.id) }) }
                 add(Act("Add to Speed Dial", "star") { put(n) })
             }
             add(Act("Select More", "list-checks") { opened = null; list(); selectMore(r.key) })
@@ -116,7 +117,7 @@ class CallsPane(context: Context) : ListPage(context) {
         }
 
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-            val k = Type.k; val bright = l.colors.surface == -1; val mid = y + size / 2
+            val k = Type.k; val bright = l.colors.bright; val mid = y + size / 2
             if (on && !lit) { fill.color = if (bright) 0xFFD5E9EF.toInt() else 0xFF14323E.toInt(); c.drawRect(size, y, W, y + size, fill) }
             val faceLit = l.lights(face); val b = book.face(p) { l.invalidate() }
             if (b != null) Type.face(c, b, 0f, y, size) else Type.figure(c, 0f, y, size, bright, ground = if (faceLit || lit) Look.FOCUS else if (bright) 0xFFD5D5D5.toInt() else 0xFF141414.toInt())
@@ -151,7 +152,7 @@ class CallsPane(context: Context) : ListPage(context) {
         override val cells = listOfNotNull(Act("View Call Details", "info") { view(r) }, if (n.isEmpty()) null else Act("Send Text Message", "chat-circle-text") { Dial.text(context, n) }, if (n.isEmpty()) null else Act("Call", "phone") { Dial.call(context, n) })
         override fun cellAt(x: Float) = cells.getOrNull((x / 240f).toInt())
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-            val bright = l.colors.surface == -1
+            val bright = l.colors.bright
             fill.color = if (bright) 0x0D000000 else 0x1AFFFFFF; c.drawRect(0f, y, W, y + tall, fill)
             fill.color = l.colors.rule; c.drawRect(0f, y + tall - 2f, W, y + tall, fill)
             for ((i, a) in cells.withIndex()) {
@@ -207,7 +208,7 @@ private class Tiles(key: String, private val tiles: List<Tile>, private val book
     override val cells = tiles.map { it.act }
     override fun cellAt(x: Float) = cells.getOrNull((x / 182f).toInt())
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-        val bright = l.colors.surface == -1; val p = l.paint
+        val bright = l.colors.bright; val p = l.paint
         for ((n, t) in tiles.withIndex()) {
             val x = n * 182f; val on = l.lights(t.act) || l.pressedCell === t.act
             val face = book.face(t.who) { l.invalidate() }
@@ -240,7 +241,7 @@ private class Halves(private val missed: Boolean, private val pick: (Boolean) ->
     override val cells = listOf(Act("All") { pick(false) }, Act("Missed") { pick(true) })
     override fun cellAt(x: Float) = cells[if (x < 360f) 0 else 1]
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-        val bright = l.colors.surface == -1; val p = l.paint; val t = y + 16f
+        val bright = l.colors.bright; val p = l.paint; val t = y + 16f
         p.color = if (bright) 0xFFE6E6E6.toInt() else 0xFF282828.toInt(); c.drawRect(16f, t, 704f, t + 55f, p)
         for ((n, a) in cells.withIndex()) {
             val x = 16f + 344f * n; val on = (n == 1) == missed; val f = l.lights(a)
@@ -255,7 +256,7 @@ private class None(private val missed: Boolean) : Row("none", 300f) {
     override val lights get() = false
     override val stays get() = false
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-        val bright = l.colors.surface == -1
+        val bright = l.colors.bright
         Look.icon(c, if (missed) "phone-x-fill" else "phone-fill", 360f, y + 100f, 120f, if (bright) 0xFFB4B4B4.toInt() else 0xFF3C3C3C.toInt())
         words.color = l.colors.text; c.drawText(if (missed) "No Missed Calls" else "No Recent Calls", 360f, y + 218f, words)
     }

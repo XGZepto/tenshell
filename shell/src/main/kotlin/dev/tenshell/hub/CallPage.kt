@@ -15,6 +15,7 @@ import dev.tenshell.kit.ListPage
 import dev.tenshell.kit.Row
 import dev.tenshell.kit.Type
 import dev.tenshell.people.Book
+import dev.tenshell.people.Cards
 import dev.tenshell.phone.Call
 import dev.tenshell.phone.Calls
 import dev.tenshell.phone.CallsPane
@@ -40,7 +41,7 @@ class CallPage(context: Context, override val name: String, private val number: 
         main = Act("Callback", "phone-fill", on = number.isNotEmpty()) { Dial.call(context, number) }
         right = Act("Text", "chat-circle-text", on = number.isNotEmpty()) { text() }
     }
-    private fun person() { if (number.isEmpty()) return; who?.let { Book.view(context, it.id) } ?: Book.add(context, number, if (name == People.nice(number)) "" else name) }
+    private fun person() { if (number.isEmpty()) return; who?.let { Cards.view(pages, it.id) } ?: Cards.add(pages, number, if (name == People.nice(number)) "" else name) }
     private fun text() = pages.push(TalkPage(context, SmsTalk.to(context, listOf(number))))
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); book.changed += again }
@@ -48,12 +49,12 @@ class CallPage(context: Context, override val name: String, private val number: 
     override fun came() = load()
 
     override fun bar(c: Canvas) {
-        val lamp = at == On.HEAD; val bright = colors.surface == -1; val p = who
+        val lamp = at == On.HEAD; val bright = colors.bright; val p = who
         fill.color = colors.chrome; c.drawRect(0f, 0f, W, 128f, fill)
         if (lamp) { fill.color = Look.FOCUS; c.drawRect(88f, BAR, W, 128f, fill) }
         val f = book.face(p) { invalidate() }
         if (f != null) Type.face(c, f, 0f, BAR, 88f) else Type.figure(c, 0f, BAR, 88f, bright)
-        fill.color = Look.ACCENT; c.drawRect(0f, 128f, W, 132f, fill)
+        Look.line(c, 128f, 132f)
         val nice = People.nice(number); val kind = p?.numbers?.firstOrNull { Book.same(it.number, number) }?.kind
         val under = if (number.isEmpty() || name == nice) "" else listOfNotNull(nice, kind).joinToString(", ")
         large.color = if (lamp) Color.WHITE else colors.text; val s = Look.short(p?.name ?: name, large, 600f)

@@ -23,7 +23,7 @@ object Look {
     const val ORIGINALS = "/system_ext/media/tenshell"
     /** Android's font scale at BlackBerry's 8 points. */
     private const val NORMAL = 1.3f
-    const val ACCENT = 0xFF0098F0.toInt()
+    const val ACCENT = 0xFF0092CC.toInt()
     const val FOCUS = 0xFF087099.toInt()
 
     lateinit var light: Typeface; private set
@@ -57,7 +57,11 @@ object Look {
     fun words(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) = text(size * scale, face, color, align)
 
     fun text(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) =
-        TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align }
+        TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align; hinting = Paint.HINTING_OFF; isLinearText = true }
+
+    /** The line under a title: from the deep accent at the left to the accent. */
+    fun line(c: Canvas, y0: Float, y1: Float, wide: Float = 720f) = c.drawRect(0f, y0, wide, y1, under)
+    private val under = Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 720f, 0f, FOCUS, ACCENT, android.graphics.Shader.TileMode.CLAMP) }
 
     private fun picture(name: String): Bitmap? = File("$ORIGINALS/$name.png").let {
         if (it.canRead()) BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }) else null
@@ -106,7 +110,9 @@ object Look {
     fun colors(context: Context) =
         if (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) DARK else BRIGHT
 
-    class Colors(val surface: Int, val chrome: Int, val text: Int, val second: Int, val rule: Int, val bandRule: Int, val scroll: Int, val pressed: Int)
+    class Colors(val surface: Int, val chrome: Int, val text: Int, val second: Int, val rule: Int, val bandRule: Int, val scroll: Int, val pressed: Int) { val bright get() = Color.blue(surface) > 128 }
     private val BRIGHT = Colors(-1, 0xFFF0F0F0.toInt(), 0xFF262626.toInt(), 0xFF646464.toInt(), 0xFFE6E6E6.toInt(), 0xFFCCCCCC.toInt(), 0x24000000, 0xFFDCEEF6.toInt())
+    /** A contact's page is a shade darker than a list. */
+    fun soft(c: Colors) = if (c.bright) Colors(0xFFFAFAFA.toInt(), c.chrome, c.text, c.second, 0xFFE1E1E1.toInt(), 0xFFC2C2C2.toInt(), c.scroll, c.pressed) else c
     private val DARK = Colors(0xFF000000.toInt(), 0xFF282828.toInt(), 0xFFFAFAFA.toInt(), 0xFF969696.toInt(), 0xFF262626.toInt(), 0xFF3C3C3C.toInt(), 0x24FFFFFF, 0xFF0B2A38.toInt())
 }

@@ -47,7 +47,7 @@ class Going(private val context: Context, val note: StatusBarNotification) : Row
         big.color = if (lit) Color.WHITE else l.colors.text; Look.short(title, big, room).let { c.drawText(it, 0, it.length, 94f, y + 38f * k, big) }
         var low = y + 74f * k
         if (end > 0 || some) {
-            val t = y + 54f * k; p.color = if (lit) 0x40FFFFFF else if (l.colors.surface == -1) 0xFFD2D2D2.toInt() else 0xFF464646.toInt(); c.drawRect(94f, t, 700f, t + 8f, p)
+            val t = y + 54f * k; p.color = if (lit) 0x40FFFFFF else if (l.colors.bright) 0xFFD2D2D2.toInt() else 0xFF464646.toInt(); c.drawRect(94f, t, 700f, t + 8f, p)
             p.color = if (lit) Color.WHITE else Look.ACCENT
             if (some) { val s = (SystemClock.uptimeMillis() % 1600) / 1600f; val m = 94f + 606f * (1 - abs(2 * s - 1)) * .75f; c.drawRect(m, t, m + 151f, t + 8f, p); l.postInvalidateOnAnimation() }
             else c.drawRect(94f, t, 94f + 606f * (at.toFloat() / end).coerceIn(0f, 1f), t + 8f, p)

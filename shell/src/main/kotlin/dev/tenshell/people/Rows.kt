@@ -15,7 +15,7 @@ class PersonRow(private val book: Book, val who: Person, private val opened: Boo
     override fun acts() = held()
     override fun open() = go()
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-        val size = tall - 4f; val k = Type.k; val bright = l.colors.surface == -1
+        val size = tall - 4f; val k = Type.k; val bright = l.colors.bright
         if (opened && !lit) { l.paint.color = if (bright) 0xFFD5E9EF.toInt() else 0xFF14323E.toInt(); c.drawRect(size, y, 720f, y + tall - 2f, l.paint) }
         val face = book.face(who) { l.invalidate() }
         if (face != null) Type.face(c, face, 0f, y, size) else Type.figure(c, 0f, y, size, bright)
@@ -27,13 +27,20 @@ class PersonRow(private val book: Book, val who: Person, private val opened: Boo
     }
 }
 
+/** The way to a new one, over all there are. */
+class NewRow(private val go: () -> Unit) : Row("new", (94f * Type.k).roundToInt().toFloat()) {
+    override val name = "New Contact"
+    override fun open() = go()
+    override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { Look.icon(c, "user-plus-fill", 45f, y + 45f, 52f, if (lit) Color.WHITE else Look.ACCENT); Type.name.typeface = Look.regular; Type.name.color = if (lit) Color.WHITE else l.colors.text; c.drawText(name, tall + 6f, y + tall / 2 + 10f * Type.k, Type.name) }
+}
+
 /** What an opened row shows under it: its page, and a line for each number. */
 class UnderRow(key: String, private val icon: String, override val name: String, override val about: String, private val held: () -> List<Act> = { emptyList() }, private val go: () -> Unit) : Row(key, (88f * Type.k).roundToInt().toFloat()) {
     override val own get() = true
     override fun open() = go()
     override fun acts() = held()
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-        val bright = l.colors.surface == -1; val k = Type.k
+        val bright = l.colors.bright; val k = Type.k
         l.paint.color = if (lit || l.presses(key)) Look.FOCUS else if (bright) 0xFFDADADA.toInt() else 0xFF666666.toInt(); c.drawRect(0f, y, 720f, y + tall - 2f, l.paint)
         l.paint.color = if (bright) 0xFFC0C0C0.toInt() else 0xFF7D7D7D.toInt(); c.drawRect(0f, y + tall - 2f, 720f, y + tall, l.paint)
         val on = lit || l.presses(key); val ink = if (on) Color.WHITE else l.colors.text

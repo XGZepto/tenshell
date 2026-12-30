@@ -11,7 +11,7 @@ import dev.tenshell.ui.Look
 /** One page of ours, on the Classic's 720 by 720 with the status bar's 40 at its top. */
 abstract class Page(context: Context) : FrameLayout(context) {
     lateinit var pages: Pages
-    var colors = Look.colors(context); private set
+    var colors = Look.colors(context); protected set
     protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     /** How far the word bar pushes the foot up. */
     var lift = 0; private set
@@ -54,9 +54,9 @@ abstract class Page(context: Context) : FrameLayout(context) {
     }
     protected fun head(c: Canvas, foot: Float = TOP) {
         fill.color = colors.chrome; c.drawRect(0f, 0f, W, foot - 4f, fill)
-        fill.color = Look.ACCENT; c.drawRect(0f, foot - 4f, W, foot, fill)
+        Look.line(c, foot - 4f, foot, W)
     }
-    protected val big = Look.text(38f, Look.semibold, 0)
+    protected val big = Look.text(37.5f, Look.semibold, 0)
 
     companion object { const val W = 720f; const val H = 720f; const val BAR = 40f; const val TOP = 120f; const val FOOT = 624f }
 }

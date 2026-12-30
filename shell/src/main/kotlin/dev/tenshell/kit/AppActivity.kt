@@ -10,10 +10,11 @@ import android.view.KeyEvent
 import android.view.WindowInsetsController
 import android.window.OnBackInvokedDispatcher
 import dev.tenshell.hub.Attaches
+import dev.tenshell.people.Asks
 import dev.tenshell.ui.Look
 
 /** One of our own apps: a stack of pages. */
-abstract class AppActivity : Activity(), Attaches {
+abstract class AppActivity : Activity(), Attaches, Asks {
     protected lateinit var pages: Pages
     abstract fun first(): Page
     /** Asked for something in particular. */
@@ -41,7 +42,10 @@ abstract class AppActivity : Activity(), Attaches {
 
     private val picker = Picker(this)
     override fun pick(got: (Uri) -> Unit) = picker.pick(got)
-    override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); picker.got(code, data) }
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); picker.got(code, data); if (code == ASK) { if (result == RESULT_OK && data != null) wait?.invoke(data); wait = null } }
+    private var wait: ((Intent) -> Unit)? = null
+    override fun ask(i: Intent, got: (Intent) -> Unit) { wait = got; try { startActivityForResult(i, ASK) } catch (e: Exception) { wait = null } }
+    private companion object { const val ASK = 42 }
 }
 
 /** Android's own chooser of pictures. */

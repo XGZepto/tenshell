@@ -100,7 +100,7 @@ abstract class ListPage(context: Context) : Page(context) {
         head(c)
         if (searching) {
             fill.color = colors.text; for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
-            fill.color = if (colors.surface == -1) Color.WHITE else 0xFF191919.toInt(); c.drawRect(80f, 52f, 586f, 108f, fill)
+            fill.color = if (colors.bright) Color.WHITE else 0xFF191919.toInt(); c.drawRect(80f, 52f, 586f, 108f, fill)
             fill.color = colors.bandRule; c.drawRect(602f, 52f, 603f, 106f, fill)
             c.drawText("Cancel", 701f, 90f, cancel)
             if (at == On.HEAD) { fill.color = 0x26808080; c.drawRect(604f, 40f, W, 116f, fill) }
@@ -151,7 +151,7 @@ abstract class ListPage(context: Context) : Page(context) {
         if (!r.lights || r.own) { r.draw(c, this, y, on); return }
         val tick = slid[r.key]?.at ?: 0f
         val foot = y + r.tall - 2f
-        if (tick > 0f && !on) { fill.color = Look.fade(if (colors.surface == -1) 0xFFD5E9EF.toInt() else 0xFF14323E.toInt(), tick); c.drawRect(0f, y, W, foot, fill) }
+        if (tick > 0f && !on) { fill.color = Look.fade(if (colors.bright) 0xFFD5E9EF.toInt() else 0xFF14323E.toInt(), tick); c.drawRect(0f, y, W, foot, fill) }
         if (on) { fill.color = Look.FOCUS; c.drawRect(0f, y, W, foot, fill) }
         if (r.key == pressed) {
             val t = SystemClock.uptimeMillis() - pressedAt
@@ -169,7 +169,7 @@ abstract class ListPage(context: Context) : Page(context) {
         c.restore()
     }
 
-    private val press get() = if (colors.surface == -1) 0x1A000000 else 0x26FFFFFF
+    private val press get() = if (colors.bright) 0x1A000000 else 0x26FFFFFF
 
     /** BB10's line at the right while the list moves. */
     private var seen = 0L

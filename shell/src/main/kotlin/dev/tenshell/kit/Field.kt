@@ -18,14 +18,17 @@ import dev.tenshell.ui.Look
 class Field(context: Context, hint: String, size: Float = 32f, private val changed: (String) -> Unit = {}) : EditText(context) {
     /** Enter; true when that is all it does. */
     var enter: () -> Boolean = { false }
+    /** An arrow that has nowhere left to go in here. */
+    var way: ((Int) -> Boolean)? = null
+    var wired = false
     /** It tells nobody of what is put in while it is being made. */
     private var quiet = true
     override fun onAttachedToWindow() { super.onAttachedToWindow(); quiet = false }
     init {
         background = null; setPadding(0, 0, 0, 0); includeFontPadding = false; gravity = Gravity.CENTER_VERTICAL
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size); typeface = Look.regular
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, size); typeface = Look.regular; paint.hinting = android.graphics.Paint.HINTING_OFF; paint.isLinearText = true
         inputType = InputType.TYPE_CLASS_TEXT; imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
-        hint(hint); defaultFocusHighlightEnabled = false; highlightColor = 0x800098F0.toInt()
+        hint(hint); defaultFocusHighlightEnabled = false; highlightColor = 0x800092CC.toInt()
         textCursorDrawable = GradientDrawable().apply { setColor(Look.ACCENT); setSize(3, (size * 1.2f).toInt()) }
         addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -34,13 +37,25 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
         })
         restyle()
     }
-    fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.lightItalic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
-    fun restyle() { val c = Look.colors(context); setTextColor(c.text); setHintTextColor(c.second) }
+    fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.italic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
+    fun restyle() { val c = Look.colors(context); val bright = c.surface == -1; setTextColor(if (bright) android.graphics.Color.BLACK else c.text); setHintTextColor(if (bright) 0xFF7B7B7B.toInt() else c.second) }
     /** Its text, without telling the listener. */
     fun fill(words: String) { quiet = true; setText(words); setSelection(text.length); quiet = false }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (code == KeyEvent.KEYCODE_ENTER && !e.isShiftPressed && enter()) return true
+        val w = way
+        if (w != null && !e.isShiftPressed && layout != null && selectionStart == selectionEnd) {
+            val row = layout.getLineForOffset(selectionStart.coerceAtLeast(0))
+            val out = when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> row == 0
+                KeyEvent.KEYCODE_DPAD_DOWN -> row == layout.lineCount - 1
+                KeyEvent.KEYCODE_DPAD_LEFT -> selectionStart == 0
+                KeyEvent.KEYCODE_DPAD_RIGHT -> selectionStart == text.length
+                else -> false
+            }
+            if (out && w(code)) return true
+        }
         // The trackpad's click has nothing to press in here.
         if (code == KeyEvent.KEYCODE_DPAD_CENTER) return false
         return super.onKeyDown(code, e)

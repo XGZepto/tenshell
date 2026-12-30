@@ -1,10 +1,8 @@
 package dev.tenshell.people
 
-import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.net.Uri
@@ -16,7 +14,6 @@ import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.util.LruCache
 import dev.tenshell.hub.People
 import dev.tenshell.kit.Desk
-import dev.tenshell.system.Go
 import java.text.Collator
 
 class Number(val number: String, val type: Int, val kind: String) {
@@ -84,11 +81,5 @@ class Book private constructor(private val c: Context) {
         fun of(c: Context): Book = one ?: Book(c.applicationContext).also { one = it }
         fun uri(id: Long): Uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, id)
         fun same(a: String, b: String) = a == b || Match.same(a, b)
-
-        fun view(c: Context, id: Long) = go(c, Intent(Intent.ACTION_VIEW, uri(id)))
-        /** A number that is nobody's yet: a new contact, or one more number of someone. */
-        fun add(c: Context, number: String, name: String = "") = go(c, Intent(Intent.ACTION_INSERT_OR_EDIT).setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE).putExtra(ContactsContract.Intents.Insert.PHONE, number).apply { if (name.isNotEmpty()) putExtra(ContactsContract.Intents.Insert.NAME, name) })
-        fun create(c: Context) = go(c, Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
-        private fun go(c: Context, i: Intent) { try { c.startActivity(i, Go.plain()) } catch (e: ActivityNotFoundException) {} }
     }
 }

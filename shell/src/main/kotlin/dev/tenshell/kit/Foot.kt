@@ -44,7 +44,7 @@ class Foot(context: Context) : View(context) {
     var lit = -1; private set
     private val glow = Glide { invalidate() }
     private var fading = -1; private val fade = Glide { invalidate() }
-    private val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER)
+    private val small = Look.text(20f, Look.regular, 0, Paint.Align.CENTER)
     private val count = Look.text(17f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cut = Path()
@@ -69,7 +69,7 @@ class Foot(context: Context) : View(context) {
     }
 
     override fun onDraw(c: Canvas) {
-        val colors = Look.colors(context); val bright = !dark && colors.surface == -1
+        val colors = Look.colors(context); val bright = !dark && colors.bright
         val ink = if (dark) Color.WHITE else colors.text
         p.color = if (dark) 0xFF282828.toInt() else colors.chrome; c.drawRect(0f, UP, 720f, TALL.toFloat(), p)
         if (tabs != null) { p.color = Look.fade(colors.text, .12f); c.drawRect(0f, UP, 720f, UP + 1, p) }

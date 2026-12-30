@@ -70,7 +70,7 @@ open class Item(
         for (a in cells.asReversed()) {
             val x = end - CELL + 20f
             p.color = if (lit) 0x40FFFFFF else l.colors.bandRule; c.drawRect(x, y + 18f, x + 1f, y + tall - 20f, p)
-            if (l.pressedCell === a) { p.color = if (l.colors.surface == -1) 0x1A000000 else 0x26FFFFFF; c.drawRect(x + 1f, y, x + CELL, y + tall - 2f, p) }
+            if (l.pressedCell === a) { p.color = if (l.colors.bright) 0x1A000000 else 0x26FFFFFF; c.drawRect(x + 1f, y, x + CELL, y + tall - 2f, p) }
             val on = l.lights(a); if (on) { p.color = Look.FOCUS; c.drawRect(x + 1f, y, x + CELL, y + tall - 2f, p) }
             Look.icon(c, a.icon, x + CELL / 2, y + tall / 2 - 12f, 40f, if (lit || on) Color.WHITE else Look.ACCENT)
             Type.small.color = if (on) 0xD0FFFFFF.toInt() else soft; c.drawText(a.name, x + CELL / 2, y + tall - 14f, Type.small)

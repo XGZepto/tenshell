@@ -127,7 +127,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "")
 
     private class Day(val words: String) : Row("day $words", 58f) {
         override val lights get() = false; override val stays get() = false; override val own get() = true
-        override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { val p = middle; p.color = if (l.colors.surface == -1) 0xFF646464.toInt() else 0xFF9E9E9E.toInt(); c.drawText(words, W / 2, y + 38f, p) }
+        override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { val p = middle; p.color = if (l.colors.bright) 0xFF646464.toInt() else 0xFF9E9E9E.toInt(); c.drawText(words, W / 2, y + 38f, p) }
         companion object { val middle = Look.words(24f, Look.regular, 0, Paint.Align.CENTER) }
     }
 
@@ -144,7 +144,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "")
         )
 
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
-            val bright = l.colors.surface == -1; val b = body(m); val pic = pictures[m.id]
+            val bright = l.colors.bright; val b = body(m); val pic = pictures[m.id]
             val w = widthOf(m, b); val h = tall - 10f; val x = if (m.mine) 18f else W - 9f - 72f - 6f - w; val t = y + 5f
             if (!m.mine && face) {
                 val fx = W - 81f; val f = m.face ?: talk.face
@@ -210,17 +210,17 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "")
         if (talk.sub.isNotEmpty()) { under.color = if (at == On.HEAD) 0xD0FFFFFF.toInt() else colors.second; c.drawText(talk.sub, W / 2, 111f, under) }
         val f = talk.face
         if (f != null) Type.face(c, f, W - 78f, 46f, 72f)
-        else { fill.color = if (colors.surface == -1) 0xFFD2D2D2.toInt() else 0xFF3C3C3C.toInt(); c.drawRect(W - 78f, 46f, W - 6f, 118f, fill); Look.icon(c, if (talk.group) "users-fill" else "user-fill", W - 42f, 84f, 56f, if (colors.surface == -1) Color.WHITE else 0xFF787878.toInt()) }
+        else { fill.color = if (colors.bright) 0xFFD2D2D2.toInt() else 0xFF3C3C3C.toInt(); c.drawRect(W - 78f, 46f, W - 6f, 118f, fill); Look.icon(c, if (talk.group) "users-fill" else "user-fill", W - 42f, 84f, 56f, if (colors.bright) Color.WHITE else 0xFF787878.toInt()) }
         if (canSay) composer(c)
     }
 
-    override fun ground(c: Canvas) { fill.color = if (colors.surface == -1) 0xFFCAE0E5.toInt() else Color.BLACK; c.drawRect(0f, HEAD, W, H, fill) }
+    override fun ground(c: Canvas) { fill.color = if (colors.bright) 0xFFCAE0E5.toInt() else Color.BLACK; c.drawRect(0f, HEAD, W, H, fill) }
 
     private var chips = listOf<Pair<Float, Float>>()
     private var chipAt = -1
     private fun composer(c: Canvas) {
         val low = FOOT - lift; var y = low - tall
-        val bright = colors.surface == -1
+        val bright = colors.bright
         val topY = y - extra
         fill.color = if (bright) 0xFFF5F5F5.toInt() else 0xFF111111.toInt(); c.drawRect(0f, topY, W, low, fill)
         fill.color = if (bright) 0xFFCCCCCC.toInt() else 0xFF323232.toInt(); c.drawRect(0f, topY, W, topY + 2f, fill)
