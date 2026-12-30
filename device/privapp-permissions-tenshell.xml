@@ -21,6 +21,7 @@
         <permission name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" />
         <permission name="android.permission.TURN_SCREEN_ON" />
         <permission name="android.permission.GET_ACCOUNTS_PRIVILEGED" />
+        <permission name="android.permission.SUBSTITUTE_SHARE_TARGET_APP_NAME_AND_ICON" />
     </privapp-permissions>
     <hidden-api-whitelisted-app package="dev.tenshell" />
 </permissions>

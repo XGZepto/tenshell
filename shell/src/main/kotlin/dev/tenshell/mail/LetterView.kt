@@ -38,7 +38,7 @@ class LetterView(context: Context) : WebView(context) {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean { if (r.hasGesture()) link("${r.url}"); return true }
             override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
                 val u = r.url
-                if (u.host == HOME) return font(u.lastPathSegment.orEmpty())
+                if (u.host == HOME) return u.lastPathSegment.takeIf { it in FONTS }?.let(::font) ?: none()
                 if (u.scheme == "cid") { val f = pictures[u.schemeSpecificPart.lowercase()]?.invoke(); return if (f != null) WebResourceResponse(null, null, f.inputStream()) else none() }
                 return if (u.scheme == "data" || outside && !r.isForMainFrame) null else none()
             }
@@ -56,7 +56,7 @@ class LetterView(context: Context) : WebView(context) {
 
     fun load(html: String?, text: String, shown: Map<String, () -> File?>, outside: Boolean, bright: Boolean) {
         turn++; due = null; pictures = shown.mapKeys { it.key.lowercase() }; this.outside = outside
-        settings.blockNetworkLoads = !outside
+        settings.blockNetworkLoads = !outside; settings.mixedContentMode = if (outside) WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE else WebSettings.MIXED_CONTENT_NEVER_ALLOW
         val inner = html?.let(Mime::inner) ?: Mime.html(text)
         // One that brings its own colours was made for white paper.
         val own = html != null && Regex("(?i)(bgcolor|background|[^-]color)\\s*[:=]").containsMatchIn(inner); val dark = !bright && !own
@@ -91,6 +91,7 @@ a{color:#0092cc}pre{white-space:pre-wrap;font:inherit}blockquote{margin:${8 / k}
 
     companion object {
         const val HOME = "tenshell.invalid"
+        private val FONTS = setOf("regular", "semibold", "italic")
         private var spare: LetterView? = null
         /** One is kept ready: the first takes a moment to make, which would be seen while a page slides. */
         fun warm(c: Context) { if (spare == null) spare = LetterView(MutableContextWrapper(c.applicationContext)).also { it.sized(); it.load(null, "", emptyMap(), false, true) } }
