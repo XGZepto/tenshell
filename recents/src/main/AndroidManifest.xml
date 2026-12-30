@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Names our home as Android's recent-apps provider. Read once at start, from /system_ext/overlay. -->
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="999" />
+    <application android:hasCode="false" android:label="Ten Shell recents" />
+</manifest>

@@ -1,0 +1,169 @@
+package dev.tenshell.system
+
+import android.content.Context
+import android.graphics.Rect
+import android.os.Handler
+import android.os.SystemClock
+import android.util.Log
+import android.view.Choreographer
+import android.view.RemoteAnimationTarget
+import android.view.SurfaceControl
+import android.window.TaskSnapshotManager
+import dev.tenshell.home.HomeActivity
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+/** One swipe: the app in front as a card under the finger, until it is an Active Frame, back, or gone for the Hub. */
+class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) {
+    var taken = false
+    var anchorY = 0f
+    var running = true
+        private set
+
+    private var controller: Controller? = null
+    private var app: RemoteAnimationTarget? = null
+    private var lift = 0f
+    private var side = 0f
+    private var ending: (() -> Unit)? = null
+    private var ended = false
+    private val pace = Pace()
+
+    val runner = object : Runner() {
+        override fun started(controller: Controller, apps: Array<RemoteAnimationTarget>) { main.post { start(controller, apps) } }
+        override fun canceled() { main.post { Log.i(TAG, "lift canceled"); stop() } }
+    }
+
+    private fun start(c: Controller, apps: Array<RemoteAnimationTarget>) {
+        controller = c
+        app = apps.firstOrNull { it.mode == RemoteAnimationTarget.MODE_CLOSING }
+        Log.i(TAG, "app in hand ${SystemClock.uptimeMillis() - began} ms after asking, ${apps.size} targets")
+        if (app == null) { finish(false); return }
+        if (taken) place()
+        ending?.invoke()
+    }
+
+    fun move(x: Float, y: Float) {
+        if (ended) return
+        pace.start()
+        lift = Swipe.lift(anchorY, y)
+        side = Swipe.side(x, y)
+        if (x >= Swipe.HUB_AT && lift > .1f) { toHub(); return }
+        place()
+    }
+
+    fun release(x: Float, y: Float, up: Float, canceled: Boolean) {
+        if (ended) return
+        ended = true
+        val end = if (!taken || canceled) Swipe.End.BACK else Swipe.release(lift, up)
+        Log.i(TAG, "let go: lift=%.2f up=%.2f px/ms -> %s".format(lift, up, end))
+        whenInHand { if (end == Swipe.End.HOME) toFrame() else back() }
+    }
+
+    private fun whenInHand(then: () -> Unit) { if (controller != null) then() else ending = then }
+
+    private fun place() {
+        val size = Swipe.size(lift)
+        draw((Swipe.SCREEN - size) / 2 + side, (Swipe.SCREEN - size) / 2, size / Swipe.SCREEN, Swipe.SCREEN)
+        HomeActivity.view?.lifted(side)
+    }
+
+    private fun draw(x: Float, y: Float, scale: Float, height: Float, alpha: Float = 1f) {
+        val leash = app?.leash ?: return
+        SurfaceControl.Transaction().use {
+            it.setMatrix(leash, scale, 0f, 0f, scale)
+                .setPosition(leash, x, y)
+                .setWindowCrop(leash, Rect(0, 0, Swipe.SCREEN.toInt(), height.roundToInt()))
+                .setAlpha(leash, alpha)
+                .apply()
+        }
+    }
+
+    private fun back() {
+        val l = lift; val s = side
+        run(if (l == 0f) 0f else Swipe.FLIGHT_MS, { t ->
+            val k = 1 - Swipe.outCubic(t); lift = l * k; side = s * k; place()
+        }) { finish(false) }
+    }
+
+    private fun toFrame() {
+        val home = HomeActivity.view
+        val to = home?.firstFrame() ?: Rect(18, 58, 351, 313)
+        val size = Swipe.size(lift); val x0 = (Swipe.SCREEN - size) / 2 + side; val y0 = (Swipe.SCREEN - size) / 2
+        val s0 = size / Swipe.SCREEN; val s1 = to.width() / Swipe.SCREEN
+        val h1 = to.height() / s1; val sd = side
+        picture()
+        home?.landing(app?.taskId ?: -1)
+        run(Swipe.FLIGHT_MS, { t ->
+            val k = Swipe.inOut(t)
+            draw(x0 + (to.left - x0) * k, y0 + (to.top - y0) * k, s0 + (s1 - s0) * k, Swipe.SCREEN + (h1 - Swipe.SCREEN) * k)
+            home?.lifted(sd * (1 - k))
+        }) { finish(true) }
+    }
+
+    private fun toHub() {
+        ended = true
+        val x0 = (Swipe.SCREEN - Swipe.size(lift)) / 2 + side; val s0 = side
+        val y0 = (Swipe.SCREEN - Swipe.size(lift)) / 2; val scale = Swipe.size(lift) / Swipe.SCREEN
+        picture()
+        HomeActivity.view?.landing(app?.taskId ?: -1)
+        whenInHand {
+            run(250f, { t ->
+                val k = Swipe.outCubic(t); val go = (Swipe.SCREEN - s0) * k
+                draw(x0 + go, y0, scale, Swipe.SCREEN)
+                HomeActivity.view?.lifted(s0 + go)
+            }) { HomeActivity.view?.showHub(); finish(true) }
+        }
+    }
+
+    /** The app's last picture, for its Active Frame. */
+    private fun picture() {
+        val id = app?.taskId ?: return
+        work.execute {
+            val shot = try { TaskSnapshotManager.getInstance().takeTaskSnapshot(id, true)?.wrapToBitmap() } catch (e: Exception) { Log.w(TAG, "picture", e); null }
+            main.post { HomeActivity.view?.picture(id, shot) }
+        }
+    }
+
+    private fun finish(home: Boolean) {
+        val c = controller ?: return stop()
+        // One more frame, so home has drawn the frame the card lands on.
+        Choreographer.getInstance().postFrameCallback {
+            work.execute { c.finish(home); main.post { stop() } }
+        }
+    }
+
+    private fun stop() {
+        if (!running) return
+        running = false; ended = true
+        pace.stop()
+        HomeActivity.view?.lifted(-1f)
+        done()
+    }
+
+    private fun run(ms: Float, step: (Float) -> Unit, end: () -> Unit) {
+        val clock = Choreographer.getInstance(); var t0 = 0L
+        clock.postFrameCallback(object : Choreographer.FrameCallback {
+            override fun doFrame(now: Long) {
+                if (t0 == 0L) t0 = now - 16_666_667L
+                val t = if (ms <= 0f) 1f else ((now - t0) / 1e6f / ms).coerceAtMost(1f)
+                step(t)
+                if (t < 1f) clock.postFrameCallback(this) else end()
+            }
+        })
+    }
+
+    companion object { val work = Executors.newSingleThreadExecutor() }
+}
+
+/** Counts late frames while a swipe runs, for the log. */
+private class Pace : Choreographer.FrameCallback {
+    private var last = 0L; private var frames = 0; private var late = 0; private var worst = 0L; private var on = false
+    fun start() { if (!on) { on = true; Choreographer.getInstance().postFrameCallback(this) } }
+    override fun doFrame(now: Long) {
+        if (!on) return
+        if (last != 0L) { val d = now - last; frames++; if (d > 25_000_000L) late++; if (d > worst) worst = d }
+        last = now
+        Choreographer.getInstance().postFrameCallback(this)
+    }
+    fun stop() { if (on) { on = false; Log.i(TAG, "swipe: $frames frames, $late late, longest ${worst / 1_000_000} ms") } }
+}

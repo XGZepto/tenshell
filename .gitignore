@@ -1,0 +1,6 @@
+/stubs/
+/local.properties
+.gradle/
+build/
+.kotlin/
+*.jks

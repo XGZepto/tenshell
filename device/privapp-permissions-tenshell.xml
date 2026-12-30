@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="dev.tenshell">
+        <permission name="android.permission.MONITOR_INPUT" />
+        <permission name="android.permission.MANAGE_ACTIVITY_TASKS" />
+        <permission name="android.permission.START_TASKS_FROM_RECENTS" />
+        <permission name="android.permission.REMOVE_TASKS" />
+        <permission name="android.permission.READ_FRAME_BUFFER" />
+        <permission name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+    </privapp-permissions>
+    <hidden-api-whitelisted-app package="dev.tenshell" />
+</permissions>
