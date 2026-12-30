@@ -27,7 +27,7 @@ class Whom(
     private var found = listOf<Mate>()
     private var turn = 0
     private val typing get() = type.isFocused && type.text.isNotBlank()
-    private val float: Glide = Glide { form.invalidate() }
+    private val float: Glide = Glide { if (placed) form.invalidate() }
     val words get() = type.text.toString().trim()
 
     fun add(m: Mate) { if (list.none { it.at == m.at }) list += m; type.fill(""); found = emptyList(); open = null; over(); form.stand(type); changed() }

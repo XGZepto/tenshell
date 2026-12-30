@@ -113,7 +113,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
         out += speaks.map { f -> DetailRow("call${f.id}", icon(f), 0, People.nice(f.value), "Call ${f.kind}", held = copies(f, Act("Call", "phone") { Dial.call(context, f.value) }, Act("Send Text Message", "chat-circle-text") { text(f.value) }, main(f, c))) { Dial.call(context, f.value) } }
         out += speaks.map { f -> DetailRow("text${f.id}", "chat-circle-text-fill", GOLD, People.nice(f.value), "Text ${f.kind}", held = copies(f)) { text(f.value) } }
         out += (n - speaks.toSet()).map { f -> DetailRow("fax${f.id}", "phone", 0, People.nice(f.value), f.kind, held = copies(f)) { Notices.copy(context, f.value); pages.toast.say("Copied") } }
-        out += c.of(Email.CONTENT_ITEM_TYPE).distinctBy { it.value.lowercase() }.map { f -> DetailRow("mail${f.id}", "envelope-simple-fill", GOLD, f.value, "Email ${f.kind}", held = copies(f)) { start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", f.value, null))) } }
+        out += c.of(Email.CONTENT_ITEM_TYPE).distinctBy { it.value.lowercase() }.map { f -> DetailRow("mail${f.id}", "envelope-simple-fill", GOLD, f.value, "Email ${f.kind}", held = copies(f)) { mail(f.value) } }
         // What other apps can do with them: a message or a call in theirs.
         val apps = c.facts.filter { it.mime.startsWith("vnd.android.cursor.item/vnd.") && !it.mime.contains("com.google.android.apps.tachyon") && it.v[3]?.isNotBlank() == true }.mapNotNull { f -> val i = Intent(Intent.ACTION_VIEW).setDataAndType(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, f.id), f.mime); context.packageManager.resolveActivity(i, 0)?.let { Triple(f, i, it.activityInfo.packageName) } }
         for ((app, l) in apps.groupBy { it.third }) out += l.map { (f, i) -> DetailRow("app${f.id}", "chats-fill", GOLD, f.v[3]!!, AppTalk.label(context, app), glyph = Glyphs.of(context, app)) { start(i) } }
@@ -128,6 +128,8 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     private fun icon(f: Fact) = when (f.v[2]?.toIntOrNull()) { Phone.TYPE_WORK, Phone.TYPE_COMPANY_MAIN, Phone.TYPE_WORK_MOBILE -> "buildings-fill"; Phone.TYPE_HOME -> "house-fill"; Phone.TYPE_MOBILE -> "device-mobile"; else -> "phone-fill" }
     /** The number one is called at first. */
     private fun main(f: Fact, c: Card) = Act("Use as Default Number", "check", on = c.of(Phone.CONTENT_ITEM_TYPE).firstOrNull() !== f) { Desk.work.execute { context.contentResolver.update(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, f.id), android.content.ContentValues().apply { put("is_super_primary", 1); put("is_primary", 1) }, null, null) } }
+    /** With the mailbox here, or whatever else writes letters. */
+    private fun mail(at: String) = Desk.work.execute { val own = dev.tenshell.mail.Letters.of(context).boxes().isNotEmpty(); post { if (own) pages.push(dev.tenshell.mail.WritePage(context, null, to = listOf(dev.tenshell.mail.Whose("", at)))) else start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", at, null))) } }
     private fun start(i: Intent) { try { context.startActivity(i, Go.plain()) } catch (e: Exception) { pages.toast.say("No app for this") } }
     private fun text(n: String) = Desk.work.execute { val t = SmsTalk.to(context, listOf(n)); post { pages.push(TalkPage(context, t)) } }
 

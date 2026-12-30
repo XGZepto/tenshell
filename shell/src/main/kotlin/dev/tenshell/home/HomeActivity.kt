@@ -48,7 +48,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
             finish(); return
         }
         window.setDecorFitsSystemWindows(false)
-        Look.load(this)
+        Look.load(this); dev.tenshell.mail.Post.start(this)
         val list = HubPage(this)
         pages = Pages(this, list, true); pages.out = { home.back() }
         home = HomeView(this); home.toHub = { at -> if (at) { pages.requestFocus(); pages.top.seen() } else { pages.hideKeys(); home.requestFocus() } }
@@ -61,6 +61,8 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         home.loadApps()
         view = home; home.requestFocus()
         intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true); intent.removeExtra("talk") }
+        // The first letter is not to wait for the engine that shows it.
+        home.postDelayed({ android.os.Looper.myQueue().addIdleHandler { dev.tenshell.mail.LetterView.warm(this); false } }, 2500)
         // Without this Back would end home itself.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { if (home.atHub) pages.back() else home.back() }
     }

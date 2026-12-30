@@ -23,6 +23,9 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
     var wired = false
     /** Backspace with nothing left to take away in here. */
     var bare: (() -> Unit)? = null
+    /** The cursor stands elsewhere now. */
+    var moved: (() -> Unit)? = null
+    override fun onSelectionChanged(a: Int, b: Int) { super.onSelectionChanged(a, b); if (isAttachedToWindow) moved?.invoke() }
     /** It tells nobody of what is put in while it is being made. */
     private var quiet = true
     override fun onAttachedToWindow() { super.onAttachedToWindow(); quiet = false }
@@ -42,7 +45,7 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
     fun hint(words: String) { hint = SpannableString(words).apply { setSpan(TypefaceSpan(Look.italic), 0, length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) } }
     fun restyle() { val c = Look.colors(context); val bright = c.bright; setTextColor(if (bright) android.graphics.Color.BLACK else c.text); setHintTextColor(if (bright) 0xFF7B7B7B.toInt() else c.second) }
     /** Its text, without telling the listener. */
-    fun fill(words: String) { quiet = true; setText(words); setSelection(text.length); quiet = false }
+    fun fill(words: String) { val was = quiet; quiet = true; setText(words); setSelection(text.length); quiet = was }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (code == KeyEvent.KEYCODE_ENTER && !e.isShiftPressed && enter()) return true

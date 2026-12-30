@@ -7,6 +7,7 @@ android {
     compileSdk = 37
     defaultConfig { applicationId = "dev.tenshell"; minSdk = 37; targetSdk = 37; versionCode = 1; versionName = "0.1" }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }
+    packaging { resources { pickFirsts += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/mailcap", "META-INF/mimetypes.default") } }
 }
 
 // The phone's own framework, hidden members included (tools/stubs.sh); compiled against, never packaged.
@@ -14,6 +15,9 @@ val framework = rootProject.file("stubs/framework.jar")
 
 dependencies {
     compileOnly(files(framework))
+    // Mail as it goes over the wire: IMAP, SMTP and MIME (EPL 2.0).
+    implementation("com.sun.mail:android-mail:1.6.8")
+    implementation("com.sun.mail:android-activation:1.6.8")
     testImplementation(kotlin("test-junit"))
 }
 

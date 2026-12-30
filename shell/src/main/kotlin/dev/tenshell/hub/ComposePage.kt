@@ -31,11 +31,14 @@ class ComposePage(context: Context) : ListPage(context) {
         if (recent.isNotEmpty()) { out += Band("Suggestions"); for (t in recent) { val s = SmsTalk(context, t.id, t.numbers); out += Item("t${t.id}", "chat-circle-text-fill", HubItems.BLUE, s.name.ifEmpty { "Unknown" }, s.sub, face = s.face, ticks = false) { pages.push(TalkPage(context, s)) } } }
         out += Band("Compose with")
         out += Item("text", "chat-circle-text-fill", HubItems.BLUE, "Text Message", "", ticks = false) { pages.push(ToPage(context)) }
+        val boxes = dev.tenshell.mail.Letters.of(context).boxes()
+        for (b in boxes) out += Item("box${b.id}", "envelope-simple-fill", HubItems.GOLD, if (boxes.size > 1) b.label else "Email", b.address, ticks = false) { pages.push(dev.tenshell.mail.WritePage(context, b.id)) }
+        if (boxes.isEmpty()) out += Item("mail", "envelope-simple-fill", HubItems.GOLD, "Email", "", ticks = false) { pages.push(dev.tenshell.mail.AddPage(context)) }
         val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
-        for (r in context.packageManager.queryIntentActivities(mail, 0)) out += Item("mail${r.activityInfo.packageName}", "envelope-fill", HubItems.GOLD, r.loadLabel(context.packageManager).toString(), "", ticks = false) { context.startActivity(mail.setPackage(r.activityInfo.packageName), Go.plain()) }
+        for (r in context.packageManager.queryIntentActivities(mail, 0)) if (r.activityInfo.packageName != context.packageName) out += Item("mail${r.activityInfo.packageName}", "envelope-fill", HubItems.GOLD, r.loadLabel(context.packageManager).toString(), "", ticks = false) { context.startActivity(mail.setPackage(r.activityInfo.packageName), Go.plain()) }
         post { show(out) }
     }
-    override fun letter(code: Int, e: KeyEvent): Boolean { if (code == KeyEvent.KEYCODE_M) { pages.push(ToPage(context)); return true }; return super.letter(code, e) }
+    override fun letter(code: Int, e: KeyEvent): Boolean { if (code == KeyEvent.KEYCODE_M) { pages.push(ToPage(context)); return true }; if (code == KeyEvent.KEYCODE_E) { rows.firstOrNull { it.key.startsWith("box") || it.key == "mail" }?.open(); return true }; return super.letter(code, e) }
 }
 
 /** BB10's new message: to whom, and the panel to write it in. Several are one conversation, or each has their own. */

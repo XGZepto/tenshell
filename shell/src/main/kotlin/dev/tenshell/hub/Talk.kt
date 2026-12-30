@@ -10,7 +10,7 @@ enum class State { NONE, SENDING, SENT, DELIVERED, FAILED }
 class Bit(val at: Uri, val type: String, val name: String) {
     val picture get() = type.startsWith("image/"); val film get() = type.startsWith("video/")
     val shown get() = picture || film
-    val icon get() = when { type.startsWith("audio/") -> "music-note"; type.contains("vcard") || type.contains("vCard") -> "identification-card"; type.contains("calendar") -> "calendar-blank"; type.contains("pdf") -> "file-pdf"; type.startsWith("text/") -> "file-text"; else -> "file" }
+    val icon get() = when { type.startsWith("audio/") -> "music-note"; type.contains("vcard") || type.contains("vCard") -> "identification-card"; type.contains("calendar") -> "calendar-blank"; type.contains("pdf") -> "file-pdf"; type.startsWith("text/") -> "file-text"; type.startsWith("image/") -> "image"; type.startsWith("video/") -> "film-strip"; else -> "file" }
 }
 
 /** One thing said. [waits]: it lies at the network still. */

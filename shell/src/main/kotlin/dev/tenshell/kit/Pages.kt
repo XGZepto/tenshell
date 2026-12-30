@@ -30,6 +30,8 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     val first get() = list.first()
     val beneath get() = list.getOrNull(list.size - 2)
     val deep get() = list.size > 1
+    fun has(p: Page) = p in list
+    fun before(p: Page): Page? = list.getOrNull(list.indexOf(p) - 1)
     val menu = Menu(context, this)
     val dialog = Dialog(context, this)
     val toast = Toast(context)
@@ -161,7 +163,13 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
 
     // ---- keys
 
+    // A dialog or a menu takes every key there is: none is for the field under it.
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::key)
+    override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
+        val c = e.keyCode
+        if ((dialog.up || menu.up) && c != KeyEvent.KEYCODE_BACK && !KeyEvent.isMediaSessionKey(c) && c !in LOUD) { key(c, e); return true }
+        return super.dispatchKeyEventPreIme(e)
+    }
 
     fun key(code: Int, e: KeyEvent): Boolean {
         val down = e.action == KeyEvent.ACTION_DOWN
@@ -194,5 +202,5 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     /** The theme changed. */
     fun restyle() { list.forEach { it.restyle() } }
 
-    private companion object { const val SLOP = 33f }
+    private companion object { const val SLOP = 33f; val LOUD = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE) }
 }

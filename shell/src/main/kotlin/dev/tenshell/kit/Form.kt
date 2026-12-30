@@ -28,6 +28,8 @@ class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field
 /** One piece of a form, from edge to edge. */
 abstract class Part {
     lateinit var form: FormPage
+    /** In a form yet. */
+    protected val placed get() = this::form.isInitialized
     var y = 0f; internal set
     abstract val tall: Float
     abstract fun draw(c: Canvas, y: Float)
@@ -126,7 +128,15 @@ abstract class FormPage(context: Context) : Page(context) {
         if (s.field != null) { on = On.NONE; s.field.requestFocus() } else { on = On.FORM; litKey = s.key; pages.requestFocus() }
         see(p, s); invalidate()
     }
+    /** Keeps the line being written in sight. */
+    fun follow(f: Field) = post { if (f.isFocused) all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }
     private fun see(p: Part, s: Stop) {
+        val f = s.field; val l = f?.layout
+        if (f != null && l != null && f.maxLines > 1 && f.selectionStart >= 0) {
+            val n = l.getLineForOffset(f.selectionEnd); val at = p.y + s.y0 + f.paddingTop; val view = bottomEdge - TOP; val y0 = at + l.getLineTop(n) - 24f; val y1 = at + l.getLineBottom(n) + 20f
+            val to = if (y0 < scroll.at) max(0f, if (n == 0) p.y + s.y0 else y0) else if (y1 > scroll.at + view) y1 - view else return
+            scroll.glide(to); invalidate(); return
+        }
         val y0 = p.y + s.y0 - 56f; val y1 = p.y + s.y1 + 12f; val view = bottomEdge - TOP
         val to = if (y0 < scroll.at) y0 else if (y1 > scroll.at + view) y1 - view else return
         scroll.glide(to); invalidate()
@@ -194,7 +204,7 @@ abstract class FormPage(context: Context) : Page(context) {
     private var menus = false
     private val hold = Runnable { val h = hit?.held?.invoke() ?: return@Runnable; menus = true; hit = null; pressed = null; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); pages.menu.hold(h, acts()); invalidate() }
     /** The cross at a field's end, while it is written in. */
-    private fun clearAt(x: Float, y: Float): Field? { val f = sheet.findFocus() as? Field ?: return null; if (f.text.isEmpty()) return null; val s = all().firstOrNull { it.second.field === f } ?: return null; val t = s.first.y + s.second.y0 - scroll.at; return f.takeIf { x in s.second.x1 - 60f..s.second.x1 && y in t..t + 56f } }
+    private fun clearAt(x: Float, y: Float): Field? { val f = sheet.findFocus() as? Field ?: return null; if (f.text.isEmpty()) return null; val s = all().firstOrNull { it.second.field === f && it.second.pad == 60f } ?: return null; val t = s.first.y + s.second.y0 - scroll.at; return f.takeIf { x in s.second.x1 - 60f..s.second.x1 && y in t..t + 56f } }
     fun clears(f: Field) = f.isFocused && f.text.isNotEmpty()
     private fun finger(e: MotionEvent): Boolean {
         if (e.actionMasked != MotionEvent.ACTION_DOWN) track(e)

@@ -524,6 +524,8 @@ class HomeView(context: Context) : View(context) {
 
     /** Home goes to the frames, and the app grows out of its own. */
     private fun open(a: App) {
+        // With a mailbox here its letters are in the Hub, one step away.
+        if (a.info.componentName.className == dev.tenshell.mail.MailActivity::class.java.name && dev.tenshell.mail.Letters.of(context).boxes().isNotEmpty()) { HomeActivity.hub?.talk("mail", true); toHubNow(); return }
         val pkg = Own.id(a.info.componentName)
         var n = frames.indexOfFirst { it.packageName == pkg }
         if (n < 0) { frames = frames + Frame(-1, a.name, pkg, null, a.icon); n = frames.size - 1; slip.end = reach() }

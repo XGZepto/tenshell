@@ -39,7 +39,10 @@ abstract class ListPage(context: Context) : Page(context) {
     protected open val unfolds get() = false
     protected var unfolded = false
         set(on) { field = on; turn.go(if (on) 1f else 0f, 250f) }
-    private val turn = Glide { invalidate() }
+    private val turn = Glide { unfolding(); invalidate() }
+    /** How far it is open, 0 to 1. */
+    protected val unfoldAt get() = turn.at
+    protected open fun unfolding() {}
     protected open fun searched(words: String) {}
     protected open val searches get() = true
     protected open fun entries(): List<Entry> = emptyList()
@@ -186,8 +189,8 @@ abstract class ListPage(context: Context) : Page(context) {
 
     // ---- the side panel, which the page slides off
 
-    protected val panel: Glide = Glide { foot.translationX = panelX; pick?.translationX = panelX; field?.translationX = panelX; invalidate() }
-    private val panelX: Float get() = panel.at
+    protected val panel: Glide = Glide { foot.translationX = panelX; unfolding(); pick?.translationX = panelX; field?.translationX = panelX; invalidate() }
+    protected val panelX: Float get() = panel.at
     private var panelLit = -1
     val panelOut get() = panel.to > 0f
     protected fun slide(to: Float) { if (to == 0f) panelLit = -1; panel.go(to, Glide.ms(to - panel.at)) }
