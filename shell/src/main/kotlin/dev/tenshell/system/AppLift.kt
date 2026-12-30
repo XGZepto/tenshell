@@ -1,5 +1,8 @@
 package dev.tenshell.system
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Rect
 import android.os.Handler
@@ -9,6 +12,7 @@ import android.view.Choreographer
 import android.view.RemoteAnimationTarget
 import android.view.SurfaceControl
 import android.window.TaskSnapshotManager
+import dev.tenshell.home.FrameLook
 import dev.tenshell.home.HomeActivity
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -17,7 +21,7 @@ import kotlin.math.roundToInt
 class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) {
     var taken = false
         set(on) { field = on; ShellService.bar?.invalidate() }
-    var anchorY = 0f
+    var anchorX = 0f; var anchorY = 0f
     var running = true
         private set
 
@@ -25,6 +29,10 @@ class AppLift(private val context: Context, private val main: Handler, private v
     private var app: RemoteAnimationTarget? = null
     private var lift = 0f
     private var side = 0f
+    /** The Hub coming in while the finger is still down: 0 not at all, 1 there. */
+    private var hub = 0f
+    private var hubMove: ValueAnimator? = null
+    private var toHub = false
     private var ending: (() -> Unit)? = null
     private var ended = false
     init { current = this }
@@ -53,8 +61,9 @@ class AppLift(private val context: Context, private val main: Handler, private v
         if (ended) return
         pace.start()
         lift = Swipe.lift(anchorY, y)
-        side = Swipe.side(x, y)
-        if (x >= Swipe.HUB_AT && lift > .1f) { toHub(); return }
+        val dx = x - anchorX
+        side = Swipe.side(dx, y)
+        if (!toHub && dx >= Swipe.HUB_IN && lift > .1f) bring(true) else if (toHub && dx < Swipe.HUB_OUT) bring(false)
         place()
     }
 
@@ -63,15 +72,16 @@ class AppLift(private val context: Context, private val main: Handler, private v
         ended = true
         val end = if (!taken || canceled) Swipe.End.BACK else Swipe.release(lift, up)
         Log.i(TAG, "let go: lift=%.2f up=%.2f px/ms -> %s".format(lift, up, end))
-        whenInHand { if (end == Swipe.End.HOME) toFrame() else back() }
+        whenInHand { if (toHub && !canceled) showHub() else if (end == Swipe.End.HOME) toFrame() else back() }
     }
 
     private fun whenInHand(then: () -> Unit) { if (controller != null) then() else ending = then }
 
     private fun place() {
         val size = Swipe.size(lift)
-        draw((Swipe.SCREEN - size) / 2 + side, (Swipe.SCREEN - size) / 2, size / Swipe.SCREEN, Swipe.SCREEN)
-        HomeActivity.view?.lifted(side)
+        val at = side + (Swipe.SCREEN - side) * hub
+        draw((Swipe.SCREEN - size) / 2 + at, (Swipe.SCREEN - size) / 2, size / Swipe.SCREEN, Swipe.SCREEN)
+        HomeActivity.view?.lifted(at)
     }
 
     private fun draw(x: Float, y: Float, scale: Float, height: Float, alpha: Float = 1f) {
@@ -93,32 +103,38 @@ class AppLift(private val context: Context, private val main: Handler, private v
     }
 
     private fun toFrame() {
-        val home = HomeActivity.view
-        val to = home?.landing(app?.taskId ?: -1) ?: Rect(18, 58, 351, 313)
-        val size = Swipe.size(lift); val x0 = (Swipe.SCREEN - size) / 2 + side; val y0 = (Swipe.SCREEN - size) / 2
-        val s0 = size / Swipe.SCREEN; val s1 = to.width() / Swipe.SCREEN
-        val h1 = to.height() / s1; val sd = side
+        val home = HomeActivity.view; val id = app?.taskId ?: -1; val leash = app?.leash
+        val from = Pose.centred(Swipe.size(lift), side); val sd = side
+        val to = Pose.of(home?.landing(id, app?.taskInfo?.topActivity?.packageName ?: "") ?: FrameLook.rect(0, 0f))
         picture()
+        val foot = leash?.let { Foot(it, home?.frame(id)) }
         run(Swipe.FLIGHT_MS, { t ->
             val k = Swipe.inOut(t)
-            draw(x0 + (to.left - x0) * k, y0 + (to.top - y0) * k, s0 + (s1 - s0) * k, Swipe.SCREEN + (h1 - Swipe.SCREEN) * k)
+            if (leash != null) SurfaceControl.Transaction().use {
+                from.towards(to, k).put(id, leash, it); foot!!.put(it, Pose.last!!.height, (t * Swipe.FLIGHT_MS - 60f) / 38f); it.apply()
+            }
             home?.lifted(sd * (1 - k))
-        }) { finish(true) }
+        }) { Pose.last = null; finish(true); main.postDelayed({ foot?.close() }, 300) }
     }
 
-    private fun toHub() {
-        ended = true
-        val x0 = (Swipe.SCREEN - Swipe.size(lift)) / 2 + side; val s0 = side
-        val y0 = (Swipe.SCREEN - Swipe.size(lift)) / 2; val scale = Swipe.size(lift) / Swipe.SCREEN
-        picture()
-        HomeActivity.view?.landing(app?.taskId ?: -1)
-        whenInHand {
-            run(250f, { t ->
-                val k = Swipe.outCubic(t); val go = (Swipe.SCREEN - s0) * k
-                draw(x0 + go, y0, scale, Swipe.SCREEN)
-                HomeActivity.view?.lifted(s0 + go)
-            }) { HomeActivity.view?.showHub(); finish(true) }
+    private fun bring(on: Boolean, ms: Float = Swipe.HUB_MS, ease: (Float) -> Float = Swipe::outCubic, end: () -> Unit = {}) {
+        toHub = on; hubMove?.cancel()
+        hubMove = ValueAnimator.ofFloat(hub, if (on) 1f else 0f).apply {
+            duration = ms.toLong(); setInterpolator { ease(it) }
+            addUpdateListener { hub = it.animatedValue as Float; place() }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cut = false
+                override fun onAnimationCancel(a: Animator) { cut = true }
+                override fun onAnimationEnd(a: Animator) { if (!cut) end() }
+            })
+            start()
         }
+    }
+
+    private fun showHub() {
+        picture()
+        val id = app?.taskId ?: -1; val pkg = app?.taskInfo?.topActivity?.packageName ?: ""
+        bring(true, Swipe.HUB_LEFT_MS * (1 - hub), Swipe::outQuad) { HomeActivity.view?.run { landing(id, pkg); showHub() }; finish(true) }
     }
 
     /** The app's last picture, for its Active Frame. */
@@ -142,7 +158,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
         if (!running) return
         running = false; ended = true; if (current === this) current = null
         ShellService.bar?.invalidate()
-        pace.stop()
+        pace.stop(); hubMove?.cancel()
         HomeActivity.view?.lifted(-1f)
         done()
     }

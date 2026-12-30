@@ -64,7 +64,7 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
                     lift = AppLift(context, main, e.eventTime) { lift = null }.also { recents.take(context, homeIntent(context), e.eventTime, it.runner) }
                 }
                 lift?.let {
-                    if (!it.taken && downY - y >= Swipe.TAKE) { monitor.pilferPointers(); it.taken = true; it.anchorY = y }
+                    if (!it.taken && downY - y >= Swipe.TAKE) { monitor.pilferPointers(); it.taken = true; it.anchorX = x; it.anchorY = y }
                     if (it.taken) it.move(x, y)
                 }
             }

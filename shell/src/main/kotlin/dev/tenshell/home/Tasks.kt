@@ -13,9 +13,10 @@ class Frame(val taskId: Int, val name: String, val packageName: String, var pict
 
 /** The apps that are open, newest first, as Android keeps them. */
 class Tasks(private val context: Context) {
+    /** An app that ended by Back keeps its frame, as on BlackBerry 10, and starts anew from it. */
     fun load(known: List<Frame>): List<Frame> = try {
-        ActivityTaskManager.getInstance().getRecentTasks(8, ActivityManager.RECENT_IGNORE_UNAVAILABLE, context.userId)
-            .filter { it.baseIntent?.component?.packageName != context.packageName && it.numActivities > 0 }
+        ActivityTaskManager.getInstance().getRecentTasks(20, ActivityManager.RECENT_IGNORE_UNAVAILABLE, context.userId)
+            .filter { it.baseIntent?.component?.packageName != context.packageName && (it.numActivities > 0 || known.any { f -> f.taskId == it.taskId }) }
             .mapNotNull { t ->
                 val pkg = (t.topActivity ?: t.baseIntent.component)?.packageName ?: return@mapNotNull null
                 val name = try { context.packageManager.run { getApplicationLabel(getApplicationInfo(pkg, 0)) }.toString() } catch (e: Exception) { pkg }

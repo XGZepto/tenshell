@@ -115,14 +115,14 @@ class HomeView(context: Context) : View(context) {
     fun lifted(shift: Float) { if (side != shift) { side = shift; place() } }
 
     /** An app on its way to its frame; where that is. By a key it is lit once it is there. */
-    fun landing(id: Int, lit: Boolean = false): Rect {
+    fun landing(id: Int, pkg: String = "", lit: Boolean = false): RectF {
         settle?.cancel(); pane = 0f; leaving = -1f
         landingId = id; landedAt = SystemClock.uptimeMillis()
-        val n = place(id, "")
+        val n = place(id, pkg)
         show(n)
         on = if (lit) On.FRAMES else On.NONE; this.lit = n
         place()
-        return frameRect(n).let { Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt()) }
+        return frameRect(n)
     }
 
     /** The frame of an app, a new one at the end if it has none yet. */

@@ -8,6 +8,7 @@ import android.os.UserHandle
 import android.view.KeyEvent
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
 import dev.tenshell.hub.HubView
 import dev.tenshell.system.ShellService
 import dev.tenshell.ui.Look
@@ -36,6 +37,8 @@ class HomeActivity : Activity() {
         apps.registerCallback(changes)
         home.loadApps()
         view = home
+        // Without this Back would end home itself.
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (!home.atHub || hub?.back() != true) home.back() }
     }
 
     override fun onResume() { super.onResume(); inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh() }
@@ -44,8 +47,6 @@ class HomeActivity : Activity() {
 
     // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open.
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (inFront) home.goHome() }
-
-    @Deprecated("") override fun onBackPressed() { if (!home.atHub || hub?.back() != true) home.back() }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {

@@ -17,7 +17,9 @@ object Swipe {
     const val FLICK = 1.0f          // px/ms upwards
     const val CANCEL = -0.5f        // px/ms: moving down again
     const val STICK = 0.39f
-    const val HUB_AT = 650f         // the finger past here opens the Hub
+    const val HUB_IN = 252f         // this far to the right the Hub comes in
+    const val HUB_OUT = 158f        // and back under this it goes again
+    const val HUB_MS = 250f; const val HUB_LEFT_MS = 212f   // while held; once let go
     const val FLIGHT_MS = 139f
 
     enum class End { HOME, BACK }
@@ -32,10 +34,10 @@ object Swipe {
 
     fun size(lift: Float) = SCREEN + (PEEK - SCREEN) * lift
 
-    /** How far the card and home stand to the right of the middle. */
-    fun side(x: Float, y: Float): Float {
+    /** How far the card and home stand to the right of the middle: [dx] is the finger's way to the right. */
+    fun side(dx: Float, y: Float): Float {
         val up = min(SCREEN - y, SCREEN / 3) / (SCREEN / 3)
-        return max(0f, (x - SCREEN / 6) * ease(up.coerceIn(0f, 1f)) * STICK)
+        return max(0f, (dx - SCREEN / 6) * ease(up.coerceIn(0f, 1f)) * STICK)
     }
 
     /** [up] is the finger's speed at the release, px/ms, positive upwards. */
@@ -46,5 +48,6 @@ object Swipe {
     }
 
     fun inOut(t: Float) = if (t < .5f) 2 * t * t else 1 - (2 - 2 * t) * (2 - 2 * t) / 2
+    fun outQuad(t: Float) = 1 - (1 - t) * (1 - t)
     fun outCubic(t: Float): Float { val r = 1 - t; return 1 - r * r * r }
 }

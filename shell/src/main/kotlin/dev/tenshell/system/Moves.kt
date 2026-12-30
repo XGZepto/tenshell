@@ -120,7 +120,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val before = info.changes.firstOrNull { it.mode in OUT && it.taskInfo.isApp() }
         val leash = app?.leash
         if (leash == null || home == null) { start.apply(); done(); return }
-        val id = app.taskInfo!!.taskId; val pkg = (app.taskInfo!!.topActivity ?: app.taskInfo!!.baseIntent.component)?.packageName ?: ""
+        val id = app.taskInfo!!.taskId; val pkg = pkg(app.taskInfo!!)
         start.setLayer(leash, 10_000).show(leash).setAlpha(leash, 1f)
         val asCard = before == null && home.atHub
         if (asCard) {
@@ -169,7 +169,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         }
         card = -1
         val from = Pose.taken(id) ?: Pose.FULL
-        val to = Pose.of(RectF(home.landing(id, lit = true)))
+        val to = Pose.of(home.landing(id, pkg(app.taskInfo!!), lit = true))
         val foot = Foot(leash, home.frame(id)); val ground = ground(info, start)
         var picture = false; val began = SystemClock.uptimeMillis()
         home.refresh(id) { picture = true }
@@ -218,6 +218,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
 
     private fun TransitionInfo.offset(c: TransitionInfo.Change) = getRoot(0).offset.takeIf { c.parent == null } ?: android.graphics.Point(c.endAbsBounds.left - c.endRelOffset.x, c.endAbsBounds.top - c.endRelOffset.y)
 
+    private fun pkg(t: ActivityManager.RunningTaskInfo) = (t.topActivity ?: t.baseIntent.component)?.packageName ?: ""
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
     private companion object {
@@ -265,6 +266,7 @@ class Pose(val scale: Float, val x: Float, val y: Float, val top: Float, val hei
     }
 
     companion object {
+        fun centred(size: Float, side: Float) = (Swipe.SCREEN - size).let { Pose(size / Swipe.SCREEN, it / 2 + side, it / 2, 0f, Swipe.SCREEN) }
         val FULL = Pose(1f, 0f, 0f, 0f, 720f)
         /** The app's own status bar band stays outside its frame. */
         fun of(r: RectF) = (r.width() / 720f).let { Pose(it, r.left, r.top, FrameLook.BAR, r.height() / it) }
