@@ -31,7 +31,7 @@ class MessagesActivity : AppActivity() {
     override fun first() = MessagesPage(this)
     override fun asked(i: Intent) {
         val d = i.data
-        val picture = i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java); val words = i.getStringExtra("sms_body") ?: i.getStringExtra(Intent.EXTRA_TEXT) ?: ""
+        val picture = if (i.action == Intent.ACTION_SEND) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else null; val words = i.getStringExtra("sms_body") ?: i.getStringExtra(Intent.EXTRA_TEXT) ?: ""
         when {
             d?.scheme == "thread" -> { val id = d.schemeSpecificPart.toLongOrNull() ?: return; pages.popTo(pages.first); pages.push(TalkPage(this, SmsTalk.of(this, id))) }
             d != null -> {
@@ -39,7 +39,10 @@ class MessagesActivity : AppActivity() {
                 val body = words.ifEmpty { d.toString().substringAfter("body=", "").substringBefore('&').let(Uri::decode) }
                 pages.popTo(pages.first); pages.push(if (to.isEmpty()) ToPage(this, body) else TalkPage(this, SmsTalk.to(this, to), body))
             }
-            i.action == Intent.ACTION_SEND -> pages.push(ToPage(this, words, picture))
+            i.action == Intent.ACTION_SEND || i.action == Intent.ACTION_SEND_MULTIPLE -> {
+                val l = listOfNotNull(picture) + if (i.action == Intent.ACTION_SEND_MULTIPLE) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty() else emptyList()
+                dev.tenshell.kit.Desk.work.execute { val k = l.mapNotNull { dev.tenshell.hub.Attached.keep(this, it) }; runOnUiThread { pages.push(ToPage(this, words, k)) } }
+            }
         }
     }
 }
@@ -56,7 +59,7 @@ class MessagesPage(context: Context) : ListPage(context) {
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); context.contentResolver.unregisterContentObserver(watch) }
     override fun came() = load()
     private fun load() = Desk.work.execute { val l = try { SmsTalk.all(context) } catch (e: Exception) { emptyList() }; val d = Store.of(context).drafts(); post { all = l; drafts = d; list() } }
-    private var drafts = mapOf<String, String>()
+    private var drafts = mapOf<String, dev.tenshell.hub.Draft>()
     override fun searched(words: String) = list()
 
     private fun list() {
@@ -66,7 +69,7 @@ class MessagesPage(context: Context) : ListPage(context) {
             val name = t.numbers.joinToString(", ") { People.name(context, it) }.ifEmpty { "Unknown" }
             if (q.isNotEmpty() && !name.lowercase().contains(q) && !t.text.lowercase().contains(q) && t.numbers.none { it.contains(q) }) continue
             val d = DateFormat.format(format, Date(t.time)).toString(); if (d != day) { out += Band(d); day = d }
-            out += Item("sms${t.id}", "chat-circle-text-fill", if (t.unread > 0) HubItems.BLUE else HubPage.GREY, name, drafts["sms${t.id}"]?.let { "Draft: $it" } ?: t.text, hour.format(Date(t.time)), t.unread > 0,
+            out += Item("sms${t.id}", "chat-circle-text-fill", if (t.unread > 0) HubItems.BLUE else HubPage.GREY, name, drafts["sms${t.id}"]?.brief ?: t.text, hour.format(Date(t.time)), t.unread > 0,
                 t.numbers.singleOrNull()?.let { People.of(context, it)?.face }, count = t.unread, alert = t.failed, marks = if (t.files) listOf("paperclip") else emptyList(), held = { acts(t) }) { open(t) }
         }
         show(out)

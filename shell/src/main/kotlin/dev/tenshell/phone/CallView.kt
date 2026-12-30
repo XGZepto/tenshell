@@ -73,7 +73,7 @@ class CallView(private val a: CallActivity) : View(a) {
 
     private fun reply(c: Call, text: String?) {
         val n = c.details.handle?.schemeSpecificPart.orEmpty(); Lines.decline()
-        if (text == null) a.write(n) else { val app = a.applicationContext; Desk.work.execute { try { SmsTalk.to(app, listOf(n)).send(text, null)?.let { android.util.Log.w("TenShellCall", "reply: $it") } } catch (e: Exception) { android.util.Log.w("TenShellCall", "reply", e) } } }
+        if (text == null) a.write(n) else { val app = a.applicationContext; Desk.work.execute { try { SmsTalk.to(app, listOf(n)).send(text)?.let { android.util.Log.w("TenShellCall", "reply: $it") } } catch (e: Exception) { android.util.Log.w("TenShellCall", "reply", e) } } }
     }
 
     /** Everything one can press, where it is. */
@@ -180,7 +180,7 @@ class CallView(private val a: CallActivity) : View(a) {
     // ---- drawing
 
     override fun onDraw(c: Canvas) {
-        val bright = Look.colors(context).surface == -1; backdrop(c); if (rung == null) talking(c, bright)
+        val bright = Look.colors(context).bright; backdrop(c); if (rung == null) talking(c, bright)
         choices()?.let { ch ->
             val top = zones.first { it.kind == Kind.ROW }.r.top - 80f
             if (rung == null) { fill.color = 0xF0141414.toInt(); c.drawRect(0f, top, W, H, fill) } else { fill.color = 0x40000000; c.drawRect(0f, 0f, W, 580f, fill) }

@@ -28,19 +28,20 @@ class Dialog(context: Context, private val pages: Pages) : View(context) {
 
     /** The last one is what is meant to be pressed. */
     fun ask(title: String, words: String, vararg acts: Act) {
-        this.title = title; this.acts = acts.toList(); lit = acts.size - 1; pressed = -1
+        this.title = title; this.acts = acts.toList(); lit = if (acts.size == 3) 1 else acts.size - 1; pressed = -1
         text = if (words.isEmpty()) null else StaticLayout.Builder.obtain(words, 0, words.length, body, 570).setLineSpacing(0f, 1.05f).build()
         up = true; shown.set(0f); shown.go(1f, 200f, 50); invalidate()
     }
     fun dismiss() { if (!up) return; up = false; shown.go(0f, 170f, ease = Swipe::outQuad) }
 
     private val tall get() = (text?.let { 95f + it.height + 34f } ?: 110f)
-    private val rows get() = if (acts.size <= 2) 1 else acts.size
+    /** Three stand as BB10 has them: two side by side, and the way back under them. */
+    private val rows get() = if (acts.size <= 2) 1 else acts.size - 1
     private val top get() = max(BAR_GAP, (720f - tall - rows * 82f) / 2 - 17f)
 
     private fun cell(n: Int): FloatArray {
         val y = top + tall
-        return if (acts.size == 2) floatArrayOf(50f + n * 311f, y + 2, 50f + n * 311f + 309f, y + 82) else floatArrayOf(50f, y + n * 82f + 2, 670f, y + n * 82f + 82)
+        return if (acts.size == 2 || acts.size == 3 && n < 2) floatArrayOf(50f + n * 311f, y + 2, 50f + n * 311f + 309f, y + 82) else (if (acts.size == 3) 1 else n).let { floatArrayOf(50f, y + it * 82f + 2, 670f, y + it * 82f + 82) }
     }
 
     override fun onDraw(c: Canvas) {

@@ -28,14 +28,15 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
     override val hints = emptyList<String>()
     override val canSend = true
     override val canAttach = true
-    override var draft: String
+    override val people = numbers
+    override var draft: Draft?
         get() = Store.of(c).draft(key)
-        set(t) = Store.of(c).draft(key, t)
+        set(d) = Store.of(c).draft(key, d?.let { Draft(it.text, it.files, numbers, it.time) })
 
     override fun lines(): List<Line> {
         if (thread <= 0) return emptyList()
         val list = ArrayList<Line>()
-        c.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("_id", "address", "body", "date", "type", "status"), "thread_id=$thread AND type!=3", null, "date DESC LIMIT 400")?.use { q ->
+        c.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("_id", "address", "body", "date", "type", "status", "read"), "thread_id=$thread AND type!=3", null, "date DESC LIMIT 400")?.use { q ->
             while (q.moveToNext()) {
                 val type = q.getInt(4); val mine = type != Telephony.Sms.MESSAGE_TYPE_INBOX
                 val state = when {
@@ -46,21 +47,22 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
                     else -> State.SENT
                 }
                 val from = q.getString(1).orEmpty()
-                list += Line(q.getLong(0), mine, if (mine) "" else People.name(c, from), q.getString(2).orEmpty(), q.getLong(3), state, face = if (mine) null else People.of(c, from)?.face)
+                list += Line(q.getLong(0), mine, if (mine) "" else People.name(c, from), q.getString(2).orEmpty(), q.getLong(3), state, face = if (mine) null else People.of(c, from)?.face, fresh = !mine && q.getInt(6) == 0)
             }
         }
         list += Mms.lines(c, thread)
         return list.sortedBy { it.time }
     }
 
-    override fun send(text: String, picture: Uri?): String? {
+    override fun send(text: String, files: List<Uri>): String? {
         val sim = c.getSystemService(TelephonyManager::class.java).simState
         if (sim == TelephonyManager.SIM_STATE_ABSENT) return "Insert a SIM card to send"
-        if (picture != null || group) return Mms.send(c, thread, numbers, text, picture)
+        if (files.isNotEmpty() || group) return Mms.send(c, thread, numbers, text, files)
         return try { sms(c, thread, numbers.first(), text); null } catch (e: Exception) { "Not sent" }
     }
 
-    override fun again(line: Line) { drop(line); send(line.text, line.picture) }
+    override fun again(line: Line) { drop(line); send(line.text, line.bits.map { it.at }) }
+    override fun fetch(line: Line) = Mms.fetch(c, -line.id)
     override fun drop(line: Line) { c.contentResolver.delete(if (line.id < 0) ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, -line.id) else ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, line.id), null, null) }
 
     override fun read() {
@@ -116,7 +118,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
 
         /** Every conversation, newest first. */
         fun all(c: Context): List<Thread> {
-            val list = ArrayList<Thread>()
+            val list = ArrayList<Thread>(); val drafts = Store.of(c).drafts().filterKeys { it.startsWith("sms") }
             c.contentResolver.query(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "recipient_ids", "snippet", "date", "read", "has_attachment", "error", "message_count"), null, null, "date DESC LIMIT 200")?.use { q ->
                 while (q.moveToNext()) {
                     if (q.getInt(7) == 0) continue
@@ -125,9 +127,14 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
                     val mms = Mms.last(c, id)
                     val unread = if (q.getInt(4) == 1) 0 else c.contentResolver.query(Telephony.Sms.CONTENT_URI, arrayOf("_id"), "thread_id=$id AND read=0", null, null)?.use { it.count }?.coerceAtLeast(1) ?: 1
                     val new = if (mms != null && (last == null || mms.time > last.second)) mms else null
-                    list += Thread(id, numbers(c, id), new?.let { it.text.ifEmpty { "Picture" } } ?: last?.first ?: q.getString(2).orEmpty(), new?.time ?: last?.second ?: q.getLong(3), unread, q.getInt(5) == 1,
+                    list += Thread(id, numbers(c, id), new?.let { it.text.ifEmpty { if (it.waits) "Message not downloaded" else "Picture" } } ?: last?.first ?: q.getString(2).orEmpty(), new?.time ?: last?.second ?: q.getLong(3), unread, q.getInt(5) == 1,
                         new?.mine ?: ((last?.third ?: 1) != 1), last?.third == Telephony.Sms.MESSAGE_TYPE_FAILED)
                 }
+            }
+            // One that has only been begun.
+            for ((k, d) in drafts) if (d.to.isNotEmpty() && list.none { "sms${it.id}" == k }) {
+                val id = Telephony.Threads.getOrCreateThreadId(c, d.to.toSet()); if ("sms$id" != k) { Store.of(c).draft(k, null); Store.of(c).draft("sms$id", d) }
+                if (list.none { it.id == id }) list += Thread(id, d.to, d.brief, d.time, 0, d.files.isNotEmpty(), true, false)
             }
             return list.sortedByDescending { it.time }
         }

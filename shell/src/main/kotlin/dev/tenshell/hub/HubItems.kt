@@ -39,7 +39,7 @@ class HubItem(
     }
     fun drop(c: Context) {
         when (kind) {
-            Kind.TEXT -> { c.contentResolver.delete(ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, id), null, null); Store.of(c).draft(key, "") }
+            Kind.TEXT -> { c.contentResolver.delete(ContentUris.withAppendedId(Telephony.Threads.CONTENT_URI, id), null, null); Store.of(c).draft(key, null) }
             Kind.TALK, Kind.MAIL -> { Notices.forTalk(key)?.let { Notices.remove(it.key) }; Store.of(c).drop(key) }
             Kind.CALL -> c.contentResolver.delete(ContentUris.withAppendedId(CallLog.Calls.CONTENT_URI, id), null, null)
             Kind.NOTICE -> Notices.remove(note!!.key)
@@ -82,7 +82,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
                 val who = t.numbers.firstOrNull().orEmpty(); val one = People.of(context, who); val draft = drafts["sms${t.id}"]
                 HubItem("sms${t.id}", Kind.TEXT, "text", if (t.failed) "warning-circle-fill" else "chat-circle-text-fill", null, if (t.failed) RED else BLUE,
                     t.numbers.joinToString(", ") { n -> People.name(context, n).let { if (t.numbers.size > 1) it.substringBefore(' ') else it } }.ifEmpty { "Unknown" },
-                    if (draft != null) "Draft: $draft" else t.text, t.time, t.unread, who, dear(who, one?.dear == true), t.files, Notices.codeIn(t.text).takeIf { !t.mine }, t.failed, t.numbers, id = t.id)
+                    draft?.brief ?: t.text, t.time, t.unread, who, dear(who, one?.dear == true), t.files, Notices.codeIn(t.text).takeIf { !t.mine }, t.failed, t.numbers, id = t.id)
             }
         }
         val calls = part("calls") { calls(::dear) }
@@ -90,7 +90,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
             Store.of(context).talks().map { k ->
                 val who = k.app + "|" + k.name
                 HubItem(k.id, if (k.mail) Kind.MAIL else Kind.TALK, k.app, if (k.mail) if (k.fresh > 0) "envelope-fill" else "envelope-open-fill" else "chats-fill", if (k.mail) null else Glyphs.of(context, k.app), if (k.mail) GOLD else BLUE,
-                    k.name, drafts[k.id]?.let { "Draft: $it" } ?: k.last.replace('\n', ' '), k.time, k.fresh, who, dear(who, false), k.picture, k.code, kept = k, colour = Glyphs.colour(context, k.app))
+                    k.name, drafts[k.id]?.brief ?: k.last.replace('\n', ' '), k.time, k.fresh, who, dear(who, false), k.picture, k.code, kept = k, colour = Glyphs.colour(context, k.app))
             }
         }
         val told = part("notices") {

@@ -19,8 +19,11 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** A place in a form the trackpad can stand on, and a finger press: a field, or something to do. */
-class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field: Field? = null, val key: Any = Unit, val run: () -> Unit = {})
+/**
+ * A place in a form the trackpad can stand on, and a finger press: a field, or something to do.
+ * [pad] is kept free at a field's right; [held]: the menu of what is held.
+ */
+class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field: Field? = null, val key: Any = Unit, val pad: Float = 60f, val held: (() -> Held)? = null, val run: () -> Unit = {})
 
 /** One piece of a form, from edge to edge. */
 abstract class Part {
@@ -37,6 +40,10 @@ abstract class Part {
     /** A key while it is stood on. */
     open fun key(code: Int, stop: Stop) = false
     open fun step(now: Long) = false
+    /** Enter in one of its fields; true when that is all it does. */
+    open fun enter(f: Field) = false
+    /** One of its fields has got the keys, or lost them. */
+    open fun turned(f: Field, has: Boolean) {}
 }
 
 /**
@@ -69,21 +76,29 @@ abstract class FormPage(context: Context) : Page(context) {
         override fun onTouchEvent(e: MotionEvent) = finger(e)
         override fun requestChildRectangleOnScreen(child: View, r: android.graphics.Rect, now: Boolean) = false
     }
-    private val bottomEdge get() = FOOT - lift
+    /** Where the fields end. */
+    protected open val bottomEdge get() = FOOT - lift
+    /** The only one there is, for now: what is being looked up has the page to itself. */
+    var solo: Part? = null
+        set(p) { if (field !== p) { field = p; scroll.to(0f); arrange() } }
+    private val live get() = solo?.let { listOf(it) } ?: parts
+    /** What lies under the last of them. */
+    protected open fun ground(c: Canvas, y: Float) {}
     init { put(sheet, 0, TOP.toInt(), W.toInt(), (FOOT - TOP).toInt()) }
 
     /** Put again in their order; called whenever one grows, comes or goes. */
     fun arrange() {
         var at = 0f
         val there = HashSet<View>()
-        for (p in parts) {
+        for (p in live) {
             p.form = this; p.y = at
             for (s in p.stops) s.field?.let { f ->
                 there += f
-                if (f.parent == null) sheet.addView(f, FrameLayout.LayoutParams((s.x1 - s.x0 - 60f).roundToInt(), (s.y1 - s.y0).roundToInt()).apply { leftMargin = (s.x0 + 15f).roundToInt() })
-                else if (f.layoutParams.width != (s.x1 - s.x0 - 60f).roundToInt()) { f.layoutParams.width = (s.x1 - s.x0 - 60f).roundToInt(); f.requestLayout() }
+                val wide = (s.x1 - s.x0 - s.pad).roundToInt(); val left = (s.x0 + 15f).roundToInt(); val tall = (s.y1 - s.y0).roundToInt()
+                if (f.parent == null) sheet.addView(f, FrameLayout.LayoutParams(wide, tall).apply { leftMargin = left })
+                else (f.layoutParams as FrameLayout.LayoutParams).let { l -> if (l.width != wide || l.leftMargin != left || l.height != tall) { l.width = wide; l.leftMargin = left; l.height = tall; f.requestLayout() } }
                 f.translationY = at + s.y0 + 1f - scroll.at
-                if (!f.wired) wire(f)
+                if (!f.wired) wire(p, f)
             }
             at += p.tall
         }
@@ -92,15 +107,15 @@ abstract class FormPage(context: Context) : Page(context) {
         if (scroll.at > scroll.end && !drags) scroll.to(scroll.end)
         place(); invalidate()
     }
-    private fun wire(f: Field) {
+    private fun wire(p: Part, f: Field) {
         f.wired = true
         f.way = { code -> go(code); true }
-        f.enter = { if (f.maxLines == 1) { val l = all(); val n = l.indexOfFirst { it.second.field === f }; l.drop(n + 1).firstOrNull { it.second.field != null }?.let { stand(it.first, it.second) } ?: go(KeyEvent.KEYCODE_DPAD_DOWN); true } else false }
-        f.setOnFocusChangeListener { _, has -> if (has) { on = On.NONE; foot.light(-1); all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }; invalidate() }
+        f.enter = { if (p.enter(f)) true else if (f.maxLines == 1) { val l = all(); val n = l.indexOfFirst { it.second.field === f }; l.drop(n + 1).firstOrNull { it.second.field != null }?.let { stand(it.first, it.second) } ?: go(KeyEvent.KEYCODE_DPAD_DOWN); true } else false }
+        f.setOnFocusChangeListener { _, has -> p.turned(f, has); if (has) { on = On.NONE; foot.light(-1); all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }; invalidate() }
     }
-    private fun place() { for (p in parts) for (s in p.stops) s.field?.translationY = p.y + s.y0 + 1f - scroll.at }
+    private fun place() { for (p in live) for (s in p.stops) s.field?.translationY = p.y + s.y0 + 1f - scroll.at }
 
-    private fun all() = parts.flatMap { p -> p.stops.map { p to it } }
+    private fun all() = live.flatMap { p -> p.stops.map { p to it } }
     private val lit: Pair<Part, Stop>? get() = if (on == On.FORM) all().firstOrNull { it.second.key == litKey } else null
     fun lights(key: Any) = on == On.FORM && litKey == key
     fun presses(key: Any) = pressed == key && (SystemClock.uptimeMillis() - pressedAt >= 100 || run { postInvalidateDelayed(100); false })
@@ -127,7 +142,8 @@ abstract class FormPage(context: Context) : Page(context) {
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
         var more = scroll.step(now); place()
         c.save(); c.clipRect(0f, TOP, W, bottomEdge)
-        for (p in parts) { val y = TOP + p.y - scroll.at; if (y < bottomEdge && y + p.tall > TOP) p.draw(c, y); more = p.step(now) || more }
+        ground(c, TOP + (live.lastOrNull()?.let { it.y + it.tall } ?: 0f) - scroll.at)
+        for (p in live) { val y = TOP + p.y - scroll.at; if (y < bottomEdge && y + p.tall > TOP) p.draw(c, y); more = p.step(now) || more }
         c.restore()
         head(c)
         if (more) postInvalidateOnAnimation()
@@ -164,7 +180,7 @@ abstract class FormPage(context: Context) : Page(context) {
     private var x0 = 0f; private var y0 = 0f; private var last = 0f
     private var drags = false; private var not = false; private var by: Part? = null; private var mine: Part? = null
     private fun take(e: MotionEvent) { last = e.rawY; by = mine; drags = by == null }
-    private fun partAt(y: Float) = parts.firstOrNull { val t = it.y - scroll.at; y >= t && y < t + it.tall }
+    private fun partAt(y: Float) = live.firstOrNull { val t = it.y - scroll.at; y >= t && y < t + it.tall }
 
     private fun watch(e: MotionEvent): Boolean {
         track(e)
@@ -175,6 +191,8 @@ abstract class FormPage(context: Context) : Page(context) {
         return false
     }
     private var hit: Stop? = null
+    private var menus = false
+    private val hold = Runnable { val h = hit?.held?.invoke() ?: return@Runnable; menus = true; hit = null; pressed = null; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); pages.menu.hold(h, acts()); invalidate() }
     /** The cross at a field's end, while it is written in. */
     private fun clearAt(x: Float, y: Float): Field? { val f = sheet.findFocus() as? Field ?: return null; if (f.text.isEmpty()) return null; val s = all().firstOrNull { it.second.field === f } ?: return null; val t = s.first.y + s.second.y0 - scroll.at; return f.takeIf { x in s.second.x1 - 60f..s.second.x1 && y in t..t + 56f } }
     fun clears(f: Field) = f.isFocused && f.text.isNotEmpty()
@@ -184,18 +202,21 @@ abstract class FormPage(context: Context) : Page(context) {
             MotionEvent.ACTION_DOWN -> if (!drags && clearAt(e.x, e.y)?.let { f -> hit = Stop(0f, 0f, 0f, 0f, key = f) { f.setText("") }; true } == true) {} else if (!drags && by == null) {
                 val p = partAt(e.y); val y = e.y - (p?.y ?: 0f) + scroll.at
                 hit = p?.stops?.firstOrNull { e.x >= it.x0 && e.x < it.x1 && y >= it.y0 && y < it.y1 }
-                pressed = hit?.takeIf { it.field == null }?.key; pressedAt = SystemClock.uptimeMillis()
+                pressed = hit?.takeIf { it.field == null }?.key; pressedAt = SystemClock.uptimeMillis(); if (hit?.held != null) postDelayed(hold, 500)
                 if (on != On.NONE) { on = On.NONE; foot.light(-1) }; invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.rawY - last
+                if (menus) { pages.menu.finger(e.rawX, e.rawY); return true }
                 if (by != null) { by!!.drag(dy); last = e.rawY }
                 else if (drags) { scroll.drag(dy); last = e.rawY; pressed = null; hit = null }
                 else if (abs(e.rawY - y0) > 12) { take(e); pressed = null; hit = null }
                 else if (abs(e.rawX - x0) > 24) { pressed = null; hit = null }
+                if (hit == null) removeCallbacks(hold)
                 invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(hold); if (menus) { menus = false; pages.menu.let(); return true }
                 speed.computeCurrentVelocity(1000); val v = speed.yVelocity
                 val h = hit; hit = null; pressed = null
                 if (by != null) { by!!.let(v); by = null } else if (drags) { drags = false; scroll.release(-v, System.nanoTime()) }
@@ -236,15 +257,25 @@ abstract class FormPage(context: Context) : Page(context) {
         }
         if (to != null) stand(to.first, to.second)
         else if (code == KeyEvent.KEYCODE_DPAD_UP) toHead()
+        else if (code == KeyEvent.KEYCODE_DPAD_DOWN && beneath()) rest()
         else if (code == KeyEvent.KEYCODE_DPAD_DOWN && foot.enter()) { on = On.FOOT; pages.requestFocus(); invalidate() }
     }
+    /** Something of the page's own stands between its fields and its foot. */
+    protected open fun beneath() = false
+    /** From what is under the fields: to the last of them, or on to the foot. */
+    protected fun upFrom() { all().lastOrNull()?.let { stand(it.first, it.second) } ?: toHead() }
+    protected fun downFrom() { if (foot.enter()) { on = On.FOOT; pages.requestFocus(); invalidate() } }
+    /** Nothing of the form or its foot is stood on. */
+    protected fun rest() { on = On.NONE; foot.light(-1) }
+    /** The menu of what the trackpad stands on. */
+    override fun litActs() = lit?.second?.held?.invoke()
     private fun toHead() { on = On.HEAD; headAt = if (ready) 1 else 0; pages.requestFocus(); invalidate() }
 
     override fun key(code: Int, e: KeyEvent): Boolean {
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> when (on) {
                 On.HEAD -> when (code) { KeyEvent.KEYCODE_DPAD_LEFT -> headAt = 0; KeyEvent.KEYCODE_DPAD_RIGHT -> if (ready) headAt = 1; KeyEvent.KEYCODE_DPAD_DOWN -> { on = On.NONE; all().firstOrNull()?.let { stand(it.first, it.second) } } }
-                On.FOOT -> when (code) { KeyEvent.KEYCODE_DPAD_LEFT -> foot.step(-1); KeyEvent.KEYCODE_DPAD_RIGHT -> foot.step(1); KeyEvent.KEYCODE_DPAD_UP -> { foot.light(-1); all().lastOrNull { it.first.y + it.second.y0 < scroll.at + bottomEdge - TOP }?.let { stand(it.first, it.second) } ?: toHead() } }
+                On.FOOT -> when (code) { KeyEvent.KEYCODE_DPAD_LEFT -> foot.step(-1); KeyEvent.KEYCODE_DPAD_RIGHT -> foot.step(1); KeyEvent.KEYCODE_DPAD_UP -> { foot.light(-1); if (beneath()) rest() else all().lastOrNull { it.first.y + it.second.y0 < scroll.at + bottomEdge - TOP }?.let { stand(it.first, it.second) } ?: toHead() } }
                 else -> { val h = lit; if (h == null || !h.first.key(code, h.second)) go(code) }
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (on == On.NONE) return code == KeyEvent.KEYCODE_DPAD_CENTER; if (e.repeatCount == 0) when (on) { On.HEAD -> if (headAt == 0) cancel() else if (ready) save(); On.FOOT -> foot.click(); else -> lit?.second?.run?.invoke() } }
@@ -255,14 +286,18 @@ abstract class FormPage(context: Context) : Page(context) {
     }
 
     override fun lift(px: Int) {
-        super.lift(px); sheet.layoutParams = (sheet.layoutParams as LayoutParams).apply { height = (bottomEdge - TOP).toInt() }
-        arrange(); sheet.findFocus()?.let { f -> all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }
+        super.lift(px); edge(); sheet.findFocus()?.let { f -> all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }
+    }
+    /** [bottomEdge] is another now. */
+    protected fun edge() {
+        sheet.layoutParams = (sheet.layoutParams as LayoutParams).apply { height = (bottomEdge - TOP).toInt() }
+        arrange()
     }
     override fun lets(x: Float, y: Float) = false
-    override fun restyle() { super.restyle(); for (p in parts) for (s in p.stops) s.field?.restyle(); invalidate() }
+    override fun restyle() { super.restyle(); for (p in parts) for (s in p.stops) s.field?.restyle(); arrange() }
 
     /** Left without keeping it: asked first where something would be lost. */
-    fun cancel() { if (changed) pages.dialog.ask("Discard Changes", "Your changes will not be saved.", Act("Cancel") {}, Act("Discard") { pages.pop() }) else pages.pop() }
+    open fun cancel() { if (changed) pages.dialog.ask("Discard Changes", "Your changes will not be saved.", Act("Cancel") {}, Act("Discard") { pages.pop() }) else pages.pop() }
     /** Something open is closed first. */
     protected open fun shut() = false
     override fun back(): Boolean { if (shut()) return true; if (changed) { cancel(); return true }; return false }

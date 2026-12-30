@@ -52,9 +52,7 @@ class MmsReceiver : BroadcastReceiver() {
                 val pdu = PduParser(data, m.carrierConfigValues.getBoolean(SmsManager.MMS_CONFIG_SUPPORT_MMS_CONTENT_DISPOSITION, true)).parse()
                 if (pdu is NotificationInd) {
                     val uri = PduPersister.getPduPersister(c).persist(pdu, Telephony.Mms.Inbox.CONTENT_URI, true, true, null)
-                    val f = File(File(c.cacheDir, "mms").apply { mkdirs() }, "in-${ContentUris.parseId(uri)}"); f.createNewFile()
-                    val at = Files.uri(f); c.grantUriPermission("com.android.phone", at, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                    m.downloadMultimediaMessage(c, String(pdu.contentLocation), at, null, PendingIntent.getBroadcast(c, 0, Intent(c, SentReceiver::class.java).setAction("fetched").setData(uri).putExtra("file", f.path), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                    Mms.fetch(c, ContentUris.parseId(uri))
                 }
             } catch (e: Exception) { Log.w(TAG, "mms in", e) } finally { done.finish() }
         }
@@ -72,7 +70,7 @@ class SentReceiver : BroadcastReceiver() {
                     "sent" -> { set(c, uri, "type", if (ok) Telephony.Sms.MESSAGE_TYPE_SENT else Telephony.Sms.MESSAGE_TYPE_FAILED); if (!ok) Told.failed(c) }
                     "delivered" -> set(c, uri, "status", Telephony.Sms.STATUS_COMPLETE)
                     "mms" -> { set(c, uri, "msg_box", if (ok) Telephony.Mms.MESSAGE_BOX_SENT else Telephony.Mms.MESSAGE_BOX_FAILED); if (!ok) Told.failed(c) }
-                    "fetched" -> if (ok) fetched(c, uri, File(i.getStringExtra("file")!!))
+                    "fetched" -> if (ok) fetched(c, uri, File(i.getStringExtra("file")!!)) else { Mms.miss(ContentUris.parseId(uri)); c.contentResolver.query(uri, arrayOf("thread_id"), null, null, null)?.use { if (it.moveToFirst()) Told.text(c, it.getLong(0)) } }
                 }
             } catch (e: Exception) { Log.w(TAG, "sent", e) } finally { done.finish() }
         }

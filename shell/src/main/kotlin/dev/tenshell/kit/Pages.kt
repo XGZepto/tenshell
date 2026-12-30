@@ -77,7 +77,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     fun swap(p: Page) { val old = top; push(p); postDelayed({ if (list.remove(old)) { old.left(); removeView(old); under = null } }, 750) }
 
     /** Several pages back at once, to [p]. */
-    fun popTo(p: Page) { while (list.size > 2 && list[list.size - 2] !== p) removeView(list.removeAt(list.size - 2)); if (top !== p) pop() }
+    fun popTo(p: Page) { settle(); while (list.size > 2 && list[list.size - 2] !== p) removeView(list.removeAt(list.size - 2)); if (top !== p) pop() }
 
     /** At once, down to [p]. */
     fun drop(p: Page) { settle(); while (list.size > 1 && top !== p) { val t = list.removeAt(list.size - 1); t.left(); removeView(t) }; under = null; x.set(0f); veil.set(1f); top.visibility = VISIBLE; top.translationX = 0f }

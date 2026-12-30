@@ -23,7 +23,6 @@ import android.provider.ContactsContract.CommonDataKinds.StructuredPostal
 import android.provider.ContactsContract.CommonDataKinds.Website
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import dev.tenshell.hub.Attaches
 import dev.tenshell.hub.People
 import dev.tenshell.kit.Act
 import dev.tenshell.kit.Button
@@ -183,11 +182,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     // ---- their ring tone
 
     private fun toneName(): String? = ring?.let { r -> if (r.isEmpty()) "None" else try { android.media.RingtoneManager.getRingtone(context, Uri.parse(r))?.getTitle(context) } catch (e: Exception) { null } }
-    private fun tone() {
-        val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_RINGTONE).putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, ring?.let(Uri::parse) ?: android.provider.Settings.System.DEFAULT_RINGTONE_URI)
-        (context as? Asks)?.ask(i) { r -> val u = r.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java); ring = if (u == null) "" else if (u == android.provider.Settings.System.DEFAULT_RINGTONE_URI) null else u.toString(); lay() }
-    }
+    private fun tone() = pages.push(TonesPage(context, ring) { ring = it; lay() })
 
     // ---- their picture
 
@@ -206,12 +201,12 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         }
         private val add = Look.text(28f, Look.regular, 0, android.graphics.Paint.Align.CENTER)
     }
-    private fun take() = (context as? Attaches)?.pick { u -> Desk.work.execute {
+    private fun take() = pages.push(dev.tenshell.hub.PicturesPage(context, false) { u -> pages.popTo(this); Desk.work.execute {
         val b = try { android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, u)) { d, i, _ -> val s = minOf(i.size.width, i.size.height); d.isMutableRequired = false; d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; if (s > 1440) d.setTargetSampleSize(s / 720) } } catch (e: Exception) { null }
         val s = b?.let { minOf(it.width, it.height) } ?: 0
         val f = b?.let { Bitmap.createScaledBitmap(Bitmap.createBitmap(it, (it.width - s) / 2, (it.height - s) / 2, s, s), minOf(s, 720), minOf(s, 720), true) }
         post { if (f != null) { photo = f; newPhoto = true; noPhoto = false; invalidate() } else pages.toast.say("Can't open this picture") }
-    } } ?: Unit
+    } })
 
     // ---- kept
 

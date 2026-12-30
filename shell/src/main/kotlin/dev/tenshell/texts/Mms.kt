@@ -19,6 +19,8 @@ import com.google.android.mms.pdu.PduHeaders
 import com.google.android.mms.pdu.PduPart
 import com.google.android.mms.pdu.PduPersister
 import com.google.android.mms.pdu.SendReq
+import dev.tenshell.hub.Attached
+import dev.tenshell.hub.Bit
 import dev.tenshell.hub.Line
 import dev.tenshell.hub.People
 import dev.tenshell.hub.State
@@ -30,24 +32,23 @@ import java.io.File
 object Mms {
     fun lines(c: Context, thread: Long, limit: Int = 100): List<Line> {
         val list = ArrayList<Line>()
-        c.contentResolver.query(Telephony.Mms.CONTENT_URI, arrayOf("_id", "date", "msg_box", "m_type"), "thread_id=$thread AND msg_box!=3 AND m_type IN (128,130,132)", null, "date DESC LIMIT $limit")?.use { q ->
+        c.contentResolver.query(Telephony.Mms.CONTENT_URI, arrayOf("_id", "date", "msg_box", "m_type", "read"), "thread_id=$thread AND msg_box!=3 AND m_type IN (128,130,132)", null, "date DESC LIMIT $limit")?.use { q ->
             while (q.moveToNext()) {
                 val id = q.getLong(0); val box = q.getInt(2); val mine = box != Telephony.Mms.MESSAGE_BOX_INBOX
-                var text = ""; var picture: Uri? = null; var file: String? = null
+                var text = ""; val bits = ArrayList<Bit>()
                 c.contentResolver.query(Uri.parse("content://mms/part"), arrayOf("_id", "ct", "text", "name", "cl"), "mid=$id", null, "seq")?.use { p ->
                     while (p.moveToNext()) {
                         val type = p.getString(1).orEmpty()
                         when {
                             type == "text/plain" -> text += (if (text.isEmpty()) "" else "\n") + p.getString(2).orEmpty()
-                            type.startsWith("image/") -> if (picture == null) picture = ContentUris.withAppendedId(Uri.parse("content://mms/part"), p.getLong(0))
-                            type != "application/smil" -> file = p.getString(3) ?: p.getString(4) ?: "File"
+                            type != "application/smil" -> bits += Bit(ContentUris.withAppendedId(Uri.parse("content://mms/part"), p.getLong(0)), type, p.getString(3) ?: p.getString(4) ?: "File")
                         }
                     }
                 }
                 val from = if (mine) "" else c.contentResolver.query(Uri.parse("content://mms/$id/addr"), arrayOf("address"), "type=${PduHeaders.FROM}", null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
-                if (q.getInt(3) == PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND) text = "Picture message not downloaded"
+                val waits = q.getInt(3) == PduHeaders.MESSAGE_TYPE_NOTIFICATION_IND
                 list += Line(-id, mine, if (mine) "" else People.name(c, from), text, q.getLong(1) * 1000,
-                    if (!mine) State.NONE else when (box) { Telephony.Mms.MESSAGE_BOX_OUTBOX -> State.SENDING; Telephony.Mms.MESSAGE_BOX_FAILED -> State.FAILED; else -> State.SENT }, picture, file, if (mine) null else People.of(c, from)?.face)
+                    if (!mine) State.NONE else when (box) { Telephony.Mms.MESSAGE_BOX_OUTBOX -> State.SENDING; Telephony.Mms.MESSAGE_BOX_FAILED -> State.FAILED; else -> State.SENT }, bits, if (mine) null else People.of(c, from)?.face, !mine && q.getInt(4) == 0, waits)
             }
         }
         return list
@@ -55,12 +56,19 @@ object Mms {
 
     fun last(c: Context, thread: Long) = lines(c, thread, 1).firstOrNull()
 
-    fun send(c: Context, thread: Long, to: List<String>, text: String, picture: Uri?): String? = try {
+    fun send(c: Context, thread: Long, to: List<String>, text: String, files: List<Uri>): String? {
+        return try {
         val m = c.getSystemService(SmsManager::class.java); val config = m.carrierConfigValues
         val body = PduBody()
-        if (picture != null) body.addPart(PduPart().apply {
-            contentType = ContentType.IMAGE_JPEG.toByteArray(); contentLocation = "picture.jpg".toByteArray(); contentId = "picture".toByteArray(); name = "picture.jpg".toByteArray()
-            data = small(c, picture, config.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, 300 * 1024) - 4096)
+        val most = config.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, 300 * 1024) - 4096 - text.length * 3
+        // What cannot be made smaller first; the pictures share what is left.
+        val kinds = files.map { Attached.of(c, it) }; val whole = kinds.map { if (it.picture) null else c.contentResolver.openInputStream(it.at)!!.use { s -> s.readBytes() } }
+        val left = most - whole.sumOf { it?.size ?: 0 }; if (left < 0) return "Too large to send"
+        val share = left / maxOf(1, whole.count { it == null })
+        for ((n, b) in kinds.withIndex()) body.addPart(PduPart().apply {
+            val name = if (whole[n] == null) "picture$n.jpg" else b.name
+            contentType = (if (whole[n] == null) ContentType.IMAGE_JPEG else b.type).toByteArray(); contentLocation = name.toByteArray(); contentId = "part$n".toByteArray(); this.name = name.toByteArray()
+            data = whole[n] ?: small(c, b.at, share)
         })
         if (text.isNotEmpty()) body.addPart(PduPart().apply { charset = CharacterSets.UTF_8; contentType = ContentType.TEXT_PLAIN.toByteArray(); contentLocation = "text.txt".toByteArray(); contentId = "text".toByteArray(); data = text.toByteArray() })
         val q = SendReq().apply {
@@ -76,6 +84,21 @@ object Mms {
         m.sendMultimediaMessage(c, at, null, null, PendingIntent.getBroadcast(c, 0, Intent(c, SentReceiver::class.java).setAction("mms").setData(uri), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         null
     } catch (e: Exception) { Log.w(TAG, "mms", e); "Not sent" }
+    }
+
+    /** Asked for, and the network did not give them. */
+    private val missed = java.util.Collections.synchronizedSet(HashSet<Long>())
+    fun miss(id: Long) { missed += id; android.os.Handler(android.os.Looper.getMainLooper()).post { dev.tenshell.hub.Notices.changed.toList().forEach { it() } } }
+    fun missedNow(): Set<Long> = synchronized(missed) { missed.toSet().also { missed.clear() } }
+
+    /** Asks the network again for one it still keeps. */
+    fun fetch(c: Context, id: Long) {
+        val uri = ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, id)
+        val from = c.contentResolver.query(uri, arrayOf("ct_l"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return miss(id)
+        val f = File(File(c.cacheDir, "mms").apply { mkdirs() }, "in-$id"); f.createNewFile(); val at = Files.uri(f)
+        c.grantUriPermission("com.android.phone", at, Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        c.getSystemService(SmsManager::class.java).downloadMultimediaMessage(c, from, at, null, PendingIntent.getBroadcast(c, 0, Intent(c, SentReceiver::class.java).setAction("fetched").setData(uri).putExtra("file", f.path), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+    }
 
     /** The picture, made to fit what the network takes. */
     private fun small(c: Context, u: Uri, most: Int): ByteArray {

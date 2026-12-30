@@ -59,15 +59,15 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "h
     private fun faces(talk: String): Map<String, Bitmap?> = readableDatabase.rawQuery("SELECT who, face FROM face WHERE talk=?", arrayOf(talk)).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), picture(c.getBlob(1))) } }
 
     fun lines(talk: String): List<Line> = readableDatabase.rawQuery("SELECT id, mine, who, body, time, state, picture FROM (SELECT * FROM line WHERE talk=? ORDER BY time DESC, id DESC LIMIT 400) ORDER BY time, id", arrayOf(talk)).use { c ->
-        val f = faces(talk); buildList { while (c.moveToNext()) add(Line(c.getLong(0), c.getInt(1) == 1, c.getString(2), c.getString(3), c.getLong(4), State.entries[c.getInt(5)], c.getString(6)?.let(android.net.Uri::parse), face = f[c.getString(2)])) }
+        val f = faces(talk); buildList { while (c.moveToNext()) add(Line(c.getLong(0), c.getInt(1) == 1, c.getString(2), c.getString(3), c.getLong(4), State.entries[c.getInt(5)], c.getString(6)?.let { listOf(Bit(android.net.Uri.parse(it), "image/*", "Picture")) } ?: emptyList(), face = f[c.getString(2)])) }
     }
 
-    fun draft(talk: String): String = readableDatabase.rawQuery("SELECT body FROM draft WHERE talk=?", arrayOf(talk)).use { if (it.moveToFirst()) it.getString(0) else "" }
-    fun draft(talk: String, body: String) {
-        if (body.isBlank()) writableDatabase.delete("draft", "talk=?", arrayOf(talk))
-        else writableDatabase.replace("draft", null, ContentValues().apply { put("talk", talk); put("body", body) })
+    fun draft(talk: String): Draft? = readableDatabase.rawQuery("SELECT body FROM draft WHERE talk=?", arrayOf(talk)).use { if (it.moveToFirst()) Draft.of(it.getString(0)) else null }
+    fun draft(talk: String, d: Draft?) {
+        if (d == null || d.none) writableDatabase.delete("draft", "talk=?", arrayOf(talk))
+        else writableDatabase.replace("draft", null, ContentValues().apply { put("talk", talk); put("body", d.kept()) })
     }
-    fun drafts(): Map<String, String> = readableDatabase.rawQuery("SELECT talk, body FROM draft", null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) } }
+    fun drafts(): Map<String, Draft> = readableDatabase.rawQuery("SELECT talk, body FROM draft", null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), Draft.of(c.getString(1))) } }
 
     fun dear(): Map<String, Boolean> = readableDatabase.rawQuery("SELECT who, yes FROM dear", null).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), c.getInt(1) == 1) } }
     fun dear(who: String, yes: Boolean) { writableDatabase.replace("dear", null, ContentValues().apply { put("who", who); put("yes", if (yes) 1 else 0) }) }

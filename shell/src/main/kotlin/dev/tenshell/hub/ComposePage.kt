@@ -8,11 +8,16 @@ import android.view.KeyEvent
 import dev.tenshell.kit.Act
 import dev.tenshell.kit.Band
 import dev.tenshell.kit.Desk
-import dev.tenshell.kit.Field
 import dev.tenshell.kit.Foot
+import dev.tenshell.kit.FormPage
 import dev.tenshell.kit.Item
 import dev.tenshell.kit.ListPage
+import dev.tenshell.kit.Mate
 import dev.tenshell.kit.Row
+import dev.tenshell.kit.Tick
+import dev.tenshell.kit.Whom
+import dev.tenshell.people.Cards
+import dev.tenshell.people.ChoosePage
 import dev.tenshell.system.Go
 
 /** What to write with. */
@@ -33,68 +38,96 @@ class ComposePage(context: Context) : ListPage(context) {
     override fun letter(code: Int, e: KeyEvent): Boolean { if (code == KeyEvent.KEYCODE_M) { pages.push(ToPage(context)); return true }; return super.letter(code, e) }
 }
 
-/** To whom: names and numbers as they are typed; several make a group. */
-class ToPage(context: Context, private val body: String = "", private val picture: Uri? = null) : ListPage(context) {
+/** BB10's new message: to whom, and the panel to write it in. Several are one conversation, or each has their own. */
+class ToPage(context: Context, private val body: String = "", private val files: List<Uri> = emptyList(), private val first: List<String> = emptyList()) : FormPage(context), Composer.Out {
     override val name = "New Message"
-    override val searches get() = false
-    override val top get() = TOP + 84f + if (to.isEmpty()) 0f else 48f
-    override val empty get() = ""
-    private val to = LinkedHashMap<String, String>()
-    private val say: Field = Field(context, "Name or number") { find(it) }
-    private var asked = 0
+    override val accept = "Send"
+    private val say = Composer(context, "Enter a message", true, this)
+    private var together = true; private val tick = Tick("Group Conversation", true) { together = it }
+    private val to: Whom = Whom(context, "To", 94f, ::find, ::mate, ::held, ::more) { turned() }
+    private var begun = false; private var sending = false
+    override val ready get() = !sending && !say.empty && (to.list.isNotEmpty() || to.words.isNotEmpty()) && to.list.all { it.good }
+    override val changed get() = !sending && (to.list.isNotEmpty() || to.words.isNotEmpty() || !say.empty)
+    override val bottomEdge get() = FOOT - lift - if (solo == null) say.height else 0
 
     init {
-        put(say, 82, 134, 620, 56)
-        say.enter = { val t = say.text.toString().trim(); if (t.isEmpty()) next() else if (t.count(Char::isDigit) > 2 && t.none(Char::isLetter)) add(t, People.nice(t)) else rows.firstOrNull { it.lights }?.open(); true }
-        buttons()
+        parts += to; put(say, 0, 0, W.toInt(), LayoutParams.WRAP_CONTENT)
+        foot.set { left = Act("Attach", "paperclip") { pages.push(AttachPage(context, this@ToPage) { say.add(it) }) }; dots = true; onDots = { pages.menu() } }
     }
-    private fun buttons() = foot.set { start = Foot.Start.BACK; onStart = { pages.back() }; main = Act("Next", "arrow-right", on = to.isNotEmpty()) { next() } }
-    override fun came() { say.requestFocus(); find("") }
-    override fun lets(x: Float, y: Float) = true
-
-    private fun find(q: String) {
-        val turn = ++asked
-        Desk.work.execute {
-            val out = ArrayList<Row>(); val typed = q.trim(); val seen = HashSet<String>()
-            val at = if (typed.isEmpty()) ContactsContract.CommonDataKinds.Phone.CONTENT_URI else Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(typed))
-            if (typed.count(Char::isDigit) > 2 && typed.none(Char::isLetter)) out += Item("typed", "phone-fill", HubItems.BLUE, People.nice(typed), "", ticks = false) { add(typed, People.nice(typed)) }
-            try {
-                context.contentResolver.query(at, arrayOf("_id", "display_name", "data1", "data2", "data3", "photo_thumb_uri"), null, null, if (typed.isEmpty()) "starred DESC, sort_key LIMIT 100" else "times_used DESC")?.use { c ->
-                    while (c.moveToNext()) {
-                        val n = c.getString(2) ?: continue; val who = c.getString(1) ?: n
-                        if (!seen.add(who + n.filter(Char::isDigit))) continue
-                        val kind = ContactsContract.CommonDataKinds.Phone.getTypeLabel(resources, c.getInt(3), c.getString(4))
-                        out += Item("n${c.getLong(0)}", "user-fill", HubPage.GREY, who, "$kind  ${People.nice(n)}", face = c.getString(5)?.let { People.face(context, Uri.parse(it)) }, ticks = false) { add(n, who) }
-                    }
-                }
-            } catch (e: Exception) {}
-            post { if (turn == asked) show(out) }
-        }
+    override fun came() {
+        if (begun) { if (to.list.isEmpty()) stand(to.type) else say.enter(); return }
+        begun = true; to.put(first.map(::mate)); arrange(); say.put(body, files); stand(to.type)
     }
-
-    private fun add(number: String, who: String) { to[number] = who; say.fill(""); buttons(); find(""); say.requestFocus(); invalidate() }
-    private fun next() {
-        if (to.isEmpty()) return
-        val t = SmsTalk.to(context, to.keys.toList())
-        pages.swap(TalkPage(context, t, body).also { p -> picture?.let { u -> p.post { p.attach(u) } } })
+    override fun ground(c: android.graphics.Canvas, y: Float) { if (solo == null) { fill.color = TalkPage.groundOf(colors.bright); c.drawRect(0f, y, W, H, fill) } else { fill.color = if (colors.bright) 0xFFF2F2F2.toInt() else 0xFF1C1C1C.toInt(); c.drawRect(0f, y, W, H, fill) } }
+    private fun turned() {
+        val many = to.list.size > 1
+        if (many != (tick in parts)) { if (many) parts += tick else parts -= tick; arrange() }
+        val hide = if (solo == null) android.view.View.VISIBLE else android.view.View.INVISIBLE; if (say.visibility != hide) { say.visibility = hide; edge() }
+        invalidate()
     }
+    override fun lift(px: Int) { super.lift(px); place() }
+    private fun place() { say.translationY = FOOT - lift - say.height }
 
-    override fun bar(c: android.graphics.Canvas) {
-        super.bar(c)
-        fill.color = colors.surface; c.drawRect(0f, TOP, W, top, fill)
-        sub.color = colors.second; c.drawText("To", 18f, 174f, sub)
-        if (to.isNotEmpty()) { sub.color = dev.tenshell.ui.Look.ACCENT; val t = dev.tenshell.ui.Look.short(to.values.joinToString(", "), sub, 684f); c.drawText(t, 0, t.length, 18f, 228f, sub) }
-        fill.color = colors.bandRule; c.drawRect(0f, top - 2f, W, top, fill)
-    }
-    private val sub = dev.tenshell.ui.Look.words(30f, dev.tenshell.ui.Look.regular, 0)
-
+    override fun written() { say.why = null; invalidate() }
+    override fun grown() { place(); edge() }
+    override fun up() { say.leave(); upFrom() }
+    override fun down() { say.leave(); downFrom() }
+    override fun hold() { pages.requestFocus() }
+    override fun look(b: Bit) = Attached.open(pages, b)
+    override fun sent() { if (ready) save() else if (to.list.isEmpty()) stand(to.type) }
+    override fun beneath(): Boolean { if (solo != null) return false; say.enter(); return true }
     override fun key(code: Int, e: KeyEvent): Boolean {
-        if (say.isFocused) when (code) {
-            KeyEvent.KEYCODE_DEL -> if (say.text.isEmpty() && to.isNotEmpty()) { to.remove(to.keys.last()); buttons(); invalidate(); return true }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { pages.requestFocus(); return super.key(code, e) }
-            else -> return false
-        } else if (e.unicodeChar >= 32) { say.requestFocus(); return say.dispatchKeyEvent(e) }
+        if (say.inside) return say.key(code, e)
+        // Typed while something else is stood on: it is the message.
+        if (solo == null && !to.type.isFocused && e.unicodeChar >= 32) { rest(); say.enter(); return say.field.dispatchKeyEvent(e) }
         return super.key(code, e)
     }
-    override fun toHead() { at = On.NONE; say.requestFocus(); invalidate() }
+    override fun restyle() { super.restyle(); say.restyle() }
+    override fun acts() = listOf(Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { say.add(it) }) }, Act("Send", "paper-plane-right", on = ready) { save() }, Act("Cancel", "prohibit") { cancel() })
+
+    // ---- whom
+
+    private fun mate(t: String): Mate {
+        val good = t.count(Char::isDigit) > 2 && t.none(Char::isLetter); val one = if (good) People.of(context, t) else null
+        return Mate(t, one?.name ?: if (good) People.nice(t) else t, one?.kind.orEmpty(), one?.face, good)
+    }
+    private fun find(q: String, got: (List<Mate>) -> Unit) = Desk.work.execute {
+        val out = ArrayList<Mate>(); val seen = HashSet<String>()
+        try {
+            context.contentResolver.query(Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(q)), arrayOf("display_name", "data1", "data2", "data3", "photo_thumb_uri"), null, null, "display_name")?.use { c ->
+                while (c.moveToNext() && out.size < 30) {
+                    val n = c.getString(1) ?: continue; val who = c.getString(0) ?: n; if (!seen.add(who + n.filter(Char::isDigit))) continue
+                    out += Mate(n, who, ContactsContract.CommonDataKinds.Phone.getTypeLabel(resources, c.getInt(2), c.getString(3)).toString(), c.getString(4)?.let { People.face(context, Uri.parse(it)) })
+                }
+            }
+        } catch (e: Exception) {}
+        if (q.count(Char::isDigit) > 2 && q.none(Char::isLetter) && out.none { it.at.filter(Char::isDigit) == q.filter(Char::isDigit) }) out.add(0, mate(q))
+        post { got(out) }
+    }
+    private fun held(m: Mate): List<Act> { val one = People.of(context, m.at); return listOf(if (one != null) Act("View Contact", "user") { Cards.view(pages, one.id) } else Act("Add to Contact", "user-plus") { Cards.add(pages, m.at) }) }
+    private fun more() = pages.push(ChoosePage(context, "To") { p ->
+        val l = p.numbers.filter { it.speaks }
+        if (l.size == 1) to.add(mate(l[0].number)) else post { pages.menu.open(l.map { n -> Act("${n.kind}  ${People.nice(n.number)}", "phone") { to.add(mate(n.number)) } }) }
+    })
+
+    // ---- sent, or kept
+
+    override fun save() {
+        to.settle(); if (!ready) { invalidate(); return }
+        val l = to.list.map { it.at }; val words = say.text.trim(); val with = say.files; val one = together || l.size == 1; sending = true
+        Desk.work.execute {
+            val talks = if (one) listOf(SmsTalk.to(context, l)) else l.map { SmsTalk.to(context, listOf(it)) }
+            var no: String? = null; for (t in talks) t.send(words, with)?.let { no = it }
+            post {
+                Notices.changed.toList().forEach { it() }
+                if (no != null) { sending = false; say.why = no; invalidate() } else if (one) pages.swap(TalkPage(context, talks[0])) else { pages.pop() }
+            }
+        }
+    }
+    override fun cancel() {
+        if (!changed) { pages.pop(); return }
+        to.settle(); val l = to.list.filter { it.good }.map { it.at }
+        if (l.isEmpty() || say.empty) pages.dialog.ask("Changes made!", "Discard unsaved changes?", Act("Cancel") {}, Act("Discard") { pages.pop() })
+        else pages.dialog.ask("Changes made!", "Discard unsaved changes?", Act("Discard") { pages.pop() }, Act("Save") { val d = Draft(say.text, say.files, l); Desk.work.execute { SmsTalk.to(context, l).draft = d; post { Notices.changed.toList().forEach { it() }; pages.pop() } } }, Act("Cancel") {})
+    }
 }

@@ -21,11 +21,11 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
     override fun lines() = store.lines(key)
     override val canSend get() = note?.let { Notices.answer(it.notification) } != null
     override val hints get() = if (store.talk(key)?.mine != false) emptyList() else note?.let(Notices::hints).orEmpty()
-    override var draft: String
+    override var draft: Draft?
         get() = store.draft(key)
         set(t) = store.draft(key, t)
 
-    override fun send(text: String, picture: Uri?): String? {
+    override fun send(text: String, files: List<Uri>): String? {
         val n = note ?: return "Open ${sub} to reply"
         val now = System.currentTimeMillis()
         if (!Notices.say(c, n, text)) return "Open ${sub} to reply"

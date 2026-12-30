@@ -18,13 +18,12 @@ import android.window.OnBackInvokedDispatcher
 import dev.tenshell.hub.Attaches
 import dev.tenshell.hub.HubPage
 import dev.tenshell.kit.Pages
-import dev.tenshell.kit.Picker
 import dev.tenshell.system.Lamp
 import dev.tenshell.system.ShellService
 import dev.tenshell.system.homeIntent
 import dev.tenshell.ui.Look
 
-class HomeActivity : Activity(), Attaches {
+class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     private var spare = false
     private lateinit var home: HomeView
     private lateinit var pages: Pages
@@ -63,7 +62,7 @@ class HomeActivity : Activity(), Attaches {
         view = home; home.requestFocus()
         intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true); intent.removeExtra("talk") }
         // Without this Back would end home itself.
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (home.atHub) pages.back() else home.back() }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { if (home.atHub) pages.back() else home.back() }
     }
 
     override fun onResume() { super.onResume(); if (spare) return; inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh(); pages.top.seen() }
@@ -83,9 +82,9 @@ class HomeActivity : Activity(), Attaches {
     override fun onKeyUp(code: Int, e: KeyEvent) = home.atHub && pages.key(code, e) || super.onKeyUp(code, e)
 
     override val seen get() = inFront && home.atHub
-    private val picker = Picker(this)
-    override fun pick(got: (Uri) -> Unit) = picker.pick(got)
-    override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); picker.got(code, data) }
+    private val asker = dev.tenshell.kit.Asker(this)
+    override fun ask(i: Intent, got: (Intent) -> Unit) = asker.ask(i, got)
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); asker.got(code, result, data) }
 
     companion object {
         var view: HomeView? = null

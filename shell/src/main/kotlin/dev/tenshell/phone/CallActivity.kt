@@ -24,7 +24,7 @@ class CallActivity : Activity() {
         setShowWhenLocked(true); setTurnScreenOn(true)
         window.setDecorFitsSystemWindows(false); Look.load(this)
         view = CallView(this); setContentView(view); view.requestFocus()
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { back() }
         // Clear only as it comes: so Android shows no badge of its own before it. What is under it may rest then.
         view.postDelayed({ if (!isDestroyed) setTranslucent(false) }, 500)
         Lines.heard += heard; Book.of(this).changed += named; look()
