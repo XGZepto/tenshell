@@ -70,14 +70,14 @@ class Dock {
 
     fun nearest(x: Float) = (0..2).minBy { abs(x(it) - x) }
 
-    private companion object {
-        const val Y = 666f
-        const val INK = 0xFFE6E6E6.toInt(); const val FRONT = 0xFFFDFDFD.toInt()
-        const val FOCUS = 0xB3087099.toInt(); const val EDGE = 0xBF398CAD.toInt()
-        fun path(d: String): Path = PathParser.createPathFromPathData(d).apply { fillType = Path.FillType.EVEN_ODD }
-        val HUB = path("M12 0H54Q56 0 56 2V5L33 18.5L10 5V2Q10 0 12 0Z M10 9L33 22.5L56 9V31Q56 33 54 33H12Q10 33 10 31Z M2 6H7V33Q7 36.5 10.5 36.5H52V41Q52 43 50 43H21L9 54V43H2Q0 43 0 41V8Q0 6 2 6Z")
+    companion object {
+        private const val Y = 666f
+        private const val INK = 0xFFE6E6E6.toInt(); private const val FRONT = 0xFFFDFDFD.toInt()
+        private const val FOCUS = 0xB3087099.toInt(); private const val EDGE = 0xBF398CAD.toInt()
+        private fun path(d: String): Path = PathParser.createPathFromPathData(d).apply { fillType = Path.FillType.EVEN_ODD }
+        private val HUB = path("M12 0H54Q56 0 56 2V5L33 18.5L10 5V2Q10 0 12 0Z M10 9L33 22.5L56 9V31Q56 33 54 33H12Q10 33 10 31Z M2 6H7V33Q7 36.5 10.5 36.5H52V41Q52 43 50 43H21L9 54V43H2Q0 43 0 41V8Q0 6 2 6Z")
         val CAMERA = path("M3 4H49Q52 4 52 7V37Q52 40 49 40H3Q0 40 0 37V7Q0 4 3 4Z M13.5 22A12.5 12.5 0 1 0 38.5 22A12.5 12.5 0 1 0 13.5 22Z M15 22A11 11 0 1 0 37 22A11 11 0 1 0 15 22Z M18 22A8 8 0 1 0 34 22A8 8 0 1 0 18 22Z M41 8H49V12.5H41Z M6.5 2.5Q6.5 0 9 0H13Q15.5 0 15.5 2.5Z")
-        val MAIL = path("M0 0H16V1.6L8 6.2L0 1.6Z M0 3.2L8 7.8L16 3.2V12H0Z")
-        val HOUSE = path("M7 0L14 6V14H9.6V9H4.4V14H0V6Z")
+        private val MAIL = path("M0 0H16V1.6L8 6.2L0 1.6Z M0 3.2L8 7.8L16 3.2V12H0Z")
+        private val HOUSE = path("M7 0L14 6V14H9.6V9H4.4V14H0V6Z")
     }
 }

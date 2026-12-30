@@ -12,7 +12,6 @@ import android.util.Log
 class Unlock : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        setShowWhenLocked(true)
         getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 try {

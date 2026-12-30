@@ -1,127 +1,146 @@
 package dev.tenshell.system
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.KeyguardManager
-import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
-import android.graphics.drawable.Drawable
 import android.provider.MediaStore
-import android.provider.Settings
-import android.service.notification.StatusBarNotification
-import android.text.TextUtils
+import android.telephony.TelephonyManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
-import dev.tenshell.hub.Notices
+import android.widget.FrameLayout
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import kotlin.math.abs
 
 /**
- * The lock screen's face. Android's own lock stays shut under it, with its PIN pad if there is
- * one: this only lies on top, and clears in a dome of light as the finger goes up.
+ * The lock screen. Android's own lock stays shut under it, with its PIN pad if there is one: this
+ * lies on top, and clears in a dome of light as the finger goes up, onto the app or onto the
+ * password page. Every number is BlackBerry's (.drafts/parity/lock-screen.md).
  */
-class Cover(context: Context, private val status: Status) : View(context) {
+class Cover(context: Context, private val status: Status) : FrameLayout(context) {
     private val guard = context.getSystemService(KeyguardManager::class.java)
-    private val window: Overlay
     private val shader = RuntimeShader(SUNRISE)
+    private val pad: Pad = Pad(context, { kind, word -> if (kind == Pad.OTHER) { shape = true; up(false) } else pass.told(word) }, { pass.refused(it) })
+    private val pass: Pass = Pass(context, pad, { back() }, { help() })
+    private val face = Face(context)
+    private val hint = Hint(context)
+    private val top = Top(context)
+    private val bedside = Bedside(context) { on, light -> window.stay(on, light) }
+    private val window: Overlay
+
     val up get() = visibility == VISIBLE
-    /** The finger has begun to unlock: Android's lock may be gone already, the cover goes when the light is through. */
+    /** The password page is on, or on its way. */
+    private var asking = false
+    /** No password: Android's lock may be gone already, the cover goes when the light is through. */
     private var leaving = false
-    private var bouncer = false
+    /** A pattern can't be typed: Android's own page is on. */
+    private var shape = false
 
     private val ticks = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
-            if (i.action == Intent.ACTION_SCREEN_OFF) { leaving = false; shown = null; rise(0f); if (guard.isKeyguardLocked) up(true) }
-            invalidate()
+            if (i.action == Intent.ACTION_SCREEN_OFF) { rest(); if (guard.isKeyguardLocked) up(true) }
+            if (up) { face.look(); top.look(); face.invalidate(); top.invalidate() }
         }
     }
 
     init {
-        visibility = GONE; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false
+        visibility = GONE; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        for (v in listOf(pass, face, top, hint, bedside)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        pass.visibility = GONE
         window = Overlay(context, this, "TenShellCover", WindowManager.LayoutParams.MATCH_PARENT, touch = true)
-        context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_SCREEN_OFF) })
+        context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
         if (guard.isKeyguardLocked) up(true)
     }
 
     fun close() { context.unregisterReceiver(ticks); move?.cancel(); window.close() }
+    fun notes() = face.notes()
+    /** The battery or a radio changed. */
+    fun changed() = top.invalidate()
 
-    /** SystemUI's word on Android's lock: shown, under another window (a call, an alarm), or asking for the PIN. */
+    /** All as it is when the screen goes on. */
+    private fun rest() {
+        move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f
+        face.rest(); hint.rest(); bedside.rest(); pass.page = 0f; pass.visibility = GONE; pass.fresh(); face.visibility = VISIBLE; rise(0f)
+    }
+
+    /** SystemUI's word on Android's lock: shown, under another window (a call, an alarm, the camera), or asking for the PIN. */
     fun lock(showing: Boolean, covered: Boolean, pin: Boolean) {
-        val gaveUp = bouncer && !pin && showing
-        bouncer = pin
         when {
-            gaveUp -> { leaving = false; rise(0f); up(true) }
-            leaving -> {}
+            !showing -> { if (asking || !leaving) up(false); leaving = false }
             covered -> up(false)
-            showing && !pin -> up(true)
-            !showing -> up(false)
+            shape -> if (!pin) { rest(); up(true) }
+            !leaving -> { up(true); if (pin && asking) pad.look() }
         }
     }
 
     private fun up(on: Boolean) {
         if (on == up) return
+        if (on) rest() else bedside.rest()
         visibility = if (on) VISIBLE else GONE
         window.keys = on
-        if (on) notes()
+        if (on) { face.notes(); face.look(); top.look() }
     }
 
     // ---- the light
 
     private var lightX = .5f
     private var lift = 0f
-    private var strength = 1f
     private var move: ValueAnimator? = null
 
-    private fun rise(to: Float, full: Float = 1f) {
-        lift = to; strength = full
-        if (to <= 0f) { setRenderEffect(null); return }
-        shader.setFloatUniform("light", lightX, 1 - to); shader.setFloatUniform("strength", full); shader.setFloatUniform("size", width.toFloat(), height.toFloat())
-        setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "source"))
+    private fun rise(to: Float) {
+        lift = to; top.light = 1 - to
+        if (to <= 0f) { face.setRenderEffect(null); return }
+        // What it uncovers is dark at first, and clears as the light nears the top.
+        val s = ((1 - to - .146f) / .18f).coerceIn(0f, 1f)
+        shader.setFloatUniform("light", lightX, 1 - to); shader.setFloatUniform("dark", .4f * s * s * (3 - 2 * s)); shader.setFloatUniform("size", width.toFloat(), height.toFloat())
+        face.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "source"))
     }
 
-    private var reach = 1f
+    private var reach = 0f
     private var fingerY = 720f
 
     private fun follow(x: Float, y: Float) {
         lightX = x / 720f; fingerY = y
-        if (move == null || move?.isRunning != true && reach == 0f) {
-            move = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 300; interpolator = android.view.animation.DecelerateInterpolator()
-                addUpdateListener { reach = it.animatedValue as Float; rise(ahead() * reach) }
-                start()
-            }
+        if (reach == 0f && move == null) move = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 300; interpolator = DecelerateInterpolator()
+            addUpdateListener { reach = it.animatedValue as Float; rise(ahead() * reach) }
+            start()
         } else rise(ahead() * reach)
     }
     /** The light keeps 200 px above the finger. */
     private fun ahead() = (1 - (fingerY - 200f) / 720f).coerceIn(0f, 1f)
 
-    private fun end(open: Boolean) {
-        move?.cancel()
-        val from = lift
-        move = ValueAnimator.ofFloat(0f, 1f).apply {
+    private fun end(open: Boolean, then: PendingIntent? = null, page: Intent? = null) {
+        move?.cancel(); val from = lift
+        if (open && guard.isDeviceLocked) { asking = true; window.tall = 719 /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true }
+        move = ValueAnimator.ofFloat(from, if (open) 1f else 0f).apply {
             duration = if (open) 300 else 200; interpolator = LinearInterpolator()
-            addUpdateListener { val t = it.animatedValue as Float; if (open) rise(from + (1 - from) * t, 1 - ((t - .5f) * 2).coerceAtLeast(0f)) else rise(from * (1 - t)) }
-            addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) {
+            addUpdateListener { rise(it.animatedValue as Float); if (open && !asking) top.alpha = 1 - it.animatedFraction }
+            addListener(object : AnimatorListenerAdapter() {
+                private var stopped = false
+                override fun onAnimationCancel(a: Animator) { stopped = true }
+                override fun onAnimationEnd(a: Animator) {
+                    if (stopped) return
                     move = null; reach = 0f
-                    if (open) { up(false); rise(0f) ; if (!guard.isKeyguardLocked) leaving = false }
+                    if (!open) { pass.visibility = GONE; return }
+                    if (!asking) { up(false); top.alpha = 1f; if (!guard.isKeyguardLocked) leaving = false; return }
+                    face.visibility = GONE
+                    move = ValueAnimator.ofFloat(0f, 1f).apply { duration = 100; addUpdateListener { pass.page = it.animatedValue as Float }; start() }
                 }
             })
             start()
@@ -129,126 +148,155 @@ class Cover(context: Context, private val status: Status) : View(context) {
     }
 
     private fun ask(then: PendingIntent? = null, page: Intent? = null) {
-        leaving = true
+        if (!guard.isDeviceLocked) leaving = true
         try { Unlock.ask(context, then, page) } catch (e: Exception) { Log.w(TAG, "unlock: $e") }
     }
-    private fun open(then: PendingIntent? = null, page: Intent? = null) { ask(then, page); lightX = .5f; end(true) }
+    private fun open(then: PendingIntent? = null, page: Intent? = null) {
+        hint.rest(); lightX = .5f
+        if (!guard.isDeviceLocked) ask(then, page)
+        end(true, then, page)
+    }
 
-    // ---- touch and keys
+    /** From the password page back to the lock screen, at once. */
+    private fun back() { rest(); face.invalidate() }
+    private fun help() { try { context.startActivity(Intent("com.android.phone.EmergencyDialer.DIAL").setPackage("com.android.phone").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "emergency: $e") } }
 
-    private var x0 = 0f; private var y0 = 0f; private var dragging = false; private var pressed = 0
+    // ---- touch
 
+    private var x0 = 0f; private var y0 = 0f; private var dragging = false; private var dark = false; private var still = true
+
+    override fun onInterceptTouchEvent(e: MotionEvent) = true
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) dark = bedside.on
+        if (dark) return night(e)
+        if (bedside.edge > 0f) return true
+        if (asking) return if (pass.page >= 1f) pass.onTouchEvent(e) else true
         val x = e.x; val y = e.y
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = x; y0 = y; dragging = false; pressed = if (y > 610f && x < 120f) 1 else if (y > 610f && x > 600f) 2 else 0; invalidate() }
+            MotionEvent.ACTION_DOWN -> { x0 = x; y0 = y; dragging = false; still = true; face.at = Face.NONE; if (face.shown == null && x > 590f && y > 600f) hold(true) }
             MotionEvent.ACTION_MOVE -> {
-                // It starts with the finger a quarter of the way up the screen.
-                if (!dragging && y0 - y > 24f && y < 540f) { dragging = true; pressed = 0; reach = 0f; move?.cancel(); move = null; invalidate(); if (!leaving) ask() }
+                if (still && (abs(x - x0) > 16f || abs(y - y0) > 16f)) { still = false; hold(false) }
+                // From the lowest quarter up: it opens. From the top down: the bedside clock.
+                if (!dragging && y0 > 540f && y0 - y > 24f && y < 660f) {
+                    dragging = true; reach = 0f; move?.cancel(); move = null; hint.rest()
+                    if (guard.isDeviceLocked) pass.visibility = VISIBLE else if (!leaving) ask()
+                }
                 if (dragging) follow(x, y)
             }
-            MotionEvent.ACTION_UP -> {
-                if (dragging) end(y < 360f && y0 - y > 72f)
-                else if (abs(x - x0) < 16f && abs(y - y0) < 16f) tap(x, y)
-                pressed = 0; invalidate()
+            MotionEvent.ACTION_UP -> when {
+                dragging -> { dragging = false; end(y < 360f) }
+                still -> { val held = face.holding; hold(false); if (held) hint.show() else tap(x, y) }
+                else -> bedside.peek()
             }
-            MotionEvent.ACTION_CANCEL -> { if (dragging) end(false); pressed = 0; invalidate() }
+            MotionEvent.ACTION_CANCEL -> { hold(false); if (dragging) end(false); dragging = false }
         }
         return true
     }
 
-    override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
-    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
-        if (e.repeatCount == 0 && (e.isPrintingKey || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER)) open()
+    /** The finger that comes down from the top draws the bedside clock, by its tab. */
+    fun night(): Drawn? = if (asking || dragging || bedside.on || face.shown != null) null else tab
+    private val tab = object : Drawn {
+        private var at = 0f
+        override fun pull(y: Float) { hint.rest(); at = y; bedside.pull(y) }
+        override fun letGo(speed: Float) = bedside.end(at > 360f)
+    }
+
+    /** On the bedside clock: a touch lights it, a finger going up from the foot takes it away. */
+    private fun night(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; dragging = false; bedside.touched() }
+            MotionEvent.ACTION_MOVE -> if (y0 > 540f && y0 - e.y > 16f) { dragging = true; bedside.lift(y0 - e.y) }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val done = e.actionMasked == MotionEvent.ACTION_UP
+                if (dragging) bedside.end(!done || e.y > 360f)
+                dragging = false
+            }
+        }
         return true
+    }
+
+    private val camera = Runnable {
+        face.hold(false); still = false
+        // Over the lock, with nothing else opened.
+        try { context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "camera: $e") }
+    }
+    private fun hold(on: Boolean) {
+        removeCallbacks(camera)
+        if (on) { hint.rest(); face.hold(true); postDelayed(camera, Face.FULL) } else if (face.holding) face.hold(false)
     }
 
     private fun tap(x: Float, y: Float) {
-        if (pressed == 1) return open(page = Intent(Intent.ACTION_DIAL))
-        if (pressed == 2) {
-            // Over the lock, with nothing else opened.
-            try { context.startActivity(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "camera: $e") }
-            return
-        }
-        val list = shown
-        if (x > 100f && list != null) {
-            val n = ((y - 98f) / 92f).toInt()
-            if (y > 98f) list.items.getOrNull(n)?.let { return open(then = it.notification.contentIntent) }
-        }
-        val n = ((y - 98f) / 78f).toInt()
-        shown = if (x < 100f && y > 98f) groups.getOrNull(n).takeIf { it?.name != shown?.name } else null
-        invalidate()
+        face.playAt(x, y)?.let { face.play(it); return }
+        face.iconAt(x, y)?.let { face.open(it.takeIf { g -> g.name != face.shown?.name }); return }
+        val m = face.messageAt(x, y)
+        if (m != null) { if (face.asked == m.key) open(then = m.notification.contentIntent) else face.ask(m); return }
+        if (face.shown != null) return face.open(null)
+        hint.show()
     }
 
-    // ---- what came in, by app
+    // ---- keys
 
-    private class Group(val name: String, val icon: Drawable?, val items: List<StatusBarNotification>)
-    private var groups = listOf<Group>()
-    private var shown: Group? = null
+    private var armed = 0L
 
-    fun notes() {
-        groups = Notices.active().groupBy { it.packageName }.values.map { l ->
-            val top = l.maxBy { it.postTime }
-            Group(top.packageName, try { top.notification.smallIcon?.loadDrawable(context)?.mutate()?.apply { setTint(Color.WHITE) } } catch (e: Exception) { null }, l.sortedByDescending { it.postTime }.take(4))
-        }.sortedByDescending { it.items[0].postTime }.take(6)
-        shown = shown?.let { s -> groups.firstOrNull { it.name == s.name } }
-        if (up) invalidate()
+    override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
+    override fun onKeyUp(code: Int, e: KeyEvent): Boolean { if (face.holding && code == KeyEvent.KEYCODE_DPAD_CENTER) { hold(false); hint.show() }; return true }
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (bedside.on) { if (e.repeatCount == 0 && !bedside.touched() && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_CALL || code == KeyEvent.KEYCODE_ENDCALL)) bedside.end(false); return true }
+        if (asking) return if (pass.page >= 1f) pass.key(code, e) else true
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_UP -> face.step(0, -1); KeyEvent.KEYCODE_DPAD_DOWN -> face.step(0, 1); KeyEvent.KEYCODE_DPAD_LEFT -> face.step(-1, 0); KeyEvent.KEYCODE_DPAD_RIGHT -> face.step(1, 0)
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ENDCALL -> { face.at = Face.NONE; face.open(null) }
+            KeyEvent.KEYCODE_U -> { armed = e.eventTime; hint.rest() }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> if (e.repeatCount == 0) press(code, e)
+            else -> if (e.isPrintingKey && e.repeatCount == 0) hint.show()
+        }
+        return true
     }
 
-    private fun hidden(n: StatusBarNotification) = guard.isDeviceSecure && n.notification.visibility != Notification.VISIBILITY_PUBLIC &&
-        Settings.Secure.getInt(context.contentResolver, "lock_screen_allow_private_notifications", 1) == 0
-
-    // ---- drawing
-
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val time = Look.text(122f, Look.light, Color.WHITE)
-    private val half = Look.text(40f, Look.light, Color.WHITE)
-    private val date = Look.text(38f, Look.regular, Color.WHITE)
-    private val count = Look.text(23f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
-    private val title = Look.text(25f, Look.semibold, Color.WHITE)
-    private val body = Look.text(21f, Look.regular, 0xFFDADADA.toInt())
-    private val age = Look.text(19f, Look.regular, 0xFFB4B4B4.toInt(), Paint.Align.RIGHT)
-    private val full = RectF(0f, 0f, 720f, 720f)
-
-    override fun onDraw(c: Canvas) {
-        c.drawColor(Color.BLACK)
-        Look.wallpaper?.let { c.drawBitmap(it, null, full, null) }
-        fill.color = Color.BLACK; c.drawRect(0f, 0f, 720f, 40f, fill)
-        Bar.draw(c, context, status, locked = true)
-        for ((n, g) in groups.withIndex()) {
-            val y = 118f + n * 78f
-            if (shown?.name == g.name) { fill.color = Look.FOCUS; c.drawRect(18f, y - 24f, 90f, y + 48f, fill) }
-            g.icon?.let { it.setBounds(38, (y - 16).toInt(), 70, (y + 16).toInt()); it.draw(c) }
-            c.drawText("${g.items.size}", 54f, y + 40f, count)
+    private fun press(code: Int, e: KeyEvent) {
+        val at = face.at
+        when {
+            code == KeyEvent.KEYCODE_ENTER && e.eventTime - armed < 5000 -> open()
+            at == Face.CAMERA -> if (code == KeyEvent.KEYCODE_DPAD_CENTER) hold(true)
+            at >= 200 -> face.play(at - 200)
+            at >= 100 -> face.shown?.items?.getOrNull(at - 100)?.let { if (face.asked == it.key) open(then = it.notification.contentIntent) else face.ask(it) }
+            at >= 0 -> face.groups.getOrNull(at)?.let { g -> face.open(g.takeIf { it.name != face.shown?.name }) }
+            else -> hint.show()
         }
-        val list = shown
-        if (list == null) {
-            val now = System.currentTimeMillis()
-            val (t, h) = Bar.clock(context, now)
-            c.drawText(t, 150f, 222f, time)
-            if (h.isNotEmpty()) c.drawText(h, 160f + time.measureText(t), 222f, half)
-            c.drawText(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date(now)), 150f, 322f, date)
-        } else for ((n, i) in list.items.withIndex()) {
-            val y = 98f + n * 92f; val e = i.notification.extras; val private = hidden(i)
-            fill.color = 0xCC1D1D1D.toInt(); c.drawRect(104f, y, 702f, y + 84f, fill)
-            val head = if (private) "New notification" else e.getCharSequence(Notification.EXTRA_TITLE) ?: ""
-            c.drawText(TextUtils.ellipsize(head, title, 460f, TextUtils.TruncateAt.END).toString(), 120f, y + 35f, title)
-            if (!private) c.drawText(TextUtils.ellipsize((e.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().replace('\n', ' '), body, 560f, TextUtils.TruncateAt.END).toString(), 120f, y + 67f, body)
-            val (t, h) = Bar.clock(context, i.postTime); c.drawText("$t $h".trim(), 690f, y + 34f, age)
-        }
-        for ((n, name) in listOf("phone", "camera").withIndex()) {
-            val x = if (n == 0) 72f else 648f
-            fill.color = if (pressed == n + 1) Look.FOCUS else 0x1FFFFFFF; c.drawCircle(x, 656f, 40f, fill)
-            Look.icon(c, name, x, 656f, 36f, Color.WHITE)
-        }
-        Look.icon(c, "caret-up", 360f, 679f, 32f, Color.WHITE)
     }
+
+    // ---- the top row, which the light leaves alone
+
+    private inner class Top(context: Context) : View(context) {
+        var light = 1f
+            set(v) { field = v; if (v >= 1f) normal = false; invalidate() }
+        /** The password page has the whole bar. */
+        var normal = false
+        private val level = Look.text(28f, Look.regular, Face.WHITE); private val sign = Look.text(20f, Look.regular, Face.WHITE)
+        private val who = Look.text(28f, Look.regular, Face.WHITE, Paint.Align.RIGHT)
+        private var name = ""
+
+        fun look() {
+            val t = context.getSystemService(TelephonyManager::class.java)
+            name = if (status.airplane) "" else if (!status.sim) "No SIM card" else t.networkOperatorName.orEmpty().ifEmpty { "No service" }
+        }
+
+        override fun onDraw(c: Canvas) {
+            if (normal) { Bar.draw(c, context, status); return }
+            val shown = 1 - .7f * face.dimmed; val k = ((light - .2f) / .46f).coerceIn(0f, 1f) * shown * 255
+            val n = if (shown < 1f) c.saveLayerAlpha(0f, 0f, 720f, 40f, (shown * 255).toInt()) else c.save(); Bar.draw(c, context, status, locked = true); c.restoreToCount(n)
+            level.alpha = k.toInt(); sign.alpha = level.alpha; who.alpha = level.alpha
+            val t = "${status.level}"; c.drawText(t, 9f, 60f, level); c.drawText("%", 9f + level.measureText(t), 60f, sign)
+            c.drawText(Look.short(name, who, 440f).toString(), 712f, 60f, who)
+        }
+    }
+    init { face.dims = { top.invalidate() } }
 
     private companion object {
-        /** From BlackBerry 10's own formulas (.drafts/parity/unlock.md); the light's place in parts of the screen. */
+        /** From BlackBerry 10's own formulas (.drafts/parity/lock-screen.md); the light's place in parts of the screen. */
         const val SUNRISE = """
 uniform shader source;
-uniform float2 light; uniform float2 size; uniform float strength;
+uniform float2 light; uniform float2 size; uniform float dark;
 half4 main(float2 p) {
     float2 at = p / size;
     float lifted = clamp((1.0 - light.y - 0.125) / 0.875, 0.0, 1.0);
@@ -256,7 +304,7 @@ half4 main(float2 p) {
     float across = 0.5 + (at.x - light.x) * 0.45 * (1.0 - abs(light.x - 0.5));
     float down = clamp((at.y - front) * 3.0, 0.015, 0.985);
     float kept = 0.5 + 0.5 * cos(3.14159265 * clamp(2.0 * down + sin(3.14159265 * across) - 1.0, 0.0, 1.0));
-    return half4((source.eval(p) * kept + half4(0.0, 0.0, 0.0, 0.4 * (1.0 - kept))) * strength);
+    return half4(source.eval(p) * kept + half4(0.0, 0.0, 0.0, dark * (1.0 - kept)));
 }"""
     }
 }

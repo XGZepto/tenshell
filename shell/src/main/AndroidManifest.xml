@@ -293,7 +293,6 @@
             android:name=".system.Unlock"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:showWhenLocked="true"
             android:taskAffinity="dev.tenshell.unlock"
             android:theme="@style/Clear" />
 
@@ -316,6 +315,7 @@
 
         <service
             android:name=".system.Keys"
+            android:directBootAware="true"
             android:exported="true"
             android:label="BlackBerry keys"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"

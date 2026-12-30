@@ -23,12 +23,13 @@ class Keys : AccessibilityService() {
         if (id != 0) getString(id) else "More options"
     }
 
-    // Only an accessibility service may put the screen to sleep.
-    private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == LOCK) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) else { band = i.getBooleanExtra("up", false); Log.i(TAG, "band $band") } } }
+    // Only an accessibility service may put the screen to sleep, or press the keys of Android's PIN pad.
+    private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) { LOCK -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN); PAD -> i.getParcelableExtra("to", android.os.Messenger::class.java)?.let { pad.look(it) }; else -> { band = i.getBooleanExtra("up", false); Log.i(TAG, "band $band") } } } }
+    private val pad by lazy { PadKeys(this) }
     /** A message stands over the app: the key goes to it. */
     private var band = false; private var mine = false
-    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP) }, RECEIVER_NOT_EXPORTED).let {}
-    override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; return false }
+    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP); addAction(PAD) }, RECEIVER_NOT_EXPORTED).let {}
+    override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; pad.close(); return false }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_MENU) return false
@@ -54,5 +55,5 @@ class Keys : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
     override fun onInterrupt() {}
 
-    companion object { const val LOCK = "dev.tenshell.LOCK"; const val BAND = "dev.tenshell.BAND"; const val BAND_UP = "dev.tenshell.BAND_UP" }
+    companion object { const val LOCK = "dev.tenshell.LOCK"; const val PAD = "dev.tenshell.PAD"; const val BAND = "dev.tenshell.BAND"; const val BAND_UP = "dev.tenshell.BAND_UP" }
 }

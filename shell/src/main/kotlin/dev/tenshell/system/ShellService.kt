@@ -48,11 +48,11 @@ class ShellService : Service() {
     private fun dress() {
         if (status != null) return
         Look.load(this)
-        val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.invalidate() }
+        val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.changed() }
         status = s
         bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this); reminder = Reminder(this).also { it.look() }; Lamp.open(this)
         Lines.heard += calls
-        top = TopEdge(sheet!!) { cover?.up != true }
+        top = TopEdge { cover?.takeIf { it.up }.let { if (it != null) it.night() else sheet?.takeIf { s -> !s.open } } }
         getSystemService(StatusBarManager::class.java).disable(
             StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS or StatusBarManager.DISABLE_ONGOING_CALL_CHIP,
         )

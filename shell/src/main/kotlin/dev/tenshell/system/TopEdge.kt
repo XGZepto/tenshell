@@ -11,8 +11,12 @@ import android.view.MotionEvent
 import android.view.SurfaceControl
 import android.view.VelocityTracker
 
+/** What a finger draws down out of the status bar: Quick Settings, or the bedside clock over the lock. */
+interface Drawn { fun pull(y: Float); fun letGo(speed: Float) }
+
 /** Watches the status bar for a finger coming down out of it. */
-class TopEdge(private val sheet: Sheet, private val may: () -> Boolean) {
+class TopEdge(private val what: () -> Drawn?) {
+    private var drawn: Drawn? = null
     private val monitor = InputManagerGlobal.getInstance().monitorGestureInput("tenshell-top", Display.DEFAULT_DISPLAY)
     private val receiver = object : BatchedInputEventReceiver(monitor.inputChannel, Looper.getMainLooper(), Choreographer.getInstance()) {
         override fun onInputEvent(event: InputEvent) { try { if (event is MotionEvent) touch(event) } finally { finishInputEvent(event, true) } }
@@ -26,17 +30,17 @@ class TopEdge(private val sheet: Sheet, private val may: () -> Boolean) {
 
     private fun touch(e: MotionEvent) {
         val y = e.rawY
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { watching = y < Bar.HEIGHT && !sheet.open && may(); taken = false; y0 = y; speed.clear() }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { drawn = if (y < Bar.HEIGHT) what() else null; watching = drawn != null; taken = false; y0 = y; speed.clear() }
         if (!watching) return
         val moved = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }; speed.addMovement(moved); moved.recycle()
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 if (!taken && y - y0 > 16f) { taken = true; monitor.pilferPointers() }
-                if (taken) sheet.pull(y)
+                if (taken) drawn?.pull(y)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 watching = false
-                if (taken) { speed.computeCurrentVelocity(1); sheet.letGo(if (e.actionMasked == MotionEvent.ACTION_CANCEL) -1f else speed.yVelocity) }
+                if (taken) { speed.computeCurrentVelocity(1); drawn?.letGo(if (e.actionMasked == MotionEvent.ACTION_CANCEL) -1f else speed.yVelocity) }
             }
         }
     }

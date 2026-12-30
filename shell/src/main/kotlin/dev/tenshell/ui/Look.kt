@@ -33,6 +33,9 @@ object Look {
     lateinit var lightItalic: Typeface; private set
     lateinit var italic: Typeface; private set
     var wallpaper: Bitmap? = null; private set
+    /** The lock screen's time: BlackBerry has a typeface for it alone. */
+    lateinit var clock: TextPaint; private set
+    private var narrow = false; private var tall = 1f
     private var ready = false
 
     /** The phone's Font Size: 1 at BlackBerry's 8 points, 0.625 to 2.25 for its 5 to 18. */
@@ -51,6 +54,17 @@ object Look {
         semibold = face("semibold", R.font.source_semibold); bold = face("bold", R.font.source_bold)
         lightItalic = face("light_italic", R.font.source_light_italic); italic = face("italic", R.font.source_italic)
         wallpaper = picture("wallpaper")
+        val own = File("$ORIGINALS/fonts/clock.ttf"); narrow = own.canRead()
+        clock = text(100f, if (narrow) face("clock", R.font.source_light) else light, Color.WHITE)
+        tall = android.graphics.Rect().let { clock.getTextBounds("0", 0, 1, it); it.height() / 100f }
+    }
+
+    /** A time whose figures are [high] px tall and begin at [x]; gives where they end. The colon stands in their middle. */
+    fun time(c: Canvas, t: String, x: Float, base: Float, high: Float): Float {
+        clock.textSize = high / tall
+        val b = android.graphics.Rect(); clock.getTextBounds(t, 0, 1, b); var at = x - b.left
+        for (d in t) { c.drawText(d.toString(), at, if (d == ':' && !narrow) base - high * .145f else base, clock); at += clock.measureText(d.toString()) }
+        clock.getTextBounds(t, t.length - 1, t.length, b); return at - clock.measureText(t.last().toString()) + b.right
     }
 
     /** Type that follows the Font Size. */

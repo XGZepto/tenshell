@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Quick Settings: comes down behind the finger, its last row first, and lies over the app or home. */
-class Sheet(context: Context, private val status: Status) : View(context) {
+class Sheet(context: Context, private val status: Status) : View(context), Drawn {
     private val window: Overlay
     /** Where the sheet's foot is, 0 to [FOOT]. */
     private var foot = 0f
@@ -68,10 +68,10 @@ class Sheet(context: Context, private val status: Status) : View(context) {
 
     private var caught = 0f
     /** The finger, on its way down from the top edge at [y]. Nothing shows for its first 100 px. */
-    fun pull(y: Float) { slide?.cancel(); if (foot == 0f) fresh(); foot = (y - 100f).coerceIn(0f, FOOT) }
+    override fun pull(y: Float) { slide?.cancel(); if (foot == 0f) fresh(); foot = (y - 100f).coerceIn(0f, FOOT) }
     private fun fresh() { page = 0f; lit = -1; dims = false; keyed = false; gripped = false; removeCallbacks(undim); rowsDown.set(0f); shade.set(0f) }
     /** Any pull that brought it out opens it, unless the finger was going back; [v] in px a ms. */
-    fun letGo(v: Float) { if (foot > 0f && v > -0.3f) show(v) else hide(v) }
+    override fun letGo(v: Float) { if (foot > 0f && v > -0.3f) show(v) else hide(v) }
     fun toggle() { if (open) hide(0f) else { fresh(); show(0f) } }
 
     private fun show(v: Float) {
