@@ -102,11 +102,12 @@ abstract class ListPage(context: Context) : Page(context) {
     protected open fun bar(c: Canvas) {
         head(c)
         if (searching) {
-            fill.color = colors.text; for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
+            val menu = at == On.HEAD && headAt == 0; val out = at == On.HEAD && headAt == 1
+            if (menu) { fill.color = Look.FOCUS; c.drawRect(0f, 40f, 79f, 116f, fill) } else if (out) { fill.color = Look.FOCUS; c.drawRect(603f, 40f, W, 116f, fill) }
+            fill.color = if (menu) Color.WHITE else colors.text; for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
             fill.color = if (colors.bright) Color.WHITE else 0xFF191919.toInt(); c.drawRect(80f, 52f, 586f, 108f, fill)
-            fill.color = colors.bandRule; c.drawRect(602f, 52f, 603f, 106f, fill)
-            c.drawText("Cancel", 701f, 90f, cancel)
-            if (at == On.HEAD) { fill.color = 0x26808080; c.drawRect(604f, 40f, W, 116f, fill) }
+            if (!out) { fill.color = colors.bandRule; c.drawRect(602f, 52f, 603f, 106f, fill) }
+            cancel.color = if (out) Color.WHITE else Look.ACCENT; c.drawText("Cancel", 701f, 90f, cancel)
             return
         }
         val lamp = at == On.HEAD
@@ -384,13 +385,24 @@ abstract class ListPage(context: Context) : Page(context) {
         if (on) {
             val f = Field(context, hint) { scroll.to(0f); searched(it.trim()) }
             f.enter = { at = On.LIST; rows.firstOrNull { it.lights }?.let { light(it.key) }; pages.requestFocus(); true }
+            // BB10 offers no words where one searches; what is typed is looked for as it stands.
+            f.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            f.way = { code -> when (code) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> { pages.requestFocus(); at = On.NONE; move(1); if (at == On.NONE) f.requestFocus(); true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (footStays || entries().isEmpty()) false else { atSearch(0); true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (footStays) false else { atSearch(1); true }
+                else -> false
+            } }
             field = f; if (!footStays) foot.visibility = INVISIBLE
             put(f, place[0], place[1], place[2], place[3]); f.requestFocus()
             if (start.isNotEmpty()) f.append(start)
             searched(start)
-        } else { removeView(field); field = null; foot.visibility = VISIBLE; pages.requestFocus(); pages.hideKeys(); searched("") }
+        } else { if (at == On.HEAD) at = On.NONE; removeView(field); field = null; foot.visibility = VISIBLE; pages.requestFocus(); pages.hideKeys(); searched("") }
         scroll.to(0f); lift(lift); invalidate()
     }
+
+    /** From what one types to what stands at either side of it. */
+    private fun atSearch(n: Int) { at = On.HEAD; headAt = n; pages.requestFocus(); invalidate() }
 
     override fun restyle() { super.restyle(); field?.restyle() }
     override fun left() { release() }
@@ -458,8 +470,8 @@ abstract class ListPage(context: Context) : Page(context) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_DOWN -> when (at) { On.FOOT -> {}; On.HEAD -> { at = On.NONE; move(1) }; else -> { if (searching) pages.requestFocus(); move(1) } }
             KeyEvent.KEYCODE_DPAD_UP -> if (at == On.FOOT) { bar.light(-1); at = On.LIST; rows.lastOrNull { it.lights && tops[rows.indexOf(it)] < scroll.at + foots - top }?.let { light(it.key) } ?: toHead() } else if (at != On.HEAD) move(-1)
-            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> { val r = litRow?.takeIf { picking == null } ?: return false; val least = if (r.left != null) LEFT else if (r.whole) -1 else 0; if (cell <= least) return false; cell--; invalidate() } }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (searching && at == On.HEAD) { if ((code == KeyEvent.KEYCODE_DPAD_LEFT) == (headAt == 1)) toHead() } else if (code == KeyEvent.KEYCODE_DPAD_LEFT) when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> { val r = litRow?.takeIf { picking == null } ?: return false; val least = if (r.left != null) LEFT else if (r.whole) -1 else 0; if (cell <= least) return false; cell--; invalidate() } }
+            else when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 if (at == On.NONE) return false
                 if (e.repeatCount == 0) clicked = e.eventTime
@@ -477,7 +489,7 @@ abstract class ListPage(context: Context) : Page(context) {
         when (at) {
             On.LIST -> press()
             On.FOOT -> (pick?.takeIf { selecting } ?: foot).click()
-            On.HEAD -> if (searching) search(false) else if (headAt == 1) corner?.run() else unfold()
+            On.HEAD -> if (searching) { if (headAt == 0) { slide(OPEN); panelLit = 0 } else search(false) } else if (headAt == 1) corner?.run() else unfold()
             On.NONE -> return false
         }
         return true
