@@ -1,0 +1,86 @@
+package dev.tenshell.ui
+
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.TextPaint
+import dev.tenshell.R
+import java.io.File
+
+/**
+ * Colours, type and pictures. A picture or typeface placed in [ORIGINALS] stands in for ours:
+ * icons/NAME.png (white on clear), apps/PACKAGE.png, fonts/NAME.ttf, wallpaper.png.
+ */
+object Look {
+    const val ORIGINALS = "/system_ext/media/tenshell"
+    const val ACCENT = 0xFF0098F0.toInt()
+    const val FOCUS = 0xFF087099.toInt()
+
+    lateinit var light: Typeface; private set
+    lateinit var regular: Typeface; private set
+    lateinit var semibold: Typeface; private set
+    lateinit var bold: Typeface; private set
+    lateinit var lightItalic: Typeface; private set
+    lateinit var italic: Typeface; private set
+    var wallpaper: Bitmap? = null; private set
+    private var ready = false
+
+    fun load(context: Context) {
+        if (ready) return
+        ready = true
+        fun face(name: String, own: Int): Typeface {
+            val file = File("$ORIGINALS/fonts/$name.ttf")
+            return try { if (file.canRead()) Typeface.createFromFile(file) else context.resources.getFont(own) }
+            catch (e: RuntimeException) { context.resources.getFont(own) }
+        }
+        light = face("light", R.font.source_light); regular = face("regular", R.font.source_regular)
+        semibold = face("semibold", R.font.source_semibold); bold = face("bold", R.font.source_bold)
+        lightItalic = face("light_italic", R.font.source_light_italic); italic = face("italic", R.font.source_italic)
+        wallpaper = picture("wallpaper")
+    }
+
+    fun text(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) =
+        TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align }
+
+    private fun picture(name: String): Bitmap? = File("$ORIGINALS/$name.png").let {
+        if (it.canRead()) BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }) else null
+    }
+
+    fun appIcon(packageName: String): Bitmap? = picture("apps/$packageName")
+
+    private val originals = HashMap<String, Bitmap?>()
+    private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val box = RectF()
+
+    /** An icon in a square of [size] about (x, y), in one colour. */
+    fun icon(c: Canvas, name: String, x: Float, y: Float, size: Float, color: Int, alpha: Float = 1f) {
+        val original = originals.getOrPut(name) { picture("icons/" + name.removeSuffix("-fill")) }
+        if (original != null) {
+            ink.color = Color.BLACK; ink.alpha = (alpha * 255).toInt()
+            ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+            box.set(x - size / 2, y - size / 2, x + size / 2, y + size / 2)
+            c.drawBitmap(original, null, box, ink)
+            ink.colorFilter = null
+            return
+        }
+        val path = Icons.path(name) ?: return
+        ink.color = color; ink.alpha = (Color.alpha(color) * alpha).toInt()
+        c.save(); c.translate(x - size / 2, y - size / 2); c.scale(size / 256f, size / 256f)
+        c.drawPath(path, ink); c.restore()
+    }
+
+    fun colors(context: Context) =
+        if (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) DARK else BRIGHT
+
+    class Colors(val surface: Int, val chrome: Int, val text: Int, val second: Int, val rule: Int, val bandRule: Int, val scroll: Int, val pressed: Int)
+    private val BRIGHT = Colors(-1, 0xFFF0F0F0.toInt(), 0xFF262626.toInt(), 0xFF646464.toInt(), 0xFFE6E6E6.toInt(), 0xFFCCCCCC.toInt(), 0x24000000, 0xFFDCEEF6.toInt())
+    private val DARK = Colors(0xFF000000.toInt(), 0xFF282828.toInt(), 0xFFFAFAFA.toInt(), 0xFF969696.toInt(), 0xFF262626.toInt(), 0xFF3C3C3C.toInt(), 0x24FFFFFF, 0xFF0B2A38.toInt())
+}

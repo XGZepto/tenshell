@@ -1,0 +1,64 @@
+package dev.tenshell.ui
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.min
+import kotlin.math.sign
+
+/** A list's movement as in Cascades: it coasts at 7000 px/s2, and its end is a spring. Px and seconds. */
+class Scroll {
+    var at = 0f; private set
+    var end = 0f
+    var moving = false; private set
+
+    private var finger = 0f
+    private var from = 0f; private var v = 0f; private var t0 = 0L
+    private var spring = false; private var pull = 0f; private var pullV = 0f; private var home = 0f
+
+    fun grab() { finger = at; moving = false; spring = false }
+
+    fun drag(by: Float) {
+        finger -= by
+        at = when {
+            finger < 0 -> -give(-finger)
+            finger > end -> end + give(finger - end)
+            else -> finger
+        }
+    }
+
+    private fun give(x: Float) = PULL * (1 - exp(-x / (2 * PULL)))
+
+    /** [speed] of the content, px/s, positive towards the end of the list. */
+    fun release(speed: Float, now: Long) {
+        t0 = now
+        if (at < 0 || at > end) bounce(at, 0f, now)
+        else { from = at; v = speed; moving = abs(speed) > 40; spring = false }
+    }
+
+    fun to(place: Float) { at = place.coerceIn(0f, end); moving = false }
+
+    private fun bounce(place: Float, speed: Float, now: Long) {
+        home = if (place <= 0) 0f else end
+        pull = place - home; pullV = speed; t0 = now; spring = true; moving = true
+    }
+
+    /** One frame; false once it rests. */
+    fun step(now: Long): Boolean {
+        if (!moving) return false
+        val t = (now - t0) / 1e9f
+        if (spring) {
+            val e = exp(-W * t)
+            at = home + (pull + (pullV + W * pull) * t) * e
+            if (t > .1f && abs(at - home) < .5f) { at = home; moving = false }
+            return moving
+        }
+        val stop = min(abs(v) / A, 2f)
+        val u = min(t, stop)
+        at = from + v * u - sign(v) * A * u * u / 2
+        if (at < 0 || at > end) { val edge = if (at < 0) 0f else end; at = edge; bounce(edge, v - sign(v) * A * u, now) }
+        else if (t >= stop) moving = false
+        return moving
+    }
+
+    private companion object { const val A = 7000f; const val W = 18.85f; const val PULL = 216f }
+}

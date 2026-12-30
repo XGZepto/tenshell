@@ -1,10 +1,10 @@
 package dev.tenshell.home
 
 import android.app.ActivityManager
-import android.app.ActivityOptions
 import android.app.ActivityTaskManager
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Bundle
 import android.util.Log
 import android.window.TaskSnapshotManager
 import dev.tenshell.system.TAG
@@ -27,8 +27,8 @@ class Tasks(private val context: Context) {
         TaskSnapshotManager.getInstance().getTaskSnapshot(id, TaskSnapshotManager.RESOLUTION_ANY)?.wrapToBitmap()
     } catch (e: Exception) { null }
 
-    fun open(id: Int) = try {
-        ActivityTaskManager.getService().startActivityFromRecents(id, ActivityOptions.makeBasic().toBundle()); true
+    fun open(id: Int, options: Bundle) = try {
+        ActivityTaskManager.getService().startActivityFromRecents(id, options); true
     } catch (e: Exception) { Log.w(TAG, "open $id", e); false }
 
     fun close(id: Int) = try { ActivityTaskManager.getInstance().removeTask(id) } catch (e: Exception) { false }
