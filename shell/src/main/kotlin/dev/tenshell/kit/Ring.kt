@@ -38,12 +38,15 @@ class Ring(context: Context) : View(context) {
         if (!dragging) field?.cursor()?.let { y = it[1] }
         val r = (if (pressed && !dragging) 93f else 82.5f + 14.5f * s) - 1.5f; val cx = x.at; val hot = dragging
         val layer = if (s < 1f) c.saveLayerAlpha(0f, 0f, 720f, 720f, (255 * s).toInt()) else c.save()
-        rim.shader = RadialGradient(cx, y, r, intArrayOf(0, 0x05000000, 0x1F000000), floatArrayOf(.55f, .8f, 1f), Shader.TileMode.CLAMP); c.drawCircle(cx, y, r, rim)
-        fill.color = if (hot) Look.ACCENT else 0xFF646464.toInt(); path.rewind(); path.addRoundRect(cx - 29.5f, y + r - 1, cx + 29.5f, y + r + 37, floatArrayOf(0f, 0f, 0f, 0f, 17f, 17f, 17f, 17f), Path.Direction.CW); c.drawPath(path, fill)
+        val bright = Look.colors(context).bright
+        // In the dark the line is pale and glows a little outward.
+        if (!bright) { rim.shader = RadialGradient(cx, y, r + 14, intArrayOf(0, 0, 0x1EFFFFFF, 0), floatArrayOf(0f, r / (r + 14), (r + 4) / (r + 14), 1f), Shader.TileMode.CLAMP); c.drawCircle(cx, y, r + 14, rim) }
+        rim.shader = RadialGradient(cx, y, r, if (bright) intArrayOf(0, 0x05000000, 0x1F000000) else intArrayOf(0, 0x05FFFFFF, 0x14FFFFFF), floatArrayOf(.55f, .8f, 1f), Shader.TileMode.CLAMP); c.drawCircle(cx, y, r, rim)
+        fill.color = if (hot) Look.ACCENT else if (bright) 0xFF646464.toInt() else 0xFF5F5F5F.toInt(); path.rewind(); path.addRoundRect(cx - 29.5f, y + r - 1, cx + 29.5f, y + r + 37, floatArrayOf(0f, 0f, 0f, 0f, 17f, 17f, 17f, 17f), Path.Direction.CW); c.drawPath(path, fill)
         fill.color = Color.WHITE; for (i in 0..2) c.drawRect(cx - 11.5f, y + r + 9.5f + i * 6, cx + 11.5f, y + r + 12.5f + i * 6, fill)
         // A pale line just inside the dark one.
-        line.strokeWidth = 2f; line.color = 0x99FFFFFF.toInt(); c.drawCircle(cx, y, r - 2.5f, line)
-        line.strokeWidth = if (hot) 5f else 3f; line.color = if (hot) Look.ACCENT else 0xFF333333.toInt(); c.drawCircle(cx, y, if (hot) r - 1 else r, line)
+        if (bright) { line.strokeWidth = 2f; line.color = 0x99FFFFFF.toInt(); c.drawCircle(cx, y, r - 2.5f, line) }
+        line.strokeWidth = if (hot) 5f else 3f; line.color = if (hot) Look.ACCENT else if (bright) 0xFF333333.toInt() else 0xFFE3E3E3.toInt(); c.drawCircle(cx, y, if (hot) r - 1 else r, line)
         if (side != 0) { line.strokeWidth = 8f; line.color = 0xA80092CC.toInt(); val i = r - 7.5f; c.drawArc(cx - i, y - i, cx + i, y + i, if (side > 0) -70f else 110f, 140f, false, line) }
         else if (!hot && arrows.at > 0) for (d in intArrayOf(-1, 1)) {
             val tip = cx + d * (r - 20); path.rewind(); path.moveTo(tip - d * 13, y - 13); path.lineTo(tip, y); path.lineTo(tip - d * 13, y + 13)

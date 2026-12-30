@@ -10,6 +10,8 @@ object Own {
     private val INSTEAD = mapOf("MessagesActivity" to "com.android.messaging", "PhoneActivity" to "com.android.dialer", "CallActivity" to "com.android.dialer", "ContactsActivity" to "com.android.contacts", "MailActivity" to "mail")
     fun id(c: ComponentName?): String = c?.let { if (it.packageName == US) US + "/" + it.className.substringAfterLast('.') else it.packageName } ?: ""
     fun app(id: String) = id.startsWith("$US/") && id != "$US/HomeActivity" && id != "$US/Unlock"
+    /** The app a page belongs to that other apps open by itself: a call, a contact's card. */
+    fun main(id: String) = id.replace("CallActivity", "PhoneActivity").replace("CardActivity", "ContactsActivity")
     fun picture(id: String) = INSTEAD[id.substringAfter('/')] ?: id
     fun hidden(c: Context, app: String) = INSTEAD.any { (k, v) -> v == app && PLACES[k]?.let { p -> try { c.packageManager.getActivityInfo(ComponentName(US, "$US.$p.$k"), 0); true } catch (e: Exception) { false } } == true }
     private val PLACES = mapOf("MessagesActivity" to "texts", "PhoneActivity" to "phone", "ContactsActivity" to "people", "MailActivity" to "mail")
