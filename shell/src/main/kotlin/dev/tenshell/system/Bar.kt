@@ -31,34 +31,37 @@ class Bar(context: Context, private val status: Status) : View(context) {
     init {
         context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
         // An app that fills the screen has no bar.
-        setOnApplyWindowInsetsListener { _, i -> alpha = if (i.isVisible(WindowInsets.Type.statusBars())) 1f else 0f; i }
+        setOnApplyWindowInsetsListener { _, i -> animate().alpha(if (i.isVisible(WindowInsets.Type.statusBars())) 1f else 0f).setDuration(150).start(); i }
     }
 
     // ---- what is behind it
 
-    private var shade = 1f          // 1 light ink, 0 dark
-    private var turn: ValueAnimator? = null
-    private var sampled: SurfaceControl? = null
-    private val behind = object : CompositionSamplingListener(context.mainExecutor) {
+    /** Left, middle and right, each by itself: a page may be dark on one side and bright on the other. 1 light ink, 0 dark. */
+    private val shades = floatArrayOf(1f, 1f, 1f)
+    private inner class Part(val n: Int, val from: Int, val to: Int) : CompositionSamplingListener(context.mainExecutor) {
+        private var turn: ValueAnimator? = null
+        private var goal = 1f
         override fun onSampleCollected(luma: Float) {
             // Apart, so a middling colour does not make it flicker.
             val to = if (luma > .6f) 0f else if (luma < .5f) 1f else return
-            if (turn?.isRunning == true && goal == to || shade == to) return
+            if (goal == to) return
             goal = to; turn?.cancel()
-            turn = ValueAnimator.ofFloat(shade, to).apply { duration = 150; addUpdateListener { shade = it.animatedValue as Float; invalidate() }; start() }
+            turn = ValueAnimator.ofFloat(shades[n], to).apply { duration = 60; addUpdateListener { shades[n] = it.animatedValue as Float; invalidate() }; start() }
         }
+        fun stop() { unregister(this); turn?.cancel() }
     }
-    private var goal = 1f
+    private val parts = listOf(Part(0, 0, 200), Part(1, 280, 460), Part(2, 600, 720))
+    private var sampled: SurfaceControl? = null
 
     /** Watches the pixels under the bar, not the bar's own. */
     private fun sample() {
         val now = viewRootImpl?.surfaceControl?.takeIf { it.isValid } ?: return
         if (now === sampled) return
-        CompositionSamplingListener.unregister(behind); sampled = now
-        CompositionSamplingListener.register(behind, Display.DEFAULT_DISPLAY, now, Rect(0, 0, 720, HEIGHT))
+        sampled = now
+        for (p in parts) { CompositionSamplingListener.unregister(p); CompositionSamplingListener.register(p, Display.DEFAULT_DISPLAY, now, Rect(p.from, 0, p.to, HEIGHT)) }
     }
 
-    fun close() { CompositionSamplingListener.unregister(behind); turn?.cancel(); context.unregisterReceiver(ticks); window.close() }
+    fun close() { parts.forEach { it.stop() }; context.unregisterReceiver(ticks); window.close() }
 
     /** The battery as a number, while the finger peeks. */
     var percent = false
@@ -87,12 +90,13 @@ class Bar(context: Context, private val status: Status) : View(context) {
 
     override fun onDraw(c: Canvas) {
         post(::sample); post(::watch)
-        draw(c, context, status, digits, light = shade, aside = aside)
+        draw(c, context, status, digits, light = shades, aside = aside)
     }
 
     companion object {
         const val HEIGHT = 40
         private const val TAG = 84f; private const val DOT = 16f
+        private val LIGHT = floatArrayOf(1f, 1f, 1f)
         private var INK = 0xFFDADADA.toInt()
         private val mix = ArgbEvaluator()
         private fun blend(from: Int, to: Int, k: Float) = mix.evaluate(k, from, to) as Int
@@ -109,12 +113,12 @@ class Bar(context: Context, private val status: Status) : View(context) {
             if (DateFormat.is24HourFormat(context)) SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(at)) to ""
             else SimpleDateFormat("h:mm", Locale.getDefault()).format(Date(at)) to SimpleDateFormat("a", Locale.getDefault()).format(Date(at)).uppercase()
 
-        fun draw(c: Canvas, context: Context, s: Status, percent: Float = 0f, locked: Boolean = false, light: Float = 1f, aside: Float = 0f) {
-            val white = blend(0xFF1A1A1A.toInt(), Color.WHITE, light); INK = blend(0xFF262626.toInt(), 0xFFDADADA.toInt(), light)
-            for (p in arrayOf(time, half, digits, sign)) p.color = white
-            kind.color = INK
+        fun draw(c: Canvas, context: Context, s: Status, percent: Float = 0f, locked: Boolean = false, light: FloatArray = LIGHT, aside: Float = 0f) {
+            fun white(n: Int) = blend(0xFF1A1A1A.toInt(), Color.WHITE, light[n])
+            fun ink(n: Int) = blend(0xFF262626.toInt(), 0xFFDADADA.toInt(), light[n])
+            digits.color = white(0); sign.color = white(0); time.color = white(1); half.color = white(1); INK = ink(0)
             if (percent > 0f) { digits.alpha = (percent * 255).toInt(); sign.alpha = digits.alpha; val t = "${s.level}"; c.drawText(t, 10f, 30f, digits); c.drawText("%", 11f + digits.measureText(t), 30f, sign) }
-            if (percent < 1f) { val n = if (percent > 0f) c.saveLayerAlpha(0f, 0f, 70f, 40f, ((1 - percent) * 255).toInt()) else c.save(); battery(c, s, light); c.restoreToCount(n) }
+            if (percent < 1f) { val n = if (percent > 0f) c.saveLayerAlpha(0f, 0f, 70f, 40f, ((1 - percent) * 255).toInt()) else c.save(); battery(c, s, light[0]); c.restoreToCount(n) }
             var x = 92f
             if (dev.tenshell.phone.Lines.front != null && !dev.tenshell.phone.CallActivity.front) { Look.icon(c, "phone-fill", x, 20f, 32f, 0xFF779933.toInt()); x += 36f }
             fun mark(name: String) { Look.icon(c, name, x, 20f, 32f, INK); x += 36f }
@@ -122,13 +126,14 @@ class Bar(context: Context, private val status: Status) : View(context) {
             if (s.alarm != 0L) mark("alarm-fill")
             if (s.quiet) mark("bell-slash-fill") else if (s.profile != "Normal") mark("vibrate-fill")
             if (s.bluetooth) mark("bluetooth")
-            if (locked) Look.icon(c, "lock", 360f, 20f, 26f, INK)
+            if (locked) Look.icon(c, "lock", 360f, 20f, 26f, ink(1))
             else {
                 val (t, h) = clock(context, System.currentTimeMillis())
                 val w = time.measureText(t); val left = 360f - w / 2 - if (h.isEmpty()) 0f else 0f
                 c.drawText(t, left, 32f, time)
                 if (h.isNotEmpty()) c.drawText(h, left + w + 4f, 32f, half)
             }
+            INK = ink(2); kind.color = INK
             var r = 711f - aside
             if (s.wifi && s.wifiBars >= 0) { wifi(c, r - 38f, s.wifiBars); r -= 43f }
             if (s.airplane) return
