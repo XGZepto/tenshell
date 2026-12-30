@@ -1,1 +1,11 @@
-<resources><color name="menu">#FAFAFA</color><color name="menu_edge">#CCCCCC</color></resources>
+<resources>
+    <color name="menu">#FAFAFA</color>
+    <color name="menu_edge">#CCCCCC</color>
+    <color name="dialog_card">#FFFFFF</color>
+    <color name="dialog_plate">#F0F0F0</color>
+    <color name="dialog_press">#D9D9D9</color>
+    <color name="dialog_gap">#E5E5E5</color>
+    <color name="dialog_word">#323232</color>
+    <item name="dialog_min_width_minor" type="dimen">95%</item>
+    <color name="press">#1A000000</color>
+</resources>

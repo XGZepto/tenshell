@@ -1,0 +1,17 @@
+<!-- Android's own card, with BlackBerry's room under the words. -->
+<com.android.internal.widget.AlertDialogLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@*android:id/parentPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="start|top" android:orientation="vertical">
+    <include layout="@*android:layout/alert_dialog_title_material" />
+    <FrameLayout android:id="@*android:id/contentPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp">
+        <ScrollView android:id="@*android:id/scrollView" android:layout_width="match_parent" android:layout_height="wrap_content" android:clipToPadding="false" android:defaultFocusHighlightEnabled="false">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <Space android:id="@*android:id/textSpacerNoTitle" android:visibility="gone" android:layout_width="match_parent" android:layout_height="34px" />
+                <TextView android:id="@android:id/message" style="@*android:style/TextAppearance.DeviceDefault.Subhead" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="?android:attr/dialogPreferredPadding" android:paddingEnd="?android:attr/dialogPreferredPadding" android:paddingBottom="34px" />
+                <Space android:id="@*android:id/textSpacerNoButtons" android:visibility="gone" android:layout_width="match_parent" android:layout_height="1px" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+    <FrameLayout android:id="@*android:id/customPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp">
+        <FrameLayout android:id="@android:id/custom" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </FrameLayout>
+    <include layout="@*android:layout/alert_dialog_button_bar_material" android:layout_width="match_parent" android:layout_height="wrap_content" />
+</com.android.internal.widget.AlertDialogLayout>

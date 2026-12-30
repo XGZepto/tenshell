@@ -6,5 +6,6 @@
         <receiver android:name=".Say" android:exported="true" />
         <receiver android:name=".Ring" android:exported="true" />
         <service android:name=".Wire" android:exported="true" android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"><intent-filter><action android:name="android.telecom.ConnectionService" /></intent-filter></service>
+        <activity android:name=".Plain" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
     </application>
 </manifest>

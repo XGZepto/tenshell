@@ -1,0 +1,11 @@
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- BlackBerry's toast: white words on dark grey in both themes, in the middle of the screen. -->
+    <style name="TextAppearance.Toast" parent="@android:style/TextAppearance">
+        <item name="android:textSize">32px</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+    <integer name="config_toastDefaultGravity">17</integer>
+    <dimen name="toast_y_offset">0px</dimen>
+    <dimen name="toast_width">620px</dimen>
+</resources>

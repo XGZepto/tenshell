@@ -1,1 +1,10 @@
-<resources><color name="menu">#282828</color><color name="menu_edge">#3C3C3C</color></resources>
+<resources>
+    <color name="menu">#282828</color>
+    <color name="menu_edge">#3C3C3C</color>
+    <color name="dialog_card">#1E1E1E</color>
+    <color name="dialog_plate">#323232</color>
+    <color name="dialog_press">#464646</color>
+    <color name="dialog_gap">#0F0F0F</color>
+    <color name="dialog_word">#FAFAFA</color>
+    <color name="press">#26FFFFFF</color>
+</resources>
