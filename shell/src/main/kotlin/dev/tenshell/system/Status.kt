@@ -220,12 +220,24 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         }
     }
 
+    /** 0 to 1 as the eye takes it: the light itself goes up slowly at first, by Android's own curve. */
     var brightness: Float
-        get() = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
-        set(v) { AppLift.work.execute { safely("brightness") { Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 254 + 1).toInt()) } } }
+        get() = eye((Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) - 1) / 254f)
+        set(v) { val first = wanted == null; wanted = v; if (first) AppLift.work.execute { val w = wanted; wanted = null; if (w != null) safely("brightness") {
+            val r = context.contentResolver
+            if (Settings.System.getInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) Settings.System.putFloat(r, "screen_auto_brightness_adj", w * 2 - 1)
+            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, (light(w) * 254 + 1).toInt())
+        } } }
+    @Volatile private var wanted: Float? = null
 
     /** Calls the public classes leave out. */
     private fun ask(on: Any, what: String): Any? = on.javaClass.getMethod(what).invoke(on)
 
     private inline fun safely(what: String, act: () -> Unit) { try { act() } catch (e: Exception) { Log.w(TAG, "status $what: $e") } }
+
+    companion object {
+        /** From the slider to the light and back: a square at the dark end, an exponential above. */
+        fun light(v: Float) = (if (v <= .5f) (v / .5f) * (v / .5f) else kotlin.math.exp((v - .55991073f) / .17883277f) + .28466892f) / 12f
+        fun eye(l: Float): Float { val x = l * 12f; return (if (x <= 1f) kotlin.math.sqrt(x) * .5f else .17883277f * kotlin.math.ln(x - .28466892f) + .55991073f).coerceIn(0f, 1f) }
+    }
 }

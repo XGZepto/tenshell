@@ -97,8 +97,16 @@ object Look {
         ink.color = Color.BLACK; ink.alpha = (alpha * 255).toInt(); ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
         val w = original.width * .4f; val h = original.height * .4f; box.set(x - w, y - h, x + w, y + h); c.drawBitmap(original, null, box, ink); ink.colorFilter = null
     }
+    /** A switch's icon in Quick Settings, where BB10 has them at their full size. */
+    fun tile(c: Canvas, name: String, x: Float, y: Float, color: Int, part: Float = 1f) {
+        val original = originals.getOrPut("mark/$name") { picture("marks/$name") } ?: return icon(c, name, x, y, 64f * part, color)
+        ink.color = Color.BLACK; ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+        val w = original.width * part / 2; box.set(x - w, y - w, x + w, y + w); c.drawBitmap(original, null, box, ink); ink.colorFilter = null
+    }
     /** The nearest of our own icons where BB10 has one of its own for the action. */
-    private val NEAR = mapOf("corner-select" to "list-checks", "prior-read" to "envelope-open", "prior-unread" to "envelope-simple", "prior-delete" to "trash", "by-sender" to "magnifying-glass", "flag-off" to "flag", "rank-up" to "star", "rank-down" to "star-fill",
+    private val NEAR = mapOf("corner-select" to "list-checks", "qs-settings" to "gear-fill", "qs-mobile" to "cell-tower", "qs-wifi" to "wifi-high", "qs-flashlight" to "lightbulb-fill", "qs-alarm" to "alarm-fill", "qs-notifications" to "bell-fill",
+        "qs-bluetooth" to "bluetooth", "qs-saving" to "battery-vertical-full-fill", "qs-monitor" to "chart-line-up", "qs-brightness" to "sun-fill", "qs-airplane" to "airplane-tilt-fill", "qs-nfc" to "contactless-payment", "qs-hotspot" to "broadcast", "qs-location" to "map-pin-fill",
+        "restore" to "arrow-counter-clockwise", "rearrange" to "arrows-down-up", "prior-read" to "envelope-open", "prior-unread" to "envelope-simple", "prior-delete" to "trash", "by-sender" to "magnifying-glass", "flag-off" to "flag", "rank-up" to "star", "rank-down" to "star-fill",
         "refresh" to "arrow-counter-clockwise", "resend" to "paper-plane-right", "contact-add" to "user-plus", "contact-open" to "user", "contact-share" to "share-network", "contact-new" to "user-plus", "link-add" to "link", "save" to "floppy-disk",
         "bcc-add" to "user-plus", "bcc-remove" to "minus", "importance" to "exclamation-mark-bold", "previous" to "caret-up", "next" to "caret-down", "favourite-add" to "star", "favourite-remove" to "star-fill", "voicemail-add" to "voicemail",
         "clear" to "trash", "cancel" to "prohibit", "mail-accounts" to "at", "picture-add" to "image", "picture-remove" to "trash")

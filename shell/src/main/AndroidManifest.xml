@@ -134,6 +134,21 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".system.TilesActivity"
+            android:exported="true"
+            android:label="Quick Settings"
+            android:taskAffinity="dev.tenshell.tiles"
+            android:excludeFromRecents="true"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/Home">
+            <intent-filter android:priority="1"><action android:name="com.android.settings.action.IA_SETTINGS" /></intent-filter>
+            <meta-data android:name="com.android.settings.category" android:value="com.android.settings.category.ia.homepage" />
+            <meta-data android:name="com.android.settings.title" android:value="Quick Settings" />
+            <meta-data android:name="com.android.settings.order" android:value="-5" />
+            <meta-data android:name="com.android.settings.icon" android:resource="@drawable/tiles" />
+            <meta-data android:name="com.android.settings.summary" android:value="Customize Quick Settings" />
+        </activity>
         <receiver android:name=".mail.PostReceiver" android:exported="false" />
         <activity
             android:name=".people.ContactsActivity"

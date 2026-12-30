@@ -135,8 +135,8 @@ abstract class ListPage(context: Context) : Page(context) {
             c.drawText(if (searching && words.isNotBlank()) "No matches" else empty, W / 2, (top + foots) / 2, none); return
         }
         for (n in rows.indices) {
-            val y = top + tops[n] - scroll.at; val r = rows[n]
-            if (y > foots) break
+            val r = rows[n]; val y = top + tops[n] - scroll.at + shift(r.key)
+            if (y > foots + r.tall) break
             if (y + r.tall >= top) row(c, n, r, y)
         }
         // The band stays at the top while its rows pass under it.
@@ -148,6 +148,9 @@ abstract class ListPage(context: Context) : Page(context) {
         line(c)
         c.translate(0f, -drop)
     }
+
+    /** How far a row is from its place, making room. */
+    protected open fun shift(key: String) = 0f
 
     private fun row(c: Canvas, n: Int, r: Row, y: Float) {
         val on = (at == On.LIST && r.key == lit && litCell == null) || r.key == held

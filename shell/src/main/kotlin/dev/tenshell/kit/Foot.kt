@@ -31,6 +31,8 @@ class Foot(context: Context) : View(context) {
     /** A tab each, in place of all these, and the one that is open. */
     var tabs: List<Tab>? = null
     var open = 0
+    /** Two named buttons as Settings' pages have them, a little left of the middle. */
+    var pair: List<Act>? = null
     /** Named buttons side by side in place of all these, as over a selection. */
     var row: List<Act>? = null
     var half = false
@@ -57,6 +59,7 @@ class Foot(context: Context) : View(context) {
             else if (r != null) for ((n, a) in r.withIndex()) { val x = PLACES[r.size.coerceIn(1, 4) - 1][n]; add(Stop(a, x, x - 60, x + 60, NAMED)) }
             else {
                 if (start == Start.BACK) add(Stop(null, 48f, 0f, 110f, BEGIN)) else if (start == Start.PANEL) add(Stop(null, 48f, 0f, 96f, BEGIN))
+                pair?.let { for ((n, a) in it.withIndex()) add(Stop(a, 281f + 155f * n, 208f + 155f * n, 354f + 155f * n, NAMED)) }
                 left?.let { add(Stop(it, 220f, 160f, 280f, NAMED)) }
                 main?.let { add(Stop(it, 360f, 290f, 430f, DISC)) }
                 middle?.let { add(Stop(it, 360f, 300f, 420f, NAMED)) }
@@ -78,11 +81,15 @@ class Foot(context: Context) : View(context) {
             val faded = if (half) .5f else if (s.act?.on == false) .4f else 1f
             val on = n == pressed || n == lit
             val strength = if (on) 1f else if (n == fading) fade.at else 0f
+            // Under the trackpad a button is blue, as a row is.
+            val blue = n == lit && n != pressed && (s.what == NAMED || s.what == BEGIN)
+            val ink = if (blue) Color.WHITE else ink
             if (strength > 0f) {
-                p.color = sheet; p.alpha = (Color.alpha(sheet) * strength).toInt()
+                p.color = if (blue) Look.FOCUS else sheet; if (!blue) p.alpha = (Color.alpha(sheet) * strength).toInt()
                 when {
                     s.what == DISC -> c.drawRect(296f, UP, 424f, TALL.toFloat(), p)
                     s.what == BEGIN && start == Start.BACK -> { cut.rewind(); cut.moveTo(0f, UP); cut.lineTo(111.5f, UP); cut.lineTo(94.5f, TALL.toFloat()); cut.lineTo(0f, TALL.toFloat()); cut.close(); c.drawPath(cut, p) }
+                    blue && s.what == NAMED && row == null -> c.drawRect(s.x - 72f, UP, s.x + 72f, TALL.toFloat(), p)
                     else -> c.drawRect(s.from, UP, s.to, TALL.toFloat(), p)
                 }
             }
@@ -91,7 +98,7 @@ class Foot(context: Context) : View(context) {
                 BEGIN -> if (start == Start.BACK) {
                     p.color = Look.fade(ink, faded); p.strokeWidth = 3f; p.strokeCap = Paint.Cap.ROUND
                     c.drawLine(56f, UP + 33f, 40f, UP + 48f, p); c.drawLine(40f, UP + 48f, 56f, UP + 63f, p)
-                    p.strokeCap = Paint.Cap.BUTT; p.strokeWidth = 2.5f; p.color = Look.ACCENT
+                    p.strokeCap = Paint.Cap.BUTT; p.strokeWidth = 2.5f; p.color = if (blue) 0 else Look.ACCENT
                     c.drawLine(102f, UP + 8f, 88f, UP + 88f, p)
                 } else { p.color = Look.fade(ink, faded); for (i in -1..1) c.drawRect(32f, UP + 46.5f + i * 11f, 64f, UP + 49.5f + i * 11f, p) }
                 DOTS -> { p.color = Look.fade(ink, faded); for (i in -1..1) c.drawCircle(671f, UP + 48f + i * 11.5f, 2.6f, p) }

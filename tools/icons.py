@@ -13,7 +13,7 @@ pause play skip-back skip-forward speaker-low speaker-none user-plus users addre
 phone-pause phone-plus arrows-merge arrows-left-right voicemail cake globe buildings note music-note eye eye-slash push-pin
 archive plus minus backspace calendar-blank at keyboard timer navigation-arrow stop record pencil-simple funnel floppy-disk
 arrow-square-out selection-plus headset hand sign-out calendar-check info arrow-line-up arrow-line-down swap clipboard-text briefcase identification-card cell-tower bluetooth-connected
-paper-plane-tilt tag cards-three text-aa selection-all scissors broom magnifying-glass-plus device-mobile pencil-simple textbox users-three film-strip file-pdf exclamation-mark""".split()
+paper-plane-tilt tag cards-three text-aa selection-all scissors broom magnifying-glass-plus device-mobile pencil-simple textbox users-three film-strip file-pdf exclamation-mark chart-line-up arrows-down-up""".split()
 bold = "check x caret-down caret-up exclamation-mark".split()
 rows = []
 for name in want:
