@@ -25,6 +25,7 @@ class Plain : Activity() {
             "list" -> AlertDialog.Builder(this).setTitle("Ringtone").setSingleChoiceItems(arrayOf("Antler", "Spirit", "Paint Drop", "None"), 1, null).setNegativeButton("Cancel", null).show()
             "menu" -> PopupMenu(this, button).apply { listOf("Copy", "Forward", "Delete").forEach { menu.add(it) }; show() }
             "toast" -> Toast.makeText(this, "Message deleted", Toast.LENGTH_LONG).show()
+            "share" -> startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "Harbour walk at nine"), null))
             "date" -> DatePickerDialog(this, null, 2026, 11, 31).show()
             "time" -> TimePickerDialog(this, null, 7, 30, false).show()
         } }, 500)

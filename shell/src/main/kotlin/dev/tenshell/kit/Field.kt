@@ -51,6 +51,11 @@ class Field(context: Context, hint: String, size: Float = 32f, private val chang
     }
     fun cursorTo(x: Float, y: Float) { val at = IntArray(2); getLocationInWindow(at); val n = getOffsetForPosition(x - at[0], y - at[1]); if (n != selectionStart) setSelection(n) }
     fun menu() = card(-1)
+    /** The card and the ring go with the cursor. */
+    override fun onFocusChanged(has: Boolean, way: Int, from: android.graphics.Rect?) {
+        super.onFocusChanged(has, way, from)
+        if (!has) { removeCallbacks(offer); removeCallbacks(tapped); bar?.let { if (it.mode == null) it.close() }; pages?.ring?.go() }
+    }
     private val offer = Runnable { if (isFocused && hasSelection()) card(-1) }
     /** What can be done with what is chosen, or here where the cursor stands. */
     private fun card(lit: Int) {

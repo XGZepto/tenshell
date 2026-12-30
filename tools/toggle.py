@@ -23,7 +23,7 @@ for m in ('look', 'sizes'):
         put(f'{m}/src/main/res/values{q}/toggle.xml', f'<resources>\n    <color name="toggle_off">#{off}</color>\n    <color name="slider_rest">#{line}</color>\n</resources>')
 
 r = 'look/src/main/res'
-put(f'{r}/drawable/toggle_on.xml', pic(96, 56, fill(PILL, '#0092CC'))); put(f'{r}/drawable/toggle_off.xml', pic(96, 56, fill(PILL, '@color/toggle_off')))
+put(f'{r}/drawable/toggle_on.xml', shade('FF', 'FF').replace('#FF000000', '#007FB2', 1).replace('#FF000000', '#0092CC', 1)); put(f'{r}/drawable/toggle_off.xml', pic(96, 56, fill(PILL, '@color/toggle_off')))
 # The box pads the knob by 8 and the knob counts as 40 wide, so that it stands 6 px from either end and travels 40.
 put(f'{r}/drawable/switch_track_material.xml', f'<layer-list {NS} android:paddingMode="stack" android:paddingLeft="8px" android:paddingRight="8px">\n    <item><selector android:exitFadeDuration="250">\n        <item android:state_checked="true" android:drawable="@drawable/toggle_on" />\n        <item android:drawable="@drawable/toggle_off" />\n    </selector></item>\n</layer-list>')
 put(f'{r}/drawable/knob_on.xml', pic(44, 56, fill(disc(22, 28, 22), '#FFFFFF'), fill(bar(22, 28), '#087099'))); put(f'{r}/drawable/knob_off.xml', pic(44, 56, fill(disc(22, 28, 22), '#FFFFFF'), ring(22, 28) % '#989898'))
