@@ -231,14 +231,17 @@ class Moves(private val context: Context, private val shell: IBinder) {
     private fun pkg(t: ActivityManager.RunningTaskInfo) = Own.id(t.topActivity ?: t.baseIntent.component)
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
-    private companion object {
-        val IN = intArrayOf(WindowManager.TRANSIT_OPEN, WindowManager.TRANSIT_TO_FRONT)
-        val OUT = intArrayOf(WindowManager.TRANSIT_CLOSE, WindowManager.TRANSIT_TO_BACK)
-        val TYPES = IN + OUT
-        const val GROW = 250f       // transition_bezierinout_250
-        const val PUSH = 310f; const val BACK = 260f
-        var window: Move? = null; var page: Move? = null
-        var card = -1               // the app that lies over the Hub as a card
+    companion object {
+        /** The app in front lies over the Hub. */
+        val overHub get() = card != -1 && HomeActivity.view?.atHub == true && !HomeActivity.inFront
+        fun landed() { card = -1; HomeActivity.view?.rest() }
+        private val IN = intArrayOf(WindowManager.TRANSIT_OPEN, WindowManager.TRANSIT_TO_FRONT)
+        private val OUT = intArrayOf(WindowManager.TRANSIT_CLOSE, WindowManager.TRANSIT_TO_BACK)
+        private val TYPES = IN + OUT
+        private const val GROW = 250f       // transition_bezierinout_250
+        private const val PUSH = 310f; private const val BACK = 260f
+        private var window: Move? = null; private var page: Move? = null
+        private var card = -1               // the app that lies over the Hub as a card
     }
 }
 

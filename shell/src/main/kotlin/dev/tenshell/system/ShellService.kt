@@ -14,6 +14,7 @@ class ShellService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var edge: BottomEdge? = null
     private var top: TopEdge? = null
+    private var side: CardEdge? = null
     private var moves: Moves? = null
     private var status: Status? = null
     private var power: PowerMenu? = null
@@ -26,6 +27,7 @@ class ShellService : Service() {
                 moves = transitions?.let { Moves(this@ShellService, it) }
                 edge?.close()
                 edge = recents?.let { BottomEdge(this@ShellService, it) }
+                side?.close(); side = recents?.let { CardEdge(this@ShellService, it) }
                 dress()
             }
         }
@@ -61,7 +63,7 @@ class ShellService : Service() {
 
     override fun onBind(intent: Intent): IBinder = proxy
 
-    override fun onUnbind(intent: Intent): Boolean { edge?.close(); edge = null; moves?.close(); moves = null; undress(); return false }
+    override fun onUnbind(intent: Intent): Boolean { edge?.close(); edge = null; side?.close(); side = null; moves?.close(); moves = null; undress(); return false }
 
     companion object {
         var bar: Bar? = null; private set
