@@ -271,7 +271,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
             at == Face.CAMERA -> if (code == KeyEvent.KEYCODE_DPAD_CENTER) hold(true)
             at >= 200 -> face.play(at - 200)
             at >= 100 -> face.shown?.items?.getOrNull(at - 100)?.let { if (face.asked == it.key) open(then = it.notification.contentIntent) else face.ask(it) }
-            at >= 0 -> face.groups.getOrNull(at)?.let { g -> face.open(g.takeIf { it.name != face.shown?.name }) }
+            at >= 0 -> face.groups.getOrNull(at)?.let { g -> if (g.name == face.shown?.name) face.open(null) else { face.open(g); face.at = 100 } }
             else -> hint.show()
         }
     }

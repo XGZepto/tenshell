@@ -50,6 +50,7 @@ class Face(context: Context) : View(context) {
     /** The message pressed once: a second press opens it. */
     var asked: String? = null; private set
     private var rows = listOf<Row>()
+    private var missed = 0
     private class Row(val item: StatusBarNotification, val top: Float, val bottom: Float)
 
     fun notes() {
@@ -57,6 +58,11 @@ class Face(context: Context) : View(context) {
             val sorted = l.sortedByDescending { it.postTime }
             Group(key, try { sorted[0].notification.smallIcon?.loadDrawable(context)?.mutate()?.apply { setTint(WHITE) } } catch (e: Exception) { null }, sorted)
         }.sortedByDescending { it.items[0].postTime }.take(5)
+        // Android puts all missed calls in one note, without their number.
+        if (groups.any { g -> g.items.any { it.notification.category == Notification.CATEGORY_MISSED_CALL } }) Desk.work.execute {
+            val n = try { context.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI, arrayOf("_id"), "type=3 AND new=1", null, null)?.use { it.count } ?: 0 } catch (e: SecurityException) { 0 }
+            post { if (n != missed) { missed = n; invalidate() } }
+        }
         shown = shown?.let { s -> groups.firstOrNull { it.name == s.name } }
         invalidate()
     }
@@ -217,7 +223,7 @@ class Face(context: Context) : View(context) {
             val y = iconY(n)
             if (at == n) { fill.color = Look.FOCUS; c.drawRect(12f, y - 35f, 116f, y + 82f, fill) }
             g.icon?.let { it.alpha = 230; it.setBounds(37, (y - 27).toInt(), 91, (y + 27).toInt()); it.draw(c) }
-            c.drawText("${g.items.size}", 64.5f, y + 73f, count)
+            c.drawText("${g.items.sumOf { maxOf(1, it.notification.number, if (it.notification.category == Notification.CATEGORY_MISSED_CALL) missed else 0) }}", 64.5f, y + 73f, count)
         }
     }
 
@@ -288,7 +294,7 @@ class Face(context: Context) : View(context) {
 
     companion object {
         const val WHITE = 0xFFF5F5F5.toInt()
-        private const val PITCH = 110f; private const val PLAY = 180f
+        private const val PITCH = 120f; private const val PLAY = 180f
         const val NONE = -1; const val CAMERA = 300
         /** The ring is full this long after the finger came down. */
         const val FULL = 1600L

@@ -26,6 +26,7 @@ class Ring : BroadcastReceiver() {
             "in" -> t.addNewIncomingCall(h, Bundle().apply { putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, Uri.fromParts("tel", i.getStringExtra("n") ?: "5550101", null)) })
             "up" -> all.lastOrNull { it.state == Connection.STATE_DIALING }?.setActive()
             "end" -> all.lastOrNull()?.over(DisconnectCause.REMOTE)
+            "miss" -> all.lastOrNull()?.over(DisconnectCause.MISSED)
             "busy" -> all.lastOrNull()?.over(DisconnectCause.BUSY)
             "fail" -> all.lastOrNull()?.over(DisconnectCause.ERROR, "Not registered on network")
             "wait" -> all.lastOrNull()?.setPostDialWait(i.getStringExtra("n") ?: "1234")
