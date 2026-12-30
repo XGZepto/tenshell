@@ -1,8 +1,5 @@
 package dev.tenshell.system
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Rect
 import android.os.Handler
@@ -18,21 +15,19 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /** One swipe: the app in front as a card under the finger, until it is an Active Frame, back, or gone for the Hub. */
-class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) {
-    var taken = false
-        set(on) { field = on; ShellService.bar?.invalidate() }
-    var anchorX = 0f; var anchorY = 0f
-    var running = true
-        private set
+class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) : Lift {
+    override var taken = false
+        set(on) { field = on; ShellService.bar?.percent = on }
+    override var anchorX = 0f
+    override var anchorY = 0f
+    override var running = true; private set
 
     private var controller: Controller? = null
     private var app: RemoteAnimationTarget? = null
     private var lift = 0f
     private var side = 0f
-    /** The Hub coming in while the finger is still down: 0 not at all, 1 there. */
-    private var hub = 0f
-    private var hubMove: ValueAnimator? = null
-    private var toHub = false
+    private val slide: HubSlide = HubSlide { side = at(); place() }
+    private fun at(): Float = slide.px
     private var ending: (() -> Unit)? = null
     private var ended = false
     init { current = this }
@@ -57,31 +52,28 @@ class AppLift(private val context: Context, private val main: Handler, private v
         ending?.invoke()
     }
 
-    fun move(x: Float, y: Float) {
+    override fun move(x: Float, y: Float) {
         if (ended) return
         pace.start()
         lift = Swipe.lift(anchorY, y)
-        val dx = x - anchorX
-        side = Swipe.side(dx, y)
-        if (!toHub && dx >= Swipe.HUB_IN && lift > .1f) bring(true) else if (toHub && dx < Swipe.HUB_OUT) bring(false)
+        slide.move(x - anchorX, x); side = slide.px
         place()
     }
 
-    fun release(x: Float, y: Float, up: Float, canceled: Boolean) {
+    override fun release(x: Float, y: Float, up: Float, canceled: Boolean) {
         if (ended) return
         ended = true
         val end = if (!taken || canceled) Swipe.End.BACK else Swipe.release(lift, up)
         Log.i(TAG, "let go: lift=%.2f up=%.2f px/ms -> %s".format(lift, up, end))
-        whenInHand { if (toHub && !canceled) showHub() else if (end == Swipe.End.HOME) toFrame() else back() }
+        whenInHand { ShellService.bar?.percent = false; if (slide.committed && !canceled) showHub() else if (end == Swipe.End.HOME && !slide.undone) toFrame() else back() }
     }
 
     private fun whenInHand(then: () -> Unit) { if (controller != null) then() else ending = then }
 
     private fun place() {
         val size = Swipe.size(lift)
-        val at = side + (Swipe.SCREEN - side) * hub
-        draw((Swipe.SCREEN - size) / 2 + at, (Swipe.SCREEN - size) / 2, size / Swipe.SCREEN, Swipe.SCREEN)
-        HomeActivity.view?.lifted(at)
+        draw((Swipe.SCREEN - size) / 2 + side, (Swipe.SCREEN - size) / 2, size / Swipe.SCREEN, Swipe.SCREEN)
+        HomeActivity.view?.lifted(side, lift)
     }
 
     private fun draw(x: Float, y: Float, scale: Float, height: Float, alpha: Float = 1f) {
@@ -117,24 +109,10 @@ class AppLift(private val context: Context, private val main: Handler, private v
         }) { Pose.last = null; finish(true); main.postDelayed({ foot?.close() }, 300) }
     }
 
-    private fun bring(on: Boolean, ms: Float = Swipe.HUB_MS, ease: (Float) -> Float = Swipe::outCubic, end: () -> Unit = {}) {
-        toHub = on; hubMove?.cancel()
-        hubMove = ValueAnimator.ofFloat(hub, if (on) 1f else 0f).apply {
-            duration = ms.toLong(); setInterpolator { ease(it) }
-            addUpdateListener { hub = it.animatedValue as Float; place() }
-            addListener(object : AnimatorListenerAdapter() {
-                private var cut = false
-                override fun onAnimationCancel(a: Animator) { cut = true }
-                override fun onAnimationEnd(a: Animator) { if (!cut) end() }
-            })
-            start()
-        }
-    }
-
     private fun showHub() {
         picture()
         val id = app?.taskId ?: -1; val pkg = app?.taskInfo?.topActivity?.packageName ?: ""
-        bring(true, Swipe.HUB_LEFT_MS * (1 - hub), Swipe::outQuad) { HomeActivity.view?.run { landing(id, pkg); showHub() }; finish(true) }
+        slide.toHub { HomeActivity.view?.run { landing(id, pkg); showHub() }; finish(true) }
     }
 
     /** The app's last picture, for its Active Frame. */
@@ -158,7 +136,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
         if (!running) return
         running = false; ended = true; if (current === this) current = null
         ShellService.bar?.invalidate()
-        pace.stop(); hubMove?.cancel()
+        pace.stop(); slide.stop()
         HomeActivity.view?.lifted(-1f)
         done()
     }

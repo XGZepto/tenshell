@@ -16,6 +16,7 @@ import android.view.MotionEvent
 import android.view.SurfaceControl
 import android.view.VelocityTracker
 import dev.tenshell.home.HomeActivity
+import dev.tenshell.home.HomeLift
 
 fun homeIntent(context: Context): Intent = Intent(Intent.ACTION_MAIN)
     .addCategory(Intent.CATEGORY_HOME)
@@ -37,7 +38,8 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
     private val speed = VelocityTracker.obtain()
     private var downY = 0f
     private var watching = false
-    private var lift: AppLift? = null
+    private var lift: Lift? = null
+    private var onHome = false
 
     init {
         // Its region is its surface's own: cut to the band, touches elsewhere never wake us.
@@ -52,7 +54,8 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
         val x = e.rawX; val y = e.rawY
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                watching = !HomeActivity.inFront && lift?.running != true && ShellService.cover?.up != true && ShellService.sheet?.open != true
+                onHome = HomeActivity.inFront
+                watching = lift?.running != true && ShellService.cover?.up != true && ShellService.sheet?.open != true
                 downY = y
                 speed.clear(); track(e)
             }
@@ -61,7 +64,8 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
                 track(e)
                 // Ask for the app early, so it is in hand when it has to move.
                 if (lift == null && downY - y > ASK) {
-                    lift = AppLift(context, main, e.eventTime) { lift = null }.also { recents.take(context, homeIntent(context), e.eventTime, it.runner) }
+                    val home = HomeActivity.view
+                    lift = if (onHome) home?.let { HomeLift(it) { lift = null } } else AppLift(context, main, e.eventTime) { lift = null }.also { recents.take(context, homeIntent(context), e.eventTime, it.runner) }
                 }
                 lift?.let {
                     if (!it.taken && downY - y >= Swipe.TAKE) { monitor.pilferPointers(); it.taken = true; it.anchorX = x; it.anchorY = y }

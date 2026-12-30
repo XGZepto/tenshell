@@ -1,5 +1,7 @@
 package dev.tenshell.home
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.content.Context
@@ -27,6 +29,7 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import android.window.SplashScreen
 import dev.tenshell.system.AppLift
+import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.Scroll
 import java.time.LocalDate
@@ -52,7 +55,6 @@ class HomeView(context: Context) : View(context) {
     private val lastPane get() = maxOf(1, pages)
 
     private val label = Look.text(24f, Look.regular, Color.WHITE, Paint.Align.CENTER).apply { setShadowLayer(3f, 0f, 1f, 0xC0000000.toInt()) }
-    private val number = Look.text(17f, Look.semibold, 0xFF202020.toInt(), Paint.Align.CENTER)
     private val strip = Look.text(28f, Look.regular, 0xFF262626.toInt())
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val image = Paint(Paint.FILTER_BITMAP_FLAG)
@@ -112,7 +114,78 @@ class HomeView(context: Context) : View(context) {
 
     // ---- an app lifted off it
 
-    fun lifted(shift: Float) { if (side != shift) { side = shift; place() } }
+    fun lifted(shift: Float, up: Float = 0f) { if (shift >= 0f) peek(up) else peekOut(); if (side != shift) { side = shift; place() } }
+
+    /** What came in, at the left while something is held up: an icon and a count for each app. */
+    private var stacks = listOf<Pair<String, Int>>()
+    private var peek = 0f
+    private var out: ValueAnimator? = null
+    private fun peek(up: Float) { out?.cancel(); out = null; if (peek == 0f && up > 0f) stacks = HomeActivity.hub?.stacks ?: emptyList(); if (peek != up) { peek = up; invalidate() } }
+    private fun peekOut() {
+        if (peek == 0f || out != null) return
+        out = ValueAnimator.ofFloat(peek, 0f).apply { duration = 75; addUpdateListener { peek = it.animatedValue as Float; invalidate() }; start() }
+    }
+    private val counts = Look.text(30f, Look.semibold, 0xFFF5F5F5.toInt(), Paint.Align.CENTER)
+    private fun column(c: Canvas) {
+        if (peek <= 0f || stacks.isEmpty()) return
+        val x = 65f - 110f * (1 - peek); var y = (H - 130f * stacks.size) / 2
+        for ((icon, n) in stacks) { Look.icon(c, icon, x, y + 27f, 60f, Color.WHITE); c.drawText("$n", x, y + 100f, counts); y += 130f }
+    }
+
+    // ---- home itself held up: its pages grow small about a point over their middle, the dock goes
+
+    private var small = 0f
+    private var held = false
+    private var dockOut = 0f
+    private var dockMove: ValueAnimator? = null
+    private var grow: ValueAnimator? = null
+    private var liftFrom = 0f
+
+    fun liftStart() { settle?.cancel(); grow?.cancel(); held = true; dragging = false; slipping = false; on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
+
+    fun held(up: Float, right: Float) {
+        if (liftFrom < 0f) { pane = -1f + 122f / 720f * up; HomeActivity.hub?.shade(true) } else { small = up; if (right > 0f || side > 0f) side = if (right > 0f) right else -1f }
+        if (up > 0f && held) peek(if (liftFrom < 0f) 1f else up)
+        place()
+    }
+
+    private fun dock(to: Float, ms: Long, wait: Long = 0) {
+        dockMove?.cancel()
+        dockMove = ValueAnimator.ofFloat(dockOut, to).apply { duration = ms; startDelay = wait; addUpdateListener { dockOut = it.animatedValue as Float; invalidate() }; start() }
+    }
+
+    fun liftToHub() { small = 0f; side = -1f; dockMove?.cancel(); dockOut = 0f; held = false; peekOut(); showHub() }
+
+    /** Let go: on to the frames, or back to full size where it was. */
+    fun liftEnd(goes: Boolean, slid: Boolean, dx: Float, end: () -> Unit) {
+        if (liftFrom >= 0f) peekOut()
+        val rest = { held = false; small = 0f; side = -1f; HomeActivity.hub?.shade(false); peekOut(); place(); end() }
+        if (liftFrom < 0f) {
+            val from = pane; val to = if (goes) (if (frames.isEmpty()) 1f else 0f) else -1f
+            run(if (goes) 190 else 60, { t -> pane = from + (to - from) * if (goes) kotlin.math.sin(t * Math.PI.toFloat() / 2) else Swipe.outQuad(t); place() }, 0, rest)
+            return
+        }
+        val grid = liftFrom >= 1f; var wait = if (grid && (slid || goes)) 200L else 0L
+        var ms = if (slid && goes) 336f else maxOf(120f, 336f * Math.pow(small.toDouble(), .3).toFloat())
+        if (grid && goes && frames.isNotEmpty()) { if (dx < 40f) { wait = 180; ms = 320f }; slide(0f, 180) }
+        val from = small
+        dock(0f, (ms * .62f).toLong(), wait + (ms * .38f).toLong())
+        run(ms.toLong(), { t -> small = from * (1 - Swipe.inOut(t)); place() }, wait, rest)
+    }
+
+    private fun run(ms: Long, step: (Float) -> Unit, wait: Long, end: () -> Unit) {
+        grow?.cancel()
+        grow = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = ms; startDelay = wait; interpolator = null
+            addUpdateListener { step(it.animatedFraction) }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cut = false
+                override fun onAnimationCancel(a: Animator) { cut = true }
+                override fun onAnimationEnd(a: Animator) { if (!cut) end() }
+            })
+            start()
+        }
+    }
 
     /** An app on its way to its frame; where that is. By a key it is lit once it is there. */
     fun landing(id: Int, pkg: String = "", lit: Boolean = false): RectF {
@@ -160,7 +233,7 @@ class HomeView(context: Context) : View(context) {
     fun letGo(speed: Float) = slide(if (speed < -300 || (speed < 300 && pane > -.5f)) if (frames.isEmpty()) 1f else 0f else -1f)
 
     /** Home stands beside the Hub: it moves as one, and nothing on it is drawn again. */
-    private fun place() { translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
+    private fun place() { if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
 
     private var leaving = -1f
     /** An app grows out of its frame since [ms]: the others shrink away to the middle, the dock sinks. */
@@ -173,6 +246,7 @@ class HomeView(context: Context) : View(context) {
     /** Back: the page before; on the frames it closes the lit app. */
     fun back() {
         when {
+            on == On.DOCK && foot.entered -> { foot.entered = false; invalidate() }
             pane < 0f -> { light(); slide(if (frames.isEmpty()) 1f else 0f) }
             pane.roundToInt() > 1 -> slide(pane.roundToInt() - 1f)
             pane > 0f -> { if (frames.isNotEmpty()) { light(); slide(0f) } }
@@ -201,37 +275,36 @@ class HomeView(context: Context) : View(context) {
         val page = pane.roundToInt()
         val count = if (page == 0) frames.size else (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)
         val cols = if (page == 0) 2 else COLS
-        if (on == On.NONE || (on == On.FRAMES) != (page == 0) && on != On.DOCK) {
+        if (on == On.NONE || on != On.DOCK && (on == On.FRAMES) != (page == 0)) {
             if (code !in ARROWS && code !in PRESS) return false
             on = if (count == 0) On.DOCK else if (page == 0) On.FRAMES else On.APPS
-            lit = if (on == On.DOCK) page + 2 else 0
+            lit = 0; foot.at = 1; foot.entered = false
             invalidate(); return true
         }
-        val dock = lastPane + 4   // Hub, the marks, camera
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> when {
-                on == On.DOCK -> lit = maxOf(0, lit - 1)
+                on == On.DOCK -> if (foot.entered) slide(maxOf(-1f, page - 1f), 180) else foot.at = maxOf(0, foot.at - 1)
                 lit % cols > 0 -> lit--
                 page > 0 -> { slide(page - 1f, 180); if (page == 1) light() else lit += COLS - 1 }
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> when {
-                on == On.DOCK -> lit = minOf(dock - 1, lit + 1)
+                on == On.DOCK -> if (foot.entered) slide(minOf(lastPane.toFloat(), page + 1f), 180) else foot.at = minOf(2, foot.at + 1)
                 lit % cols < cols - 1 && lit + 1 < count -> lit++
                 page < lastPane -> { slide(page + 1f, 180); on = On.APPS; lit = if (page == 0) 0 else lit / COLS * COLS; lit = lit.coerceAtMost((apps.size - page * PER_PAGE - 1).coerceIn(0, PER_PAGE - 1)) }
             }
             KeyEvent.KEYCODE_DPAD_DOWN -> if (on != On.DOCK) { if (lit + cols < count) lit += cols else if (lit / cols < (count - 1) / cols) lit = count - 1 else {
                 val x = if (page == 0) frameRect(lit).centerX() else 90f + 135f * (lit % COLS)
-                lit = (0 until dock).minBy { abs(dockX(it) - x) }; on = On.DOCK
+                foot.at = foot.nearest(x); foot.entered = false; on = On.DOCK
             } }
             KeyEvent.KEYCODE_DPAD_UP -> if (on == On.DOCK) {
-                val x = dockX(lit); val last = (count - 1) / cols * cols
+                val x = foot.x(foot.at); foot.entered = false; val last = (count - 1) / cols * cols
                 if (count > 0) { on = if (page == 0) On.FRAMES else On.APPS; lit = (last until count).minBy { abs((if (page == 0) frameRect(it).centerX() else 90f + 135f * (it % COLS)) - x) } }
             } else if (lit >= cols) lit -= cols
             KeyEvent.KEYCODE_DEL -> if (on == On.FRAMES) close(lit)
             in PRESS -> when (on) {
                 On.FRAMES -> openFrame(lit)
                 On.APPS -> apps.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
-                On.DOCK -> when (lit) { 0 -> slide(-1f); dock - 1 -> camera(); else -> { on = On.NONE; slide(lit - 2f) } }
+                On.DOCK -> when (foot.at) { 0 -> { on = On.NONE; slide(-1f) }; 2 -> { on = On.NONE; camera() }; else -> foot.entered = !foot.entered }
                 else -> {}
             }
             else -> return false
@@ -241,8 +314,7 @@ class HomeView(context: Context) : View(context) {
         return true
     }
 
-    private fun dockX(n: Int): Float { val marks = lastPane + 2; return when (n) { 0 -> 42f; marks + 1 -> 678f; else -> W / 2 - (marks - 1) * 30f + (n - 1) * 60f } }
-
+    private val foot = Dock()
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private fun highlight(c: Canvas, r: RectF) {
         glow.style = Paint.Style.FILL; glow.color = 0xB3087099.toInt(); c.drawRect(r, glow)
@@ -253,18 +325,19 @@ class HomeView(context: Context) : View(context) {
 
     override fun onDraw(c: Canvas) {
         if (slip.step(android.view.Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
-        val up = side >= 0f && landingId < 0
+        val up = side >= 0f && landingId < 0 && !held
         if (translationX > 0f && translationX < W) c.drawRect(-16f, 0f, 0f, H, shade)
         val picture = Look.wallpaper
         if (picture != null) { box.set(0f, 0f, W, H); c.drawBitmap(picture, null, box, image) } else c.drawRect(0f, 0f, W, H, wall)
         if (!up) {
             c.save()
             val gone = (leaving.coerceAtLeast(0f) / 148f).let { it * it }.coerceAtMost(1f)
-            if (gone < 1f) { c.scale(1 - gone, 1 - gone, W / 2, H / 2); panes(c) }
+            if (gone < 1f) { if (small > 0f) c.scale(1 - .318f * small, 1 - .318f * small, 360f, 244.5f) else c.scale(1 - gone, 1 - gone, W / 2, H / 2); panes(c) }
             c.restore()
             val sunk = ((leaving - 50f) / 100f).coerceIn(0f, 1f); val rise = 1 - ((SystemClock.uptimeMillis() - landedAt - 50f) / 108f).coerceIn(0f, 1f)
-            c.save(); c.translate(0f, 108f * maxOf(sunk * sunk, if (landingId < 0) 0f else rise * rise)); dock(c); c.restore()
+            c.save(); c.translate(0f, 108f * maxOf(dockOut, sunk * sunk, if (landingId < 0) 0f else rise * rise)); dock(c); c.restore()
         }
+        column(c)
         if (landedAt != 0L && SystemClock.uptimeMillis() - landedAt < 460) postInvalidateOnAnimation()
         else if (side < 0f) landingId = -1
     }
@@ -317,24 +390,9 @@ class HomeView(context: Context) : View(context) {
     private val moved get() = SystemClock.uptimeMillis() - landedAt > 139
 
     private fun dock(c: Canvas) {
-        if (on == On.DOCK) dockX(lit).let { x ->
-            if (lit == 0 || lit == lastPane + 3) { box.set(x - 38f, 628f, x + 38f, 704f); highlight(c, box) }
-            else { glow.style = Paint.Style.FILL; glow.color = 0xB3087099.toInt(); c.drawCircle(x, 666f, 27f, glow) }
-        }
-        Look.icon(c, "tray-fill", 42f, 666f, 60f, 0xFFE6E6E6.toInt())
-        Look.icon(c, "camera-fill", 678f, 666f, 56f, 0xFFE6E6E6.toInt())
-        if (HomeActivity.hub?.unread == true) { fill.color = 0xFFD9282D.toInt(); c.drawCircle(66f, 642f, 12f, fill); Look.icon(c, "star-fill", 66f, 642f, 16f, Color.WHITE) }
-        val y = H - 54f; val n = lastPane + 2; val x0 = W / 2 - (n - 1) * 30f
         // After a landing the page marks come last.
         val marks = if (landingId < 0) 1f else ((SystemClock.uptimeMillis() - landedAt - 250) / 200f).coerceIn(0f, 1f)
-        if (marks == 0f) return
-        for (i in 0 until n) {
-            val on = 1 - abs(pane - (i - 1)).coerceAtMost(1f)
-            fill.color = 0xFFE6E6E6.toInt(); fill.alpha = ((110 + 145 * on) * marks).roundToInt()
-            val r = 6f + 6f * on
-            if (i == 0) c.drawRect(x0 - r, y - r * .75f, x0 + r, y + r * .75f, fill) else c.drawCircle(x0 + i * 60f, y, r, fill)
-            if (i > 1 && on > .5f) c.drawText("${i - 1}", x0 + i * 60f, y + 6f, number)
-        }
+        if (foot.draw(c, lastPane + 2, pane.roundToInt() + 1, HomeActivity.hub?.unread == true, marks, on == On.DOCK)) postInvalidateOnAnimation()
     }
 
     // ---- touch: pages follow the finger, then settle in 250 ms
@@ -364,7 +422,7 @@ class HomeView(context: Context) : View(context) {
                 val to = when { v > .6f -> kotlin.math.floor(pane) + 1; v < -.6f -> kotlin.math.ceil(pane) - 1; else -> pane.roundToInt().toFloat() }
                 slide(to.coerceIn(-1f, lastPane.toFloat()))
             } else if (abs(y - y0) < SLOP) tap(x, y)
-            MotionEvent.ACTION_CANCEL -> { slipping = false; slide(pane.roundToInt().toFloat()) }
+            MotionEvent.ACTION_CANCEL -> if (!held) { slipping = false; slide(pane.roundToInt().toFloat()) }
         }
         return true
     }
@@ -382,8 +440,9 @@ class HomeView(context: Context) : View(context) {
     fun sliding() = settle?.takeIf { it.isRunning }?.let { (it.duration - it.currentPlayTime).coerceAtLeast(0L).toFloat() } ?: 0f
 
     private fun tap(x: Float, y: Float) {
-        if (y > 620f && x < 100f) { slide(-1f); return }
-        if (y > 620f && x > 620f) { camera(); return }
+        if (y > 618f && x < 118f) { slide(-1f); return }
+        if (y > 618f && x > 602f) { camera(); return }
+        if (y > 618f) foot.mark(x, lastPane + 2).let { if (it >= 0) { slide(it - 1f); return } }
         when {
             pane < 0f -> return
             pane == 0f -> frames.indices.forEach { n ->

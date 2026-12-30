@@ -1,8 +1,5 @@
 package dev.tenshell.system
 
-import kotlin.math.max
-import kotlin.math.min
-
 /**
  * BlackBerry 10's swipe up, by the navigator's own numbers on the Classic (720 x 720).
  * Where the app stands under the finger, and what letting go does. No Android in here.
@@ -33,12 +30,6 @@ object Swipe {
     private fun ease(t: Float) = 2 * t - t * t
 
     fun size(lift: Float) = SCREEN + (PEEK - SCREEN) * lift
-
-    /** How far the card and home stand to the right of the middle: [dx] is the finger's way to the right. */
-    fun side(dx: Float, y: Float): Float {
-        val up = min(SCREEN - y, SCREEN / 3) / (SCREEN / 3)
-        return max(0f, (dx - SCREEN / 6) * ease(up.coerceIn(0f, 1f)) * STICK)
-    }
 
     /** [up] is the finger's speed at the release, px/ms, positive upwards. */
     fun release(lift: Float, up: Float): End = when {

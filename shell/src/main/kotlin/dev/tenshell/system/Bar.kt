@@ -62,11 +62,17 @@ class Bar(context: Context, private val status: Status) : View(context) {
 
     /** The battery as a number, while the finger peeks. */
     var percent = false
-        set(on) { if (field != on) { field = on; invalidate() } }
+        set(on) {
+            if (field == on) return
+            field = on; change?.cancel()
+            change = ValueAnimator.ofFloat(digits, if (on) 1f else 0f).apply { duration = 150; addUpdateListener { digits = it.animatedValue as Float; invalidate() }; start() }
+        }
+    private var digits = 0f
+    private var change: ValueAnimator? = null
 
     override fun onDraw(c: Canvas) {
         post(::sample)
-        draw(c, context, status, percent, light = shade)
+        draw(c, context, status, digits, light = shade)
     }
 
     companion object {
@@ -87,11 +93,12 @@ class Bar(context: Context, private val status: Status) : View(context) {
             if (DateFormat.is24HourFormat(context)) SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(at)) to ""
             else SimpleDateFormat("h:mm", Locale.getDefault()).format(Date(at)) to SimpleDateFormat("a", Locale.getDefault()).format(Date(at)).uppercase()
 
-        fun draw(c: Canvas, context: Context, s: Status, percent: Boolean = false, locked: Boolean = false, light: Float = 1f) {
+        fun draw(c: Canvas, context: Context, s: Status, percent: Float = 0f, locked: Boolean = false, light: Float = 1f) {
             val white = blend(0xFF1A1A1A.toInt(), Color.WHITE, light); INK = blend(0xFF262626.toInt(), 0xFFDADADA.toInt(), light)
             for (p in arrayOf(time, half, digits, sign)) p.color = white
             kind.color = INK
-            if (percent) { val t = "${s.level}"; c.drawText(t, 10f, 30f, digits); c.drawText("%", 11f + digits.measureText(t), 30f, sign) } else battery(c, s, light)
+            if (percent > 0f) { digits.alpha = (percent * 255).toInt(); sign.alpha = digits.alpha; val t = "${s.level}"; c.drawText(t, 10f, 30f, digits); c.drawText("%", 11f + digits.measureText(t), 30f, sign) }
+            if (percent < 1f) { val n = if (percent > 0f) c.saveLayerAlpha(0f, 0f, 70f, 40f, ((1 - percent) * 255).toInt()) else c.save(); battery(c, s, light); c.restoreToCount(n) }
             var x = 92f
             fun mark(name: String) { Look.icon(c, name, x, 20f, 32f, INK); x += 36f }
             if (s.airplane) mark("airplane-tilt-fill")

@@ -4,7 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.net.Uri
 import android.text.TextPaint
 import android.text.TextUtils
@@ -45,6 +47,7 @@ class HubView(context: Context) : View(context) {
     private var lineSeen = 0L
 
     val unread get() = items.all.any { it.unread }
+    val stacks get() = items.stacks()
     var news: (() -> Unit)? = null
 
     private val title = Look.text(38f, Look.semibold, 0)
@@ -66,6 +69,22 @@ class HubView(context: Context) : View(context) {
     init { defaultFocusHighlightEnabled = false }
 
     fun refresh() { colors = Look.colors(context); items.soon(); invalidate() }
+    /** While home is held off it the Hub stands in the shade: at its sides most, a little at its foot. */
+    fun shade(on: Boolean) { if (shaded != on) { shaded = on; shadeAt = System.nanoTime() / 1_000_000; invalidate() } }
+    private var shaded = false; private var shadeAt = 0L
+    private val shadow = Paint()
+    private fun shadeOver(c: Canvas) {
+        val t = ((System.nanoTime() / 1_000_000 - shadeAt) / 200f).coerceIn(0f, 1f); val k = Swipe.outQuad(t).let { if (shaded) it else 1 - it }
+        if (t < 1f) postInvalidateOnAnimation()
+        if (k <= 0f) return
+        val w = HomeActivity.view?.translationX?.takeIf { it > 0f } ?: W
+        fun ink(a: Float) = Color.argb((a * k * 255).toInt(), 0, 0, 0)
+        fill.color = ink(.04f); c.drawRect(0f, BAR, w, H, fill)
+        shadow.shader = LinearGradient(0f, 0f, w, 0f, intArrayOf(ink(.28f), 0, 0, ink(.28f)), floatArrayOf(0f, .3f, .7f, 1f), Shader.TileMode.CLAMP); c.drawRect(0f, BAR, w, H, shadow)
+        shadow.shader = LinearGradient(0f, H * .6f, 0f, H, 0, ink(.12f), Shader.TileMode.CLAMP); c.drawRect(0f, H * .6f, w, H, shadow)
+        if (shaded) postInvalidateOnAnimation()
+    }
+
     fun dim(to: Float) { if (dim != to) { dim = to; invalidate() } }
 
     private fun layout() {
@@ -98,6 +117,7 @@ class HubView(context: Context) : View(context) {
         val lost = max(((drawer - 250f) / (OPEN - 250f)).coerceIn(0f, 1f) * .34f, dim)
         if (lost > 0f) { fill.color = Color.argb((lost * 255).toInt(), 0, 0, 0); c.drawRect(0f, BAR, W, H, fill) }
         c.restore()
+        shadeOver(c)
         if (step()) postInvalidateOnAnimation()
     }
 
@@ -221,7 +241,7 @@ class HubView(context: Context) : View(context) {
         speed.addMovement(raw); raw.recycle()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                x0 = x; y0 = y; last = y; way = if (scroll.moving) 1 else 0; dragging = way == 1; scroll.grab()
+                x0 = x; y0 = y; last = y; way = if (scroll.moving) 1 else if (y > EDGE) 4 else 0; dragging = way == 1; scroll.grab()
                 d0 = drawer; dMs = 0f
                 pressed = if (way == 0) rowAt(x, y)?.item?.key else null; focus = null; invalidate()
             }
@@ -243,7 +263,7 @@ class HubView(context: Context) : View(context) {
                 val vx = speed.xVelocity; val vy = speed.yVelocity
                 dragging = false
                 when (way) {
-                    0 -> { if (e.actionMasked == MotionEvent.ACTION_UP) tap(x, y); pressed = null; invalidate() }
+                    0, 4 -> { if (e.actionMasked == MotionEvent.ACTION_UP) tap(x, y); pressed = null; invalidate() }
                     1 -> { scroll.release(-vy, System.nanoTime()); invalidate() }
                     2 -> slide(when { vx > 400 -> OPEN; vx < -400 -> 0f; drawer < 48 -> 0f; drawer < 192 -> ICONS; else -> OPEN })
                     3 -> HomeActivity.view?.letGo(vx)
@@ -328,5 +348,6 @@ class HubView(context: Context) : View(context) {
     private companion object {
         const val W = 720f; const val H = 720f; const val BAR = 40f; const val TOP = 120f; const val FOOT = 624f
         const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f
+        const val EDGE = 690f   // from here a swipe up is home's
     }
 }

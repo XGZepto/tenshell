@@ -40,6 +40,9 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
         soon()
     }
 
+    /** One entry an app with news, newest first: its icon and how many. */
+    fun stacks(): List<Pair<String, Int>> = all.filter { it.unread }.groupBy { it.packageName ?: it.kind.name }.values.map { it[0].icon to it.size }.take(5)
+
     fun soon() { main.removeCallbacks(load); main.postDelayed(load, 60) }
 
     private fun read(): List<HubItem> {
