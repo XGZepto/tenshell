@@ -25,6 +25,10 @@ abstract class LauncherProxy : Binder() {
     init { attachInterface(null, LAUNCHER_PROXY) }
 
     abstract fun connected(recents: RecentTasks?, transitions: IBinder?)
+    /** The lock is shown, lies under another window, or asks for the PIN. */
+    abstract fun lock(showing: Boolean, covered: Boolean, pin: Boolean)
+    /** Android's power menu has come up: the power or End key is held. */
+    abstract fun powerMenu(shown: Boolean)
     abstract fun recentsKey()
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -36,6 +40,7 @@ abstract class LauncherProxy : Binder() {
                 val params = data.readTypedObject(Bundle.CREATOR)
                 connected(params?.getBinder(RECENT_TASKS)?.let(::RecentTasks), params?.getBinder("com.android.wm.shell.shared.IShellTransitions"))
             }
+            16 -> { val f = data.readLong(); if (data.readInt() == 0) { powerMenu(f and (1L shl 15) != 0L); lock(f and (1L shl 6) != 0L || f and (1L shl 9) != 0L, f and (1L shl 9) != 0L, f and (1L shl 3) != 0L) } }
             // SystemUI waits for this answer before it binds again.
             35 -> data.readStrongBinder()?.let { answer(it) }
         }

@@ -7,6 +7,17 @@
         <permission name="android.permission.REMOVE_TASKS" />
         <permission name="android.permission.READ_FRAME_BUFFER" />
         <permission name="android.permission.CONTROL_REMOTE_APP_TRANSITION_ANIMATIONS" />
+        <permission name="android.permission.INTERNAL_SYSTEM_WINDOW" />
+        <permission name="android.permission.STATUS_BAR" />
+        <permission name="android.permission.MODIFY_PHONE_STATE" />
+        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+        <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.POWER_SAVER" />
+        <permission name="android.permission.TETHER_PRIVILEGED" />
+        <permission name="android.permission.REBOOT" />
+        <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
+        <permission name="android.permission.DUMP" />
+        <permission name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" />
     </privapp-permissions>
     <hidden-api-whitelisted-app package="dev.tenshell" />
 </permissions>

@@ -1,6 +1,10 @@
 package dev.tenshell.system
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Resources
 import android.util.Log
 import android.view.KeyEvent
@@ -18,6 +22,11 @@ class Keys : AccessibilityService() {
         val id = Resources.getSystem().getIdentifier("action_menu_overflow_description", "string", "android")
         if (id != 0) getString(id) else "More options"
     }
+
+    // Only an accessibility service may put the screen to sleep.
+    private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) } }
+    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK), RECEIVER_NOT_EXPORTED).let {}
+    override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; return false }
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
         if (e.keyCode != KeyEvent.KEYCODE_MENU) return false
@@ -40,4 +49,6 @@ class Keys : AccessibilityService() {
 
     override fun onAccessibilityEvent(e: AccessibilityEvent) {}
     override fun onInterrupt() {}
+
+    companion object { const val LOCK = "dev.tenshell.LOCK" }
 }

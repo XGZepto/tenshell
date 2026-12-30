@@ -52,7 +52,7 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
         val x = e.rawX; val y = e.rawY
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                watching = !HomeActivity.inFront && lift?.running != true
+                watching = !HomeActivity.inFront && lift?.running != true && ShellService.cover?.up != true && ShellService.sheet?.open != true
                 downY = y
                 speed.clear(); track(e)
             }

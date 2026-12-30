@@ -1,7 +1,6 @@
 package dev.tenshell.home
 
 import android.app.Activity
-import android.app.StatusBarManager
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.Bundle
@@ -10,6 +9,7 @@ import android.view.KeyEvent
 import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import dev.tenshell.hub.HubView
+import dev.tenshell.system.ShellService
 import dev.tenshell.ui.Look
 
 class HomeActivity : Activity() {
@@ -38,8 +38,8 @@ class HomeActivity : Activity() {
         view = home
     }
 
-    override fun onResume() { super.onResume(); inFront = true; home.loadFrames(); hub?.refresh() }
-    override fun onPause() { super.onPause(); inFront = false }
+    override fun onResume() { super.onResume(); inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh() }
+    override fun onPause() { super.onPause(); inFront = false; ShellService.bar?.invalidate() }
     override fun onDestroy() { super.onDestroy(); apps.unregisterCallback(changes); if (view === home) view = null }
 
     // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open.
@@ -49,12 +49,10 @@ class HomeActivity : Activity() {
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {
-            code == KeyEvent.KEYCODE_MENU -> { if (e.repeatCount == 0) quickSettings(); true }
+            code == KeyEvent.KEYCODE_MENU -> { if (e.repeatCount == 0) ShellService.sheet?.toggle(); true }
             home.atHub -> hub?.key(code, e) == true || super.onKeyDown(code, e)
             else -> home.key(code) || super.onKeyDown(code, e)
         }
-
-    private fun quickSettings() = getSystemService(StatusBarManager::class.java).expandSettingsPanel()
 
     companion object {
         var view: HomeView? = null

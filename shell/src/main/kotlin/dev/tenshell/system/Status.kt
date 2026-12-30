@@ -1,0 +1,222 @@
+package dev.tenshell.system
+
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.database.ContentObserver
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.location.LocationManager
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.TetheringManager
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
+import android.nfc.NfcAdapter
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.Process
+import android.provider.Settings
+import android.telephony.ServiceState
+import android.telephony.SignalStrength
+import android.telephony.TelephonyCallback
+import android.telephony.TelephonyDisplayInfo
+import android.telephony.TelephonyManager
+import android.util.Log
+
+/** What the bar and the switches show, kept fresh; [changed] is called on the main thread. */
+@SuppressLint("MissingPermission")
+class Status(private val context: Context, private val changed: () -> Unit) {
+    var level = 100; private set
+    var charging = false; private set
+    var wifi = false; private set
+    var wifiName: String? = null; private set
+    /** 0 to 4 while joined to a network, else -1. */
+    var wifiBars = -1; private set
+    var sim = false; private set
+    var bars = 0; private set
+    var service = false; private set
+    var carrier = ""; private set
+    var dataType = ""; private set
+    var data = false; private set
+    var bluetooth = false; private set
+    var bluetoothUsed = false; private set
+    var alarm = 0L; private set
+    var ringer = AudioManager.RINGER_MODE_NORMAL; private set
+    var quiet = false; private set
+    var saving = false; private set
+    var airplane = false; private set
+    var hotspot = false; private set
+    var location = false; private set
+    var torch = false; private set
+    var nfc = false; private set
+    var hasNfc = false; private set
+
+    private val main = Handler(Looper.getMainLooper())
+    private val wifis = context.getSystemService(WifiManager::class.java)
+    private val nets = context.getSystemService(ConnectivityManager::class.java)
+    private val phone = context.getSystemService(TelephonyManager::class.java)
+    private val blue = context.getSystemService(BluetoothManager::class.java)
+    private val audio = context.getSystemService(AudioManager::class.java)
+    private val notes = context.getSystemService(NotificationManager::class.java)
+    private val power = context.getSystemService(PowerManager::class.java)
+    private val places = context.getSystemService(LocationManager::class.java)
+    private val cameras = context.getSystemService(CameraManager::class.java)
+    private val tether = context.getSystemService(TetheringManager::class.java)
+    private var light: String? = null
+
+    private val news = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Intent.ACTION_BATTERY_CHANGED) {
+                level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                charging = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+                changed()
+            } else read()
+        }
+    }
+    private val settings = object : ContentObserver(main) { override fun onChange(self: Boolean) = read() }
+
+    private val net = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+        override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
+            val info = c.transportInfo as? WifiInfo ?: return
+            wifiName = info.ssid?.trim('"')?.takeIf { it != WifiManager.UNKNOWN_SSID }
+            wifiBars = (wifis.calculateSignalLevel(info.rssi) * 4 / wifis.maxSignalLevel.coerceAtLeast(1)).coerceIn(0, 4)
+            changed()
+        }
+        override fun onLost(n: Network) { wifiName = null; wifiBars = -1; changed() }
+    }
+
+    private inner class Cell : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener, TelephonyCallback.ServiceStateListener, TelephonyCallback.DisplayInfoListener {
+        override fun onSignalStrengthsChanged(s: SignalStrength) { bars = s.level.coerceIn(0, 4); changed() }
+        override fun onServiceStateChanged(s: ServiceState) { service = s.state == ServiceState.STATE_IN_SERVICE; read() }
+        override fun onDisplayInfoChanged(d: TelephonyDisplayInfo) {
+            dataType = when {
+                d.overrideNetworkType == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_NSA || d.overrideNetworkType == TelephonyDisplayInfo.OVERRIDE_NETWORK_TYPE_NR_ADVANCED -> "5G"
+                else -> when (d.networkType) {
+                    TelephonyManager.NETWORK_TYPE_NR -> "5G"
+                    TelephonyManager.NETWORK_TYPE_LTE -> "LTE"
+                    TelephonyManager.NETWORK_TYPE_HSPAP, TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA -> "H+"
+                    TelephonyManager.NETWORK_TYPE_UMTS -> "3G"
+                    TelephonyManager.NETWORK_TYPE_EDGE -> "E"
+                    TelephonyManager.NETWORK_TYPE_GPRS -> "G"
+                    else -> ""
+                }
+            }
+            changed()
+        }
+    }
+    private val cell = Cell()
+
+    private val torches = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(id: String, on: Boolean) { if (id == light) { torch = on; changed() } }
+    }
+
+    init {
+        val f = IntentFilter().apply {
+            for (a in listOf(Intent.ACTION_BATTERY_CHANGED, WifiManager.WIFI_STATE_CHANGED_ACTION, "android.net.wifi.WIFI_AP_STATE_CHANGED",
+                "android.bluetooth.adapter.action.STATE_CHANGED", "android.bluetooth.adapter.action.CONNECTION_STATE_CHANGED",
+                AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED, AudioManager.RINGER_MODE_CHANGED_ACTION, NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED,
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED, Intent.ACTION_AIRPLANE_MODE_CHANGED, LocationManager.MODE_CHANGED_ACTION,
+                NfcAdapter.ACTION_ADAPTER_STATE_CHANGED, "android.intent.action.SIM_STATE_CHANGED", Intent.ACTION_USER_UNLOCKED)) addAction(a)
+        }
+        context.registerReceiver(news, f, Context.RECEIVER_EXPORTED)
+        for (k in listOf("mobile_data", Settings.Global.AIRPLANE_MODE_ON)) context.contentResolver.registerContentObserver(Settings.Global.getUriFor(k), false, settings)
+        safely("wifi") { nets.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), net, main) }
+        safely("cell") { phone.registerTelephonyCallback(context.mainExecutor, cell) }
+        safely("torch") {
+            light = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+            cameras.registerTorchCallback(torches, main)
+        }
+        read()
+    }
+
+    fun close() {
+        context.unregisterReceiver(news); context.contentResolver.unregisterContentObserver(settings)
+        safely("wifi") { nets.unregisterNetworkCallback(net) }
+        safely("cell") { phone.unregisterTelephonyCallback(cell) }
+        safely("torch") { cameras.unregisterTorchCallback(torches) }
+    }
+
+    fun read() {
+        safely("wifi") { wifi = wifis.isWifiEnabled; hotspot = ask(wifis, "getWifiApState") == 13; if (!wifi) { wifiBars = -1; wifiName = null } }
+        safely("sim") { sim = phone.simState == TelephonyManager.SIM_STATE_READY; carrier = phone.networkOperatorName.orEmpty(); data = phone.isDataEnabled }
+        safely("bluetooth") {
+            val a = blue.adapter
+            bluetooth = a?.isEnabled == true
+            bluetoothUsed = a != null && ask(a, "getConnectionState") == BluetoothProfile.STATE_CONNECTED
+        }
+        safely("alarm") { alarm = context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime ?: 0L }
+        ringer = audio.ringerModeInternal
+        quiet = notes.currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN }
+        saving = power.isPowerSaveMode
+        airplane = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
+        location = places.isLocationEnabled
+        safely("nfc") { val a = NfcAdapter.getDefaultAdapter(context); hasNfc = a != null; nfc = a?.isEnabled == true }
+        changed()
+    }
+
+    // ---- switches: what is shown changes when the phone says it has
+
+    private fun set(what: String, act: () -> Unit) = AppLift.work.execute { safely(what, act); main.postDelayed({ read() }, 150) }
+
+    fun toggleWifi() = set("wifi") { wifis.setWifiEnabled(!wifi) }
+    fun toggleData() = set("data") { phone.setDataEnabledForReason(TelephonyManager.DATA_ENABLED_REASON_USER, !data) }
+    fun toggleBluetooth() = set("bluetooth") { blue.adapter?.let { if (bluetooth) it.disable() else it.enable() } }
+    fun toggleTorch() = set("torch") { light?.let { cameras.setTorchMode(it, !torch) } }
+    fun toggleSaving() = set("saving") { power.setPowerSaveModeEnabled(!saving) }
+    fun toggleLocation() = set("location") { LocationManager::class.java.getMethod("setLocationEnabledForUser", Boolean::class.java, android.os.UserHandle::class.java).invoke(places, !location, Process.myUserHandle()) }
+    fun toggleNfc() = set("nfc") { NfcAdapter.getDefaultAdapter(context)?.let { if (nfc) it.disable() else it.enable() } }
+    fun toggleHotspot() = set("hotspot") {
+        if (hotspot) TetheringManager::class.java.getMethod("stopTethering", Int::class.java).invoke(tether, TetheringManager.TETHERING_WIFI)
+        else tether.startTethering(TetheringManager.TetheringRequest.Builder(TetheringManager.TETHERING_WIFI).build(), context.mainExecutor, object : TetheringManager.StartTetheringCallback {
+            override fun onTetheringFailed(error: Int) { Log.w(TAG, "hotspot: $error"); read() }
+        })
+    }
+
+    /** The phone's own broadcast for this is not ours to send, so each radio is told by itself; Bluetooth follows the setting. */
+    fun toggleAirplane() = set("airplane") {
+        val on = !airplane; val r = context.contentResolver
+        Settings.Global.putInt(r, Settings.Global.AIRPLANE_MODE_ON, if (on) 1 else 0)
+        if (on) {
+            Settings.Global.putInt(r, "tenshell_wifi_was_on", if (wifi) 1 else 0)
+            wifis.setWifiEnabled(false); phone.requestRadioPowerOffForReason(TelephonyManager.RADIO_POWER_REASON_USER)
+        } else {
+            phone.clearRadioPowerOffForReason(TelephonyManager.RADIO_POWER_REASON_USER)
+            if (Settings.Global.getInt(r, "tenshell_wifi_was_on", 1) != 0) wifis.setWifiEnabled(true)
+        }
+    }
+
+    val profile get() = when { quiet -> "All Alerts Off"; ringer == AudioManager.RINGER_MODE_VIBRATE -> "Vibrate Only"; ringer == AudioManager.RINGER_MODE_SILENT -> "Silent"; else -> "Normal" }
+
+    /** Normal, Vibrate Only, All Alerts Off, and round again. */
+    fun nextProfile() {
+        val was = profile
+        set("profile") {
+            when (was) {
+                "Normal" -> audio.ringerModeInternal = AudioManager.RINGER_MODE_VIBRATE
+                "Vibrate Only", "Silent" -> notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
+                else -> { notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL); audio.ringerModeInternal = AudioManager.RINGER_MODE_NORMAL }
+            }
+        }
+    }
+
+    var brightness: Float
+        get() = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+        set(v) { AppLift.work.execute { safely("brightness") { Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 254 + 1).toInt()) } } }
+
+    /** Calls the public classes leave out. */
+    private fun ask(on: Any, what: String): Any? = on.javaClass.getMethod(what).invoke(on)
+
+    private inline fun safely(what: String, act: () -> Unit) { try { act() } catch (e: Exception) { Log.w(TAG, "status $what: $e") } }
+}

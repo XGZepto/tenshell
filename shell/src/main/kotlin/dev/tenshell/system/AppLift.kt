@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 /** One swipe: the app in front as a card under the finger, until it is an Active Frame, back, or gone for the Hub. */
 class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) {
     var taken = false
+        set(on) { field = on; ShellService.bar?.invalidate() }
     var anchorY = 0f
     var running = true
         private set
@@ -26,6 +27,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
     private var side = 0f
     private var ending: (() -> Unit)? = null
     private var ended = false
+    init { current = this }
     private val pace = Pace()
 
     val runner = object : Runner() {
@@ -138,7 +140,8 @@ class AppLift(private val context: Context, private val main: Handler, private v
 
     private fun stop() {
         if (!running) return
-        running = false; ended = true
+        running = false; ended = true; if (current === this) current = null
+        ShellService.bar?.invalidate()
         pace.stop()
         HomeActivity.view?.lifted(-1f)
         done()
@@ -156,7 +159,10 @@ class AppLift(private val context: Context, private val main: Handler, private v
         })
     }
 
-    companion object { val work = Executors.newSingleThreadExecutor() }
+    companion object {
+        val work = Executors.newSingleThreadExecutor()
+        var current: AppLift? = null; private set
+    }
 }
 
 /** Counts late frames while a swipe runs, for the log. */

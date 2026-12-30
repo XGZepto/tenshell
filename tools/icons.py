@@ -6,7 +6,7 @@ want = """envelope envelope-open bell phone phone-incoming phone-outgoing phone-
 magnifying-glass note-pencil dots-three-vertical camera house trash x check caret-down caret-left caret-right
 wifi-high wifi-slash bluetooth airplane-tilt flashlight speaker-high speaker-slash vibrate gear lock power battery-full
 battery-charging-vertical cell-signal-full cell-signal-x arrow-counter-clockwise star user sun moon alarm
-arrow-right check-square share-network envelope-simple chats tray device-rotate broadcast list-checks paperclip""".split()
+arrow-right check-square share-network lightbulb cell-signal-none battery-vertical-full map-pin prohibit caret-up lock-open bell-slash contactless-payment lightning envelope-simple chats tray device-rotate broadcast list-checks paperclip""".split()
 rows = []
 for name in want:
     for style in ("regular", "fill"):
