@@ -121,7 +121,7 @@ abstract class ListPage(context: Context) : Page(context) {
         }
         if (k != null) {
             fill.color = colors.bandRule; c.drawRect(603f, 55f, 604f, 103f, fill)
-            Look.icon(c, k.icon, 667f, 80f, 48f, if (lamp && headAt == 1) Color.WHITE else if (cornerOn) Look.ACCENT else colors.text)
+            Look.mark(c, if (k.icon == "list-checks") "corner-select" else k.icon, 667f, if (k.icon == "list-checks") 82f else 80f, if (lamp && headAt == 1) Color.WHITE else if (cornerOn) Look.ACCENT else colors.text)
         }
     }
 
@@ -203,7 +203,7 @@ abstract class ListPage(context: Context) : Page(context) {
             if (e.key == entry) { fill.color = Look.FOCUS; c.drawRect(0f, y, OPEN, y + tall - 2f, fill) }
             if (n == panelLit) { fill.color = if (e.key == entry) 0x33FFFFFF else 0xFF2F2F2F.toInt(); c.drawRect(0f, y, OPEN, y + tall - 2f, fill) }
             fill.color = 0xFF191919.toInt(); c.drawRect(0f, y + tall - 2f, OPEN, y + tall, fill)
-            if (e.glyph != null) Look.glyph(c, e.glyph, 48f, y + tall / 2 - 1f, 60f, Color.WHITE) else Look.icon(c, e.icon, 48f, y + tall / 2 - 1f, 48f, Color.WHITE)
+            if (e.glyph != null) Look.glyph(c, e.glyph, 48f, y + tall / 2 - 1f, 60f, Color.WHITE) else Look.mark(c, e.icon, 48f, y + tall / 2 - 1f, Color.WHITE)
             if (e.ticked == true) Look.icon(c, "check-bold", OPEN - 40f, y + tall / 2 - 1f, 36f, Look.ACCENT)
             c.drawText(Look.short(e.name, side, OPEN - 110f).toString(), 97f, y + if (e.sub.isEmpty()) tall / 2 + 12f * Type.k else 40f * Type.k, side)
             if (e.sub.isNotEmpty()) c.drawText(e.sub, 97f, y + 73f * Type.k, sub)
@@ -348,7 +348,7 @@ abstract class ListPage(context: Context) : Page(context) {
         from?.let(::tick); picks(); rise.go(1f, 230f)
     }
     private fun ends(a: Act) = Act(a.name, a.icon, a.letter, a.on, a.last) { a.run(); selectNone() }
-    private fun picks() = pick?.set { row = listOf(Act("Cancel", "prohibit") { selectNone() }) + picked(ticks.toSet()).filter { !it.last }.take(2).map(::ends); dots = true; start = Foot.Start.NONE }
+    private fun picks() = pick?.set { row = listOf(Act("Cancel", "cancel") { selectNone() }) + picked(ticks.toSet()).filter { !it.last }.take(2).map(::ends); dots = true; start = Foot.Start.NONE }
     fun selectNone() {
         if (picking == null) return
         picking = null; ticks.toList().forEach { slid[it]?.go(0f, 150f) }; ticks.clear()

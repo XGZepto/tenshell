@@ -37,7 +37,7 @@ class CallPage(context: Context, override val name: String, private val number: 
     init { foots_() }
     private fun foots_() = foot.set {
         start = Foot.Start.BACK; onStart = { pages.back() }; dots = true; onDots = { pages.menu() }; disc = Dial.GREEN
-        left = Act(if (who == null) "Add" else "Contact", if (who == null) "user-plus" else "user", on = number.isNotEmpty()) { person() }
+        left = Act(if (who == null) "Add" else "Contact", if (who == null) "contact-add" else "contact-open", on = number.isNotEmpty()) { person() }
         main = Act("Callback", "phone-fill", on = number.isNotEmpty()) { Dial.call(context, number) }
         right = Act("Text", "chat-circle-text", on = number.isNotEmpty()) { text() }
     }
@@ -66,7 +66,7 @@ class CallPage(context: Context, override val name: String, private val number: 
     override fun unfold() = person()
 
     override fun acts() = if (number.isEmpty()) emptyList() else listOf(Act("Callback", "phone", "L") { Dial.call(context, number) }, Act("Send Text Message", "chat-circle-text", "M") { text() }, Act("Copy Number", "copy") { Notices.copy(context, number); pages.toast.say("Copied") },
-        Act(if (who == null) "Add to Contact" else "View Contact", if (who == null) "user-plus" else "user") { person() })
+        Act(if (who == null) "Add to Contact" else "View Contact", if (who == null) "contact-add" else "contact-open") { person() })
 
     override fun key(code: Int, e: KeyEvent) = if (code == KeyEvent.KEYCODE_CALL && number.isNotEmpty()) { if (e.repeatCount == 0) Dial.call(context, number); true } else super.key(code, e)
 

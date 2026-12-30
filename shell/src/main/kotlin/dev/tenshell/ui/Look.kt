@@ -74,7 +74,8 @@ object Look {
     private val box = RectF()
 
     /** An icon in a square of [size] about (x, y), in one colour. */
-    fun icon(c: Canvas, name: String, x: Float, y: Float, size: Float, color: Int, alpha: Float = 1f) {
+    fun icon(c: Canvas, of: String, x: Float, y: Float, size: Float, color: Int, alpha: Float = 1f) {
+        val name = NEAR[of] ?: of
         val original = originals.getOrPut(name) { picture("icons/" + name.removeSuffix("-fill")) }
         if (original != null) {
             ink.color = Color.BLACK; ink.alpha = (alpha * 255).toInt()
@@ -89,6 +90,18 @@ object Look {
         c.save(); c.translate(x - size / 2, y - size / 2); c.scale(size / 256f, size / 256f)
         c.drawPath(path, ink); c.restore()
     }
+
+    /** An action's icon about (x, y), as large as BB10 has them on the Classic: its drawings at eight tenths. */
+    fun mark(c: Canvas, name: String, x: Float, y: Float, color: Int, alpha: Float = 1f) {
+        val original = originals.getOrPut("mark/$name") { picture("marks/" + name.removeSuffix("-fill").removeSuffix("-bold")) } ?: return icon(c, name, x, y, 58f, color, alpha)
+        ink.color = Color.BLACK; ink.alpha = (alpha * 255).toInt(); ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
+        val w = original.width * .4f; val h = original.height * .4f; box.set(x - w, y - h, x + w, y + h); c.drawBitmap(original, null, box, ink); ink.colorFilter = null
+    }
+    /** The nearest of our own icons where BB10 has one of its own for the action. */
+    private val NEAR = mapOf("corner-select" to "list-checks", "prior-read" to "envelope-open", "prior-unread" to "envelope-simple", "prior-delete" to "trash", "by-sender" to "magnifying-glass", "flag-off" to "flag", "rank-up" to "star", "rank-down" to "star-fill",
+        "refresh" to "arrow-counter-clockwise", "resend" to "paper-plane-right", "contact-add" to "user-plus", "contact-open" to "user", "contact-share" to "share-network", "contact-new" to "user-plus", "link-add" to "link", "save" to "floppy-disk",
+        "bcc-add" to "user-plus", "bcc-remove" to "minus", "importance" to "exclamation-mark-bold", "previous" to "caret-up", "next" to "caret-down", "favourite-add" to "star", "favourite-remove" to "star-fill", "voicemail-add" to "voicemail",
+        "clear" to "trash", "cancel" to "prohibit", "mail-accounts" to "at", "picture-add" to "image", "picture-remove" to "trash")
 
     /** A shape that is only its alpha, in one colour. */
     fun glyph(c: Canvas, b: Bitmap, x: Float, y: Float, size: Float, color: Int) {

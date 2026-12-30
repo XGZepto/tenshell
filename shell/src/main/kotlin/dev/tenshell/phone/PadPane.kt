@@ -235,7 +235,7 @@ class PadPane(context: Context) : Page(context) {
         val p = paste()
         return listOf(Act("Paste", "note", on = p.isNotEmpty()) { add(p) }, Act("Copy", "copy", on = typed.number.isNotEmpty()) { Notices.copy(context, typed.number); pages.toast.say("Copied") },
             Act("Add Pause", "pause", on = typed.number.isNotEmpty()) { add("p") }, Act("Add Wait", "timer", on = typed.number.isNotEmpty()) { add("w") },
-            Act("Send Text Message", "chat-circle-text", on = typed.number.isNotEmpty()) { Dial.text(context, typed.number) }, Act("Add to Contact", "user-plus", on = typed.number.isNotEmpty()) { Cards.add(pages, typed.number) })
+            Act("Send Text Message", "chat-circle-text", on = typed.number.isNotEmpty()) { Dial.text(context, typed.number) }, Act("Add to Contact", "contact-add", on = typed.number.isNotEmpty()) { Cards.add(pages, typed.number) })
     }
     override fun back(): Boolean { if (opened && !typed.name) opened = false else if (!typed.empty) clear() else return false; return true }
 

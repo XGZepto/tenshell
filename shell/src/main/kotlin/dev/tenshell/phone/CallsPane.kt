@@ -74,10 +74,10 @@ class CallsPane(context: Context) : ListPage(context) {
             val p = book.of(n); val shown = People.nice(n); val kind = p?.numbers?.firstOrNull { Book.same(it.number, n) }?.kind
             Tile(p?.name ?: shown, if (p == null) "" else listOfNotNull(shown, kind).joinToString(", "), p, Act(p?.name ?: shown, held = { Held(p?.name ?: shown, if (p == null) "" else shown, buildList {
                 add(Act("Copy Number", "copy") { copy(n) })
-                add(if (p == null) Act("Add to Contact", "user-plus") { Cards.add(pages, n) } else Act("View Contact", "user") { Cards.view(pages, p.id) })
+                add(if (p == null) Act("Add to Contact", "contact-add") { Cards.add(pages, n) } else Act("View Contact", "contact-open") { Cards.view(pages, p.id) })
                 p?.numbers?.filter { it.speaks && !Book.same(it.number, n) }?.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }
                 add(Act("Send Text Message", "chat-circle-text", "M") { Dial.text(context, n) })
-                if (Speed.VOICEMAIL !in speed.all) add(Act("Add Voicemail", "voicemail") { speed.mail(true); list() })
+                if (Speed.VOICEMAIL !in speed.all) add(Act("Add Voicemail", "voicemail-add") { speed.mail(true); list() })
                 add(Act("Remove", "trash", "Del", last = true) { speed.remove(n); list() })
             }) }) { Dial.call(context, n) })
         }
@@ -108,9 +108,9 @@ class CallsPane(context: Context) : ListPage(context) {
             add(Act("View Call Details", "info") { view(r) })
             if (n.isNotEmpty()) {
                 add(Act("Copy Number", "copy") { copy(n) }); add(Act("Send Text Message", "chat-circle-text", "M") { Dial.text(context, n) })
-                if (p == null) add(Act("Add to Contact", "user-plus") { Cards.add(pages, n, r.last.name) })
-                else { p.numbers.filter { it.speaks && !Book.same(it.number, n) }.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }; add(Act("View Contact", "user") { Cards.view(pages, p.id) }) }
-                add(Act("Add to Speed Dial", "star") { put(n) })
+                if (p == null) add(Act("Add to Contact", "contact-add") { Cards.add(pages, n, r.last.name) })
+                else { p.numbers.filter { it.speaks && !Book.same(it.number, n) }.forEach { o -> add(Act("Call ${o.kind}", "phone") { Dial.call(context, o.number) }) }; add(Act("View Contact", "contact-open") { Cards.view(pages, p.id) }) }
+                add(Act("Add to Speed Dial", "favourite-add") { put(n) })
             }
             add(Act("Select More", "list-checks") { opened = null; list(); selectMore(r.key) })
             add(Act("Delete", "trash", "Del", last = true) { delete(listOf(r)) })
@@ -173,7 +173,7 @@ class CallsPane(context: Context) : ListPage(context) {
     override fun acts(): List<Act> {
         val what = if (missed) "Missed" else "All"; val some = if (missed) all.any { it.missed } else all.isNotEmpty()
         return listOf(Act("To Top", "arrow-line-up") { scroll.to(0f); invalidate() }, Act("To Bottom", "arrow-line-down") { scroll.to(scroll.end); invalidate() },
-            Act("Clear $what Call Logs", "trash", on = some) { pages.dialog.ask("Clear Call Logs", if (missed) "Delete all missed calls?" else "Delete all calls?", Act("Cancel") {}, Act("Clear") { Calls.clear(context, missed) }) },
+            Act("Clear $what Call Logs", "clear", on = some) { pages.dialog.ask("Clear Call Logs", if (missed) "Delete all missed calls?" else "Delete all calls?", Act("Cancel") {}, Act("Clear") { Calls.clear(context, missed) }) },
             Act("Select More", "list-checks", on = some) { selectMore(null) })
     }
 

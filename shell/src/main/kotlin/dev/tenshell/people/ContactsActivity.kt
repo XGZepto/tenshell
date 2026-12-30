@@ -93,7 +93,7 @@ class AllPage(context: Context) : PeopleList(context) {
     override fun entries() = listOf(Entry("all", "address-book", "All", "All Contacts") { go("all") }, Entry("dear", "star-fill", "Favorites", "Favorite Contacts") { go("dear") }, Entry("groups", "users-fill", "Groups", "Contact Groups") { go("groups") })
     private fun go(s: String) { if (s == side) return; search(false); side = s; scroll.to(0f); light(null); turnt() }
 
-    init { foot.set { start = Foot.Start.PANEL; onStart = { slide(if (panelOut) 0f else OPEN) }; left = Act("New Contact", "user-plus-fill") { Cards.create(pages) }; main = Act("Search", "magnifying-glass") { search(true) }; right = Act("New Group", "users-three") { pages.push(GroupEdit(context, null, emptyList())) } } }
+    init { foot.set { start = Foot.Start.PANEL; onStart = { slide(if (panelOut) 0f else OPEN) }; left = Act("New Contact", "contact-new") { Cards.create(pages) }; main = Act("Search", "magnifying-glass") { search(true) }; right = Act("New Group", "users-three") { pages.push(GroupEdit(context, null, emptyList())) } } }
     override fun came() = turnt()
     override fun seen() = turnt()
     private fun turnt() { if (side == "groups") Desk.work.execute { val l = Crowds.all(context); post { crowds = l; list() } } else list() }
@@ -109,9 +109,9 @@ class AllPage(context: Context) : PeopleList(context) {
 
     private fun number(p: Person, go: (String) -> Unit) { val l = p.numbers.filter { it.speaks }; if (l.size == 1) go(l[0].number) else pages.menu.open(Held(p.name, "", l.map { n -> Act("${n.kind}  ${People.nice(n.number)}", "phone") { go(n.number) } }), emptyList()) }
     private fun acts(p: Person): List<Act> { val n = p.numbers.any { it.speaks }; return listOf(Act("Call", "phone", on = n) { number(p) { Dial.call(context, it) } }, Act("Send Text Message", "chat-circle-text", on = n) { number(p) { x -> Desk.work.execute { val t = SmsTalk.to(context, listOf(x)); post { pages.push(TalkPage(context, t)) } } } },
-        Act("Edit", "pencil-simple") { pages.push(EditPage(context, p.id)) }, Act(if (p.dear) "Remove Favorite" else "Add to Favorites", if (p.dear) "star-fill" else "star") { book.dear(p, !p.dear) }, Act("Share Contact", "share-network") { Cards.share(context, listOf(p.id)) },
+        Act("Edit", "pencil-simple") { pages.push(EditPage(context, p.id)) }, Act(if (p.dear) "Remove Favorite" else "Add to Favorites", if (p.dear) "favourite-remove" else "favourite-add") { book.dear(p, !p.dear) }, Act("Share Contact", "contact-share") { Cards.share(context, listOf(p.id)) },
         Act("Select More", "list-checks") { selectMore("p${p.id}") }, Act("Delete", "trash", "Del", last = true) { away(listOf(p)) }) }
-    override fun acts() = listOf(Act("New Contact", "user-plus") { Cards.create(pages) }, Act("Search", "magnifying-glass") { search(true) }, Act("New Group", "users-three") { pages.push(GroupEdit(context, null, emptyList())) }, Act("Select More", "list-checks", on = side != "groups" && rows.any { it.ticks }) { selectMore(null) })
+    override fun acts() = listOf(Act("New Contact", "contact-new") { Cards.create(pages) }, Act("Search", "magnifying-glass") { search(true) }, Act("New Group", "users-three") { pages.push(GroupEdit(context, null, emptyList())) }, Act("Select More", "list-checks", on = side != "groups" && rows.any { it.ticks }) { selectMore(null) })
     override fun picked(keys: Set<String>): List<Act> {
         fun l() = book.all.filter { "p${it.id}" in keys }
         return listOf(Act("Share", "share-network", on = keys.isNotEmpty()) { Cards.share(context, l().map { it.id }) }, Act("Link", "link", on = keys.size > 1) { val all = l().map { it.id }; Desk.work.execute { val r = all.map { Card.raws(context, it) }; for (a in r.indices) for (b in a + 1 until r.size) Card.join(context, r[a], r[b], true) } }, Act("Delete", "trash", "Del", keys.isNotEmpty(), last = true) { away(l()) })
@@ -169,7 +169,7 @@ class GroupPage(context: Context, private var g: Crowd) : PeopleList(context) {
     private fun edit() = pages.push(GroupEdit(context, g, emptyList()))
     private fun text() { val l = book.all.filter { it.id in g.members }.mapNotNull { p -> (p.numbers.firstOrNull { it.type == Phone.TYPE_MOBILE } ?: p.numbers.firstOrNull { it.speaks })?.number }; if (l.isNotEmpty()) Desk.work.execute { val t = SmsTalk.to(context, l); post { pages.push(TalkPage(context, t)) } } }
     override fun letter(code: Int, e: KeyEvent) = false
-    override fun acts() = listOf(Act("Edit", "pencil-simple") { edit() }, Act("Text All", "chat-circle-text", on = g.members.isNotEmpty()) { text() }, Act("Share Contacts", "share-network", on = g.members.isNotEmpty()) { Cards.share(context, g.members) },
+    override fun acts() = listOf(Act("Edit", "pencil-simple") { edit() }, Act("Text All", "chat-circle-text", on = g.members.isNotEmpty()) { text() }, Act("Share Contacts", "contact-share", on = g.members.isNotEmpty()) { Cards.share(context, g.members) },
         Act("Delete", "trash", "Del", last = true) { pages.dialog.ask("Delete", "Delete the group ${g.name}? Its contacts stay.", Act("Cancel") {}, Act("Delete") { val x = g; pages.pop(); Desk.work.execute { Crowds.drop(context, x); post { pages.top.seen() } } }) })
 }
 
@@ -181,7 +181,7 @@ class GroupEdit(context: Context, private val g: Crowd?, start: List<Long>) : Fo
     private val had = (g?.members ?: emptyList()) + start; private val members = ArrayList(had)
     override val ready get() = word.text.isNotBlank()
     override val changed get() = word.text.toString() != g?.name.orEmpty() || members != had
-    init { foot.set { middle = Act("Add Contacts", "user-plus-fill") { add() }; dots = true; onDots = { pages.menu() } } }
+    init { foot.set { middle = Act("Add Contacts", "contact-add") { add() }; dots = true; onDots = { pages.menu() } } }
     private var up = false
     override fun came() { lay(); if (!up) { up = true; stand(word) } }
     private fun lay() {
@@ -191,7 +191,7 @@ class GroupEdit(context: Context, private val g: Crowd?, start: List<Long>) : Fo
         arrange()
     }
     private fun add() = pages.push(ManyPage(context, members.toSet()) { members += it; lay() })
-    override fun acts() = listOf(Act("Add Contacts", "user-plus") { add() }, Act("Save", "floppy-disk", on = ready) { save() }, Act("Cancel", "prohibit") { cancel() })
+    override fun acts() = listOf(Act("Add Contacts", "contact-add") { add() }, Act("Save", "save", on = ready) { save() }, Act("Cancel", "cancel") { cancel() })
     override fun save() { val n = word.text.toString().trim(); val l = members.toList(); Desk.work.execute { try { Crowds.keep(context, g, n, l) } catch (e: Exception) { android.util.Log.w("tenshell", "group", e) }; post { pages.pop() } } }
     private inner class None : Part() { override val tall = 300f; override fun draw(c: Canvas, y: Float) { soft.color = colors.second; c.drawText("No Members", 360f, y + 180f, soft) } }
     private val soft = Look.text(34f, Look.lightItalic, 0, Paint.Align.CENTER)

@@ -175,7 +175,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         val x = slots.firstOrNull { it.sort == s && it.value.isEmpty() && t == null } ?: add(s, null, if (s == Sort.DAY) LocalDate.now().toString() else "", type = t)
         lay(); postDelayed({ stand(x.line?.field ?: x.part) }, 280)
     })
-    override fun acts() = listOf(Act("Add Field", "textbox") { fields() }, Act("Save", "floppy-disk", on = ready) { save() }, Act("Cancel", "prohibit") { cancel() })
+    override fun acts() = listOf(Act("Add Field", "textbox") { fields() }, Act("Save", "save", on = ready) { save() }, Act("Cancel", "cancel") { cancel() })
     private fun where() = pages.menu.open(Held("Save to", "", places.mapIndexed { n, p -> Act(p.label, if (n == place) "check" else "address-book") { place = n; lay() } }), emptyList())
     override fun shut(): Boolean { val o = parts.firstOrNull { it is Line && it.open || it is Day && it.open } ?: return false; (o as? Line)?.close(); (o as? Day)?.close(); return true }
 
@@ -189,7 +189,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     private inner class Face : Part() {
         override val tall = 200f
         override val stops = listOf(Stop(0f, 720f, 0f, 200f, key = this) { press() })
-        private fun press() { if (photo == null) take() else pages.menu.open(Held("Contact Picture", "", listOf(Act("Change Picture", "image") { take() }, Act("Remove Picture", "trash", last = true) { photo = null; newPhoto = false; noPhoto = true; invalidate() })), emptyList()) }
+        private fun press() { if (photo == null) take() else pages.menu.open(Held("Contact Picture", "", listOf(Act("Change Picture", "picture-add") { take() }, Act("Remove Picture", "picture-remove", last = true) { photo = null; newPhoto = false; noPhoto = true; invalidate() })), emptyList()) }
         override fun draw(c: Canvas, y: Float) {
             val p = paint; val bright = colors.bright; val lit = lights(this)
             p.color = if (lit) Look.FOCUS else if (bright) 0xFFE6E6E6.toInt() else 0xFF1E1E1E.toInt(); c.drawRect(0f, y, 720f, y + 200f, p)

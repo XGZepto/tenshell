@@ -196,15 +196,15 @@ class HubPage(context: Context) : ListPage(context), Erases {
         (i.note ?: Notices.forTalk(i.key))?.let { addAll(Notices.acts(context, it).filter { a -> a.icon != "envelope-open" && a.icon != "trash" }) }
         // One's own, not sent yet: nothing of what is done with one that came.
         val own = i.kind == Kind.LETTER && i.letters.size == 1 && i.letters[0].let { it.out || it.role == Role.DRAFTS }
-        if (own && i.letters[0].trouble.isNotEmpty()) add(Act("Send Again", "arrow-counter-clockwise") { Desk.work.execute { Post.again(i.letters[0]) } })
+        if (own && i.letters[0].trouble.isNotEmpty()) add(Act("Send Again", "resend") { Desk.work.execute { Post.again(i.letters[0]) } })
         if (!own) add(if (i.unread) Act("Mark Read", "envelope-open", "K") { read(listOf(i), true) } else Act("Mark Unread", "envelope-simple", "K") { read(listOf(i), false) })
         if (i.kind == Kind.LETTER && !own) {
-            val on = i.letters.any { it.flag }; add(Act(if (on) "Clear Flag" else "Flag", "flag", "W") { Desk.work.execute { Post.flag(if (on) i.letters else i.letters.take(1), !on) } })
+            val on = i.letters.any { it.flag }; add(Act(if (on) "Clear Flag" else "Flag", if (on) "flag-off" else "flag", "W") { Desk.work.execute { Post.flag(if (on) i.letters else i.letters.take(1), !on) } })
             if (i.letters.all { it.uid > 0 }) add(Act("File", "folder", "I") { pages.push(ShelfPage(context, i.letters[0].box, "File Message", i.letters[0].folder) { f -> fold(i.key) { gone += i.key; list(); Desk.work.execute { Post.move(i.letters, f); postDelayed({ gone -= i.key }, 1500) } }; pages.toast.say("Filed") }) })
         }
-        if (i.kind != Kind.NOTICE && !own) add(Act(if (i.dear) "Remove Priority" else "Add Priority", "star") { Store.of(context).dear(i.who, !i.dear); items.soon() })
+        if (i.kind != Kind.NOTICE && !own) add(Act(if (i.dear) "Remove Priority" else "Add Priority", if (i.dear) "rank-down" else "rank-up") { Store.of(context).dear(i.who, !i.dear); items.soon() })
         if (number != null) add(Act("Copy Number", "copy") { copy(number) })
-        if (!own) add(Act("Search by Sender", "magnifying-glass") { search(true, i.title) })
+        if (!own) add(Act("Search by Sender", "by-sender") { search(true, i.title) })
         add(Act("Select More", "list-checks") { selectMore(i.key) })
         add(Act("Delete", "trash", "Del", last = true) { delete(listOf(i)) })
     }
@@ -214,8 +214,8 @@ class HubPage(context: Context) : ListPage(context), Erases {
         if (now.any { it.unread }) add(Act("Mark All Read", "envelope-open") { read(now, true) })
         if (rows.isNotEmpty()) add(Act("Select More", "list-checks") { selectMore(null) })
         add(Act("Notification Settings", "bell") { start(Intent("android.settings.NOTIFICATION_SETTINGS")) })
-        if (items.boxes.isNotEmpty()) add(Act("Refresh", "arrow-counter-clockwise") { Post.refresh(box?.id); shelf?.let(Post::look) })
-        add(Act("Email Accounts", "at") { pages.push(AccountsPage(context)) })
+        if (items.boxes.isNotEmpty()) add(Act("Refresh", "refresh") { Post.refresh(box?.id); shelf?.let(Post::look) })
+        add(Act("Email Accounts", "mail-accounts") { pages.push(AccountsPage(context)) })
         add(Act("Accounts", "user") { start(Intent(Settings.ACTION_SYNC_SETTINGS)) })
     }
     private fun start(i: Intent) = try { context.startActivity(i, Go.plain()) } catch (e: Exception) { pages.toast.say("Not available") }
@@ -227,9 +227,9 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     private fun bandActs(day: String, at: Long) = listOf(
         Act("To Top", "arrow-up", "T") { scroll.glide(0f); invalidate() }, Act("To Bottom", "arrow-down", "B") { scroll.glide(scroll.end); invalidate() },
-        Act("Next Day", "caret-down") { hop(day, 1) }, Act("Previous Day", "caret-up") { hop(day, -1) },
-        Act("Mark Prior Read", "envelope-open") { val l = now.filter { it.time <= at && it.unread }; pages.dialog.ask("Mark Prior Read", "Mark all entries from $day and before as read?", Act("Cancel") {}, Act("Mark Read") { read(l, true) }) },
-        Act("Delete Prior", "trash", last = true) { val l = now.filter { it.time <= at }; pages.dialog.ask("Delete Prior", "Delete all entries from $day and before?", Act("Cancel") {}, Act("Delete") { delete(l) }) },
+        Act("Next Day", "next") { hop(day, 1) }, Act("Previous Day", "previous") { hop(day, -1) },
+        Act("Mark Prior Read", "prior-read") { val l = now.filter { it.time <= at && it.unread }; pages.dialog.ask("Mark Prior Read", "Mark all entries from $day and before as read?", Act("Cancel") {}, Act("Mark Read") { read(l, true) }) },
+        Act("Delete Prior", "prior-delete", last = true) { val l = now.filter { it.time <= at }; pages.dialog.ask("Delete Prior", "Delete all entries from $day and before?", Act("Cancel") {}, Act("Delete") { delete(l) }) },
     )
     private fun hop(day: String, by: Int) { val b = rows.filterIsInstance<Band>(); val n = b.indexOfFirst { it.name == day } + by; b.getOrNull(n)?.let { r -> rows.getOrNull(rows.indexOf(r) + 1)?.let { light(it.key) } } }
 

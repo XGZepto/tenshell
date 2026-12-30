@@ -125,7 +125,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private val names = HashMap<String, String>()
     private fun file(k: Kept): Part {
         val b = Bit(Uri.EMPTY, k.piece.type, k.piece.name); val key = "file${k.id}"
-        return Part(88f, listOf(Spot(key, 0f, 0f, W, 86f, { Held(k.piece.name, size(k), listOf(Act("Open", "arrow-square-out", "O") { open(k) }, Act("Save", "floppy-disk", "V") { fetch(k) { Attached.save(pages, bit(it, k)) } }, Act("Share", "share-network") { fetch(k) { share(it, k) } })) }) { open(k) })) { c, y ->
+        return Part(88f, listOf(Spot(key, 0f, 0f, W, 86f, { Held(k.piece.name, size(k), listOf(Act("Open", "arrow-square-out", "O") { open(k) }, Act("Save", "save", "V") { fetch(k) { Attached.save(pages, bit(it, k)) } }, Act("Share", "share-network") { fetch(k) { share(it, k) } })) }) { open(k) })) { c, y ->
             Look.icon(c, b.icon, 52f, y + 43f, 56f, ink(key)); medium.color = ink(key); val step = steps[k.id]
             val s = TextUtils.ellipsize(k.piece.name, medium, 540f, TextUtils.TruncateAt.MIDDLE); c.drawText(s, 0, s.length, 96f, y + 42f, medium)
             if (step != null) { fill.color = colors.bandRule; c.drawRect(96f, y + 58f, 640f, y + 64f, fill); fill.color = if (lights(key)) Color.WHITE else Look.ACCENT; c.drawRect(96f, y + 58f, 96f + 544f * step, y + 64f, fill) }
@@ -335,22 +335,22 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     // ---- what can be done
 
     override fun acts(): List<Act> = buildList {
-        if (l.out || l.role == Role.DRAFTS) { add(Act("Edit", "pencil-simple", "R") { edit() }); if (l.out && l.trouble.isNotEmpty()) add(Act("Send Again", "arrow-counter-clockwise") { again() }) }
+        if (l.out || l.role == Role.DRAFTS) { add(Act("Edit", "pencil-simple", "R") { edit() }); if (l.out && l.trouble.isNotEmpty()) add(Act("Send Again", "resend") { again() }) }
         else {
             add(Act("Reply", "arrow-bend-up-left", "R") { answer(1) }); if (many(box?.address.orEmpty())) add(Act("Reply All", "arrow-bend-double-up-left", "L") { answer(2) }); add(Act("Forward", "arrow-bend-up-right", "F") { answer(3) })
             add(Act("Mark Unread", "envelope-simple", "U") { act { Post.seen(listOf(it.copySeen()), false) }; pages.pop() })
-            add(Act(if (l.flag) "Clear Flag" else "Flag", "flag", "W") { act { Post.flag(listOf(it), !it.flag) } })
+            add(Act(if (l.flag) "Clear Flag" else "Flag", if (l.flag) "flag-off" else "flag", "W") { act { Post.flag(listOf(it), !it.flag) } })
             add(Act("File", "folder", "I") { pages.push(ShelfPage(context, l.box, "File Message", l.folder) { f -> away("Filed") { Post.move(listOf(l), f) } }) })
-            add(Act(if (priority) "Remove Priority" else "Add Priority", "star") { val p = !priority; priority = p; act { Store.of(context).dear(it.who.at, p) } })
+            add(Act(if (priority) "Remove Priority" else "Add Priority", if (priority) "rank-down" else "rank-up") { val p = !priority; priority = p; act { Store.of(context).dear(it.who.at, p) } })
             addAll(person(l.who).take(1))
             if (l.role == Role.SENT) add(Act("Edit and Resend", "pencil-simple") { edit() })
         }
-        if (near().size > 1) { add(Act("Next", "caret-down", "N") { turn(1) }); add(Act("Previous", "caret-up", "P") { turn(-1) }) }
+        if (near().size > 1) { add(Act("Next", "next", "N") { turn(1) }); add(Act("Previous", "previous", "P") { turn(-1) }) }
         add(Act("Delete", "trash", "Del", last = true) { delete() })
     }
     private fun Letter.copySeen() = Letters.of(context).letter(id) ?: this
     private fun act(run: (Letter) -> Unit) { val x = l; Desk.work.execute { run(x); reload() } }
-    private fun person(w: Whose): List<Act> { val one = known.takeIf { w.at == l.who.at } ?: People.of(context, w.at)?.id; return listOf(if (one != null) Act("View Contact", "user") { Cards.view(pages, one) } else Act("Add to Contacts", "user-plus") { Cards.add(pages, w.at) }, Act("Compose", "note-pencil") { pages.push(WritePage(context, box?.id, to = listOf(w))) }, Act("Copy Address", "copy") { copy(w.at) }) }
+    private fun person(w: Whose): List<Act> { val one = known.takeIf { w.at == l.who.at } ?: People.of(context, w.at)?.id; return listOf(if (one != null) Act("View Contact", "contact-open") { Cards.view(pages, one) } else Act("Add to Contacts", "contact-add") { Cards.add(pages, w.at) }, Act("Compose", "note-pencil") { pages.push(WritePage(context, box?.id, to = listOf(w))) }, Act("Copy Address", "copy") { copy(w.at) }) }
     private fun copy(s: String) { Notices.copy(context, s); pages.toast.say("Copied") }
     private fun answer(how: Int) { val b = body ?: return pages.toast.say(why ?: "Not here yet"); pages.push(WritePage(context, l.box, l, b, how)) }
     private fun edit() { val b = body ?: return; pages.push(WritePage(context, l.box, l, b, 0)) }

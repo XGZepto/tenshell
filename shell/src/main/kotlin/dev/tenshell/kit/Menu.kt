@@ -132,7 +132,7 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
             if (n == p.lit && p === front && open == 1f) { fill.color = Look.FOCUS; c.drawRect(0f, y, w, H, fill) }
             sheet(c, n, y, w, p.row)
             val ink = if (n == p.lit) Color.WHITE else more.color
-            Look.icon(c, if (p.name != null) "arrow-right" else "arrow-left", 48f, y + p.row / 2, 40f, ink)
+            Look.mark(c, if (p.name != null) "arrow-right" else "arrow-left", 48f, y + p.row / 2, ink)
             if (open > .5f) { val keep = more.color; more.color = ink; c.drawText("MORE", 96f, y + p.row / 2 + 9f, more); more.color = keep }
         }
         c.restore()
@@ -144,7 +144,7 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
         if (y > H || y + p.row < BAR) return
         if (n == p.lit) { fill.color = Look.FOCUS; c.drawRect(0f, y, w, y + p.row, fill) }
         if (p === front) sheet(c, n, y, w, p.row)
-        Look.icon(c, a.icon, if (open == 0f) STRIP / 2 else STRIP / 2 + (48f - STRIP / 2) * open, y + p.row / 2 - 1f, 48f, Color.WHITE, faded)
+        Look.mark(c, a.icon, if (open == 0f) STRIP / 2 else STRIP / 2 + (48f - STRIP / 2) * open, y + p.row / 2 - 1f, Color.WHITE, faded)
         if (open > .3f) {
             words.alpha = (255 * faded).toInt()
             val t = Look.short(a.name, words, p.full - 136f); c.drawText(t, 0, t.length, 96f, y + p.row / 2 + 10f, words); words.alpha = 255
@@ -165,7 +165,7 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
         val a = p.act(named) ?: return; val y = p.y(named); val x = W - STRIP - (435f - STRIP) * pull.at
         c.save(); c.clipRect(x, y, W, y + p.row); c.translate(x, 0f)
         fill.color = if (named == p.lit) Look.FOCUS else ground; c.drawRect(0f, y, 435f, y + p.row, fill)
-        Look.icon(c, a.icon, 48f, y + p.row / 2 - 1f, 48f, Color.WHITE); c.drawText(a.name, 96f, y + p.row / 2 + 10f, words)
+        Look.mark(c, a.icon, 48f, y + p.row / 2 - 1f, Color.WHITE); c.drawText(a.name, 96f, y + p.row / 2 + 10f, words)
         fill.color = 0xFF0092CC.toInt(); c.drawRect(0f, y, 4f, y + p.row, fill)
         fill.color = rule; c.drawRect(0f, y + p.row - 2f, 435f, y + p.row, fill)
         c.restore()

@@ -45,7 +45,7 @@ class ThreadPage(context: Context, private val one: Letter) : ListPage(context),
         if (l.out || l.role == Role.DRAFTS) add(Act("Edit", "pencil-simple", "R") { open(pages, l) { all } })
         else { add(Act("Reply", "arrow-bend-up-left", "R") { answer(pages, l, 1) }); add(Act("Reply All", "arrow-bend-double-up-left", "L") { answer(pages, l, 2) }); add(Act("Forward", "arrow-bend-up-right", "F") { answer(pages, l, 3) }) }
         add(Act(if (l.seen) "Mark Unread" else "Mark Read", if (l.seen) "envelope-simple" else "envelope-open", "K") { Desk.work.execute { Post.seen(listOf(l), !l.seen) } })
-        add(Act(if (l.flag) "Clear Flag" else "Flag", "flag", "W") { Desk.work.execute { Post.flag(listOf(l), !l.flag) } })
+        add(Act(if (l.flag) "Clear Flag" else "Flag", if (l.flag) "flag-off" else "flag", "W") { Desk.work.execute { Post.flag(listOf(l), !l.flag) } })
         if (l.uid > 0) add(Act("File", "folder", "I") { pages.push(ShelfPage(context, l.box, "File Message", l.folder) { f -> Desk.work.execute { Post.move(listOf(l), f) }; pages.toast.say("Filed") }) })
         add(Act("Select More", "list-checks") { selectMore("mail${l.id}") }); add(Act("Delete", "trash", "Del", last = true) { delete(listOf(l)) })
     }

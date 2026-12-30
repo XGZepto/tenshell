@@ -98,11 +98,11 @@ class Foot(context: Context) : View(context) {
                 DISC -> {
                     val g = if (on) maxOf(glow.at, 0f) else glow.at
                     p.color = Look.fade(Look.mix(disc, Look.FOCUS, g), faded); c.drawCircle(360f, UP + 16f, 48f + 5f * g, p)
-                    Look.icon(c, s.act!!.icon, 360f, UP + 16f, 48f, 0xFFF0F0F0.toInt(), faded)
+                    Look.mark(c, s.act!!.icon, 360f, UP + 16f, 0xFFF0F0F0.toInt(), faded)
                     small.color = Look.fade(ink, faded); c.drawText(s.act.name, 360f, UP + 88f, small)
                 }
                 NAMED -> {
-                    Look.icon(c, s.act!!.icon, s.x, UP + 36f, 48f, ink, faded)
+                    Look.mark(c, s.act!!.icon, s.x, UP + 36f, ink, faded)
                     small.color = Look.fade(ink, faded); c.drawText(s.act.name, s.x, UP + 88f, small)
                 }
             }
@@ -115,7 +115,7 @@ class Foot(context: Context) : View(context) {
         else if (on) { p.color = Look.ACCENT; c.drawRect(s.from, UP, s.to, UP + 4f, p) }
         else if (n == pressed) { p.color = if (bright) 0xFFB0B0B0.toInt() else 0xFF444444.toInt(); c.drawRect(s.from, UP, s.to, UP + 4f, p) }
         val tint = if (lit) Color.WHITE else if (on) Look.ACCENT else ink
-        Look.icon(c, t.icon, s.x, UP + 35f, 48f, tint, faded)
+        Look.mark(c, t.icon, s.x, UP + 35f, tint, faded)
         small.color = Look.fade(if (on && !lit && !bright) Look.mix(Look.ACCENT, Color.WHITE, .67f) else tint, faded)
         c.drawText(t.name, s.x, UP + 88f, small)
         if (t.fresh > 0) {

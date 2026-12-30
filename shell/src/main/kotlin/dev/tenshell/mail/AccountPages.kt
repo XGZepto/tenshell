@@ -32,7 +32,7 @@ class AccountsPage(context: Context) : ListPage(context) {
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); Post.changed -= watch }
     override fun came() { load() }
     private fun load() { Desk.work.execute { val l = Letters.of(context).boxes(); post { all = l; show(l.map { b -> Item("box${b.id}", "envelope-fill", HubItems.GOLD, b.label, b.trouble.let { if (it.isEmpty()) b.address else "Not Connected".let { n -> if (b.trouble == n) n else "$n - ${b.trouble}" } }, ticks = false, alert = b.trouble.isNotEmpty(), held = { acts(b) }) { pages.push(AccountPage(context, b)) } }) } } }
-    private fun acts(b: Box) = listOf(Act("Edit", "pencil-simple") { pages.push(AccountPage(context, b)) }, Act("Refresh", "arrow-counter-clockwise") { Post.refresh(b.id) }, Act("Delete", "trash", "Del", last = true) { gone(this, b) {} })
+    private fun acts(b: Box) = listOf(Act("Edit", "pencil-simple") { pages.push(AccountPage(context, b)) }, Act("Refresh", "refresh") { Post.refresh(b.id) }, Act("Delete", "trash", "Del", last = true) { gone(this, b) {} })
     override fun acts() = listOf(Act("Add Account", "plus", "A") { pages.push(AddPage(context)) })
     companion object {
         fun gone(p: dev.tenshell.kit.Page, b: Box, then: () -> Unit) = p.pages.dialog.ask("Delete ${b.label} account?", "Any messages from this account will be removed from your device.", Act("Cancel") {}, Act("Delete") { Desk.work.execute { Post.gone(b.id) }; then() })
@@ -140,7 +140,7 @@ class AccountPage(context: Context, private val b: Box?, at: String = "", secret
 
     init { foot.visibility = INVISIBLE; edge() }
     override val bottomEdge get() = H - lift
-    override fun acts() = if (b == null) emptyList() else listOf(Act("Refresh", "arrow-counter-clockwise") { Post.refresh(b.id) }, Act("Delete", "trash", "Del", last = true) { AccountsPage.gone(this, b) { pages.pop() } })
+    override fun acts() = if (b == null) emptyList() else listOf(Act("Refresh", "refresh") { Post.refresh(b.id) }, Act("Delete", "trash", "Del", last = true) { AccountsPage.gone(this, b) { pages.pop() } })
     override fun came() { if (parts.isEmpty()) { lay(); if (b == null) stand(if (at0.isEmpty()) address.field else pass.field) } }
     private val at0 = at
     private fun lay() {

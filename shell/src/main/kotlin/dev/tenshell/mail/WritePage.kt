@@ -87,11 +87,11 @@ class WritePage(
     }
     private var from: Part? = null; private var bcc_ = false
 
-    private fun bar() = foot.set { start = Foot.Start.NONE; main = Act("Attach", "paperclip") { pages.push(AttachPage(context, this@WritePage) { attach(it) }) }; right = Act("Importance", "exclamation-mark-bold") { pages.push(RankPage(context, rank) { rank = it; touch() }) }; dots = true; onDots = { pages.menu() } }
+    private fun bar() = foot.set { start = Foot.Start.NONE; main = Act("Attach", "paperclip") { pages.push(AttachPage(context, this@WritePage) { attach(it) }) }; right = Act("Importance", "importance") { pages.push(RankPage(context, rank) { rank = it; touch() }) }; dots = true; onDots = { pages.menu() } }
     override fun acts() = listOf(
-        Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { attach(it) }) }, Act("Importance", "exclamation-mark-bold") { pages.push(RankPage(context, rank) { rank = it; touch() }) },
-        if (bcc_ || bc.list.isNotEmpty()) Act("Remove Bcc", "minus") { bcc_ = false; bc.put(emptyList()); lay(); stand(a.type) } else Act("Add Bcc", "plus") { bcc_ = true; lay(); stand(bc.type) },
-        Act("Save", "floppy-disk", on = box != null) { keep() }, Act("Send", "paper-plane-right", on = ready) { save() },
+        Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { attach(it) }) }, Act("Importance", "importance") { pages.push(RankPage(context, rank) { rank = it; touch() }) },
+        if (bcc_ || bc.list.isNotEmpty()) Act("Remove Bcc", "bcc-remove") { bcc_ = false; bc.put(emptyList()); lay(); stand(a.type) } else Act("Add Bcc", "bcc-add") { bcc_ = true; lay(); stand(bc.type) },
+        Act("Save", "save", on = box != null) { keep() }, Act("Send", "paper-plane-right", on = ready) { save() },
     )
 
     // ---- what goes with it
@@ -127,7 +127,7 @@ class WritePage(
         if (Whose.good(q) && seen.add(q.lowercase())) out.add(0, mate(q))
         post { got(out) }
     }
-    private fun held(m: Mate): List<Act> { val one = People.of(context, m.at); return listOf(if (one != null) Act("View Contact", "user") { Cards.view(pages, one.id) } else Act("Add to Contact", "user-plus") { Cards.add(pages, m.at, m.name.takeIf { it != m.at }.orEmpty(), true) }) }
+    private fun held(m: Mate): List<Act> { val one = People.of(context, m.at); return listOf(if (one != null) Act("View Contact", "contact-open") { Cards.view(pages, one.id) } else Act("Add to Contact", "contact-add") { Cards.add(pages, m.at, m.name.takeIf { it != m.at }.orEmpty(), true) }) }
     private fun more(add: (Mate) -> Unit) = pages.push(ChoosePage(context, "Choose Contact", { true }) { p ->
         Desk.work.execute {
             val l = ArrayList<Pair<String, String>>()

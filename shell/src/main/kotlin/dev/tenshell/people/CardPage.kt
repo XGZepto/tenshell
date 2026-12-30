@@ -136,9 +136,9 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     override fun acts(): List<Act> {
         val c = card ?: return emptyList(); val n = book.person(id)?.numbers?.filter { it.speaks }.orEmpty()
         fun number(go: (String) -> Unit) { if (n.size == 1) go(n[0].number) else pages.menu.open(Held(c.name, "", n.map { x -> Act("${x.kind}  ${People.nice(x.number)}", "phone") { go(x.number) } }), emptyList()) }
-        return listOf(Act("Edit", "pencil-simple") { edit() }, Act(if (c.dear) "Remove Favorite" else "Add as Favorite", if (c.dear) "star-fill" else "star") { dear() }, Act("Links", "link") { links() },
+        return listOf(Act("Edit", "pencil-simple") { edit() }, Act(if (c.dear) "Remove Favorite" else "Add as Favorite", if (c.dear) "favourite-remove" else "favourite-add") { dear() }, Act("Links", "link") { links() },
             Act("Call", "phone", on = n.isNotEmpty()) { number { Dial.call(context, it) } }, Act("Send Text Message", "chat-circle-text", on = n.isNotEmpty()) { number(::text) },
-            Act("Add to Group", "users") { groups() }, Act("Share Contact", "share-network") { Cards.share(context, listOf(id)) },
+            Act("Add to Group", "users") { groups() }, Act("Share Contact", "contact-share") { Cards.share(context, listOf(id)) },
             Act("Delete", "trash", "Del", last = true) { pages.dialog.ask("Delete", "Delete ${c.name}?", Act("Cancel") {}, Act("Delete") { card = null; pages.pop(); book.delete(listOf(id)) }) })
     }
     private fun groups() = Desk.work.execute {
@@ -290,7 +290,7 @@ class LinksPage(context: Context, private val id: Long) : ListPage(context) {
     override val name = "Links"
     override val searches get() = false
     private var raws = listOf<Raw>()
-    init { foot.set { start = Foot.Start.BACK; onStart = { pages.back() }; main = Act("Add Link", "link") { add() } } }
+    init { foot.set { start = Foot.Start.BACK; onStart = { pages.back() }; main = Act("Add Link", "link-add") { add() } } }
     override fun came() = load()
     private fun load(): Unit = Desk.work.execute {
         val l = Card.raws(context, id)

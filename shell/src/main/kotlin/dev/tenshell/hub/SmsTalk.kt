@@ -76,7 +76,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
 
     override fun acts(): List<Act> = buildList {
         if (!group) add(Act("Call", "phone", "L") { dev.tenshell.phone.Dial.call(c, numbers.first()) })
-        if (!group) add(if (one != null) Act("View Contact", "user") { title() } else Act("Add to Contacts", "user-plus") { title() })
+        if (!group) add(if (one != null) Act("View Contact", "contact-open") { title() } else Act("Add to Contacts", "contact-add") { title() })
         if (!group) add(Act("Copy Number", "copy") { Notices.copy(c, numbers.first()) })
     }
     override fun title() {

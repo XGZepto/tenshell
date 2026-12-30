@@ -96,7 +96,7 @@ class PeoplePane(context: Context) : PeopleList(context) {
         out += PersonRow(book, p, on, hit = hit, held = { acts(p) }) { open(if (on) -1 else p.id) }
         if (on) {
             out += UnderRow("p${p.id}v", "user", "View Contact Details", "") { Cards.view(pages, p.id) }
-            for ((n, x) in p.numbers.withIndex()) if (x.speaks) out += UnderRow("p${p.id}n$n", "phone", People.nice(x.number), x.kind, held = { listOf(Act("Call", "phone") { Dial.call(context, x.number) }, Act("Send Text Message", "chat-circle-text") { Dial.text(context, x.number) }, Act("Copy Number", "copy") { copy(x.number) }, Act("Add to Speed Dial", "star") { speed(x.number) }) }) { Dial.call(context, x.number) }
+            for ((n, x) in p.numbers.withIndex()) if (x.speaks) out += UnderRow("p${p.id}n$n", "phone", People.nice(x.number), x.kind, held = { listOf(Act("Call", "phone") { Dial.call(context, x.number) }, Act("Send Text Message", "chat-circle-text") { Dial.text(context, x.number) }, Act("Copy Number", "copy") { copy(x.number) }, Act("Add to Speed Dial", "favourite-add") { speed(x.number) }) }) { Dial.call(context, x.number) }
         }
         return out
     }
@@ -110,11 +110,11 @@ class PeoplePane(context: Context) : PeopleList(context) {
         val n = p.numbers.filter { it.speaks }
         if (n.size < 2) add(Act("Call", "phone", on = n.isNotEmpty()) { Dial.call(context, n[0].number) }) else n.forEach { x -> add(Act("Call ${x.kind}", "phone") { Dial.call(context, x.number) }) }
         add(Act("Send Text Message", "chat-circle-text", on = n.isNotEmpty()) { phone.number(p) { Dial.text(context, it) } })
-        add(Act("Add to Speed Dial", "star", on = n.isNotEmpty()) { phone.number(p, speed) })
+        add(Act("Add to Speed Dial", "favourite-add", on = n.isNotEmpty()) { phone.number(p, speed) })
         add(Act("View Contact Details", "address-book") { Cards.view(pages, p.id) })
         add(Act("Select More", "list-checks") { opened = -1; list(); selectMore("p${p.id}") })
         add(Act("Delete", "trash", "Del", last = true) { away(listOf(p)) })
     }
-    override fun acts() = listOf(Act("New Contact", "user-plus") { Cards.create(pages) }, Act("Search", "magnifying-glass") { search(true) }, Act("Select More", "list-checks", on = book.all.isNotEmpty()) { opened = -1; list(); selectMore(null) })
+    override fun acts() = listOf(Act("New Contact", "contact-new") { Cards.create(pages) }, Act("Search", "magnifying-glass") { search(true) }, Act("Select More", "list-checks", on = book.all.isNotEmpty()) { opened = -1; list(); selectMore(null) })
     override fun picked(keys: Set<String>) = listOf(Act("Delete", "trash", "Del", keys.isNotEmpty()) { away(book.all.filter { "p${it.id}" in keys }) })
 }

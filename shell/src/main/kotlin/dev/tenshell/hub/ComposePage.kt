@@ -86,7 +86,7 @@ class ToPage(context: Context, private val body: String = "", private val files:
         return super.key(code, e)
     }
     override fun restyle() { super.restyle(); say.restyle() }
-    override fun acts() = listOf(Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { say.add(it) }) }, Act("Send", "paper-plane-right", on = ready) { save() }, Act("Cancel", "prohibit") { cancel() })
+    override fun acts() = listOf(Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { say.add(it) }) }, Act("Send", "paper-plane-right", on = ready) { save() }, Act("Cancel", "cancel") { cancel() })
 
     // ---- whom
 
@@ -107,7 +107,7 @@ class ToPage(context: Context, private val body: String = "", private val files:
         if (q.count(Char::isDigit) > 2 && q.none(Char::isLetter) && out.none { it.at.filter(Char::isDigit) == q.filter(Char::isDigit) }) out.add(0, mate(q))
         post { got(out) }
     }
-    private fun held(m: Mate): List<Act> { val one = People.of(context, m.at); return listOf(if (one != null) Act("View Contact", "user") { Cards.view(pages, one.id) } else Act("Add to Contact", "user-plus") { Cards.add(pages, m.at) }) }
+    private fun held(m: Mate): List<Act> { val one = People.of(context, m.at); return listOf(if (one != null) Act("View Contact", "contact-open") { Cards.view(pages, one.id) } else Act("Add to Contact", "contact-add") { Cards.add(pages, m.at) }) }
     private fun more() = pages.push(ChoosePage(context, "To") { p ->
         val l = p.numbers.filter { it.speaks }
         if (l.size == 1) to.add(mate(l[0].number)) else post { pages.menu.open(l.map { n -> Act("${n.kind}  ${People.nice(n.number)}", "phone") { to.add(mate(n.number)) } }) }

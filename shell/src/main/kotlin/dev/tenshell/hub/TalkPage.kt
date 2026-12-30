@@ -141,10 +141,10 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
         override fun acts() = listOfNotNull(
             if (m.waits) Act("Download", "download-simple") { bring(m) } else null,
             if (bit != null) Act("Open", "arrow-square-out", "O") { Attached.open(pages, bit) } else null,
-            if (bit != null) Act("Save", "floppy-disk", "V") { Attached.save(pages, bit) } else null,
+            if (bit != null) Act("Save", "save", "V") { Attached.save(pages, bit) } else null,
             if (bit == null && m.text.isNotEmpty()) Act("Copy", "copy", "C") { Notices.copy(context, m.text); pages.toast.say("Copied") } else null,
             if (bit == null) Notices.codeIn(m.text)?.let { code -> Act("Copy $code", "copy") { Notices.copy(context, code); pages.toast.say("Copied") } } else null,
-            if (m.state == State.FAILED) Act("Send Again", "arrow-counter-clockwise") { again(m) } else null,
+            if (m.state == State.FAILED) Act("Send Again", "resend") { again(m) } else null,
             if (!m.waits) Act("Forward", "arrow-bend-up-right", "F") { pages.push(ToPage(context, m.text, m.bits.map { it.at })) } else null,
             if (bit != null) Act("Share", "share-network") { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(bit.type).putExtra(Intent.EXTRA_STREAM, bit.at).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null), Go.plain()) } else null,
             Act("Delete", "trash", "Del", last = true) { Desk.work.execute { talk.drop(m); post { load() } } },
@@ -321,7 +321,7 @@ class PeoplePage(context: Context, private val numbers: List<String>) : ListPage
             fun open() { if (one != null) Cards.view(pages, one.id) else Cards.add(pages, n) }
             Item("p$n", "user-fill", HubPage.GREY, one?.name ?: People.nice(n), if (one != null) "${one.kind}  ${People.nice(n)}" else "", face = one?.face, ticks = false, held = { listOf(
                 Act("Call", "phone", "L") { dev.tenshell.phone.Dial.call(context, n) }, Act("Text", "chat-circle-text", "M") { Desk.work.execute { val t = SmsTalk.to(context, listOf(n)); post { pages.push(TalkPage(context, t)) } } },
-                Act(if (one != null) "View Contact" else "Add to Contacts", if (one != null) "user" else "user-plus") { open() }, Act("Copy Number", "copy") { Notices.copy(context, n); pages.toast.say("Copied") }) }) { open() }
+                Act(if (one != null) "View Contact" else "Add to Contacts", if (one != null) "contact-open" else "contact-add") { open() }, Act("Copy Number", "copy") { Notices.copy(context, n); pages.toast.say("Copied") }) }) { open() }
         }) }
     }
 }
