@@ -57,7 +57,7 @@ class Preview(context: Context) : FrameLayout(context) {
     private val shade = Paint()
 
     // The BlackBerry key, while the band is out, gives it the trackpad.
-    private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (n != null) { stay(); lit = if (canReply) 1 else 2; window.keys = true; requestFocus(); invalidate() } } }
+    private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (n != null) { awhile(); lit = if (canReply) 1 else 2; window.keys = true; requestFocus(); invalidate() } } }
 
     init {
         visibility = GONE; setWillNotDraw(false); isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; descendantFocusability = FOCUS_BEFORE_DESCENDANTS
@@ -68,7 +68,7 @@ class Preview(context: Context) : FrameLayout(context) {
     fun close() { context.unregisterReceiver(key); window.close() }
 
     fun show(s: StatusBarNotification) {
-        if (replying || ShellService.cover?.up == true || ShellService.sheet?.isShown == true) return
+        if (replying || ShellService.reminder?.up == true || ShellService.cover?.up == true || ShellService.sheet?.isShown == true) return
         if (HomeActivity.inFront && HomeActivity.view?.atHub == true) return
         if (try { ActivityTaskManager.getService().focusedRootTaskInfo?.topActivity?.packageName == s.packageName && s.packageName != context.packageName } catch (e: Exception) { false }) return
         val x = s.notification.extras; val id = Notices.talkOf(s)
@@ -84,10 +84,13 @@ class Preview(context: Context) : FrameLayout(context) {
         slide.set(-720f); slide.go(0f, 300f, ease = { t -> if (t >= 1f) 1f else 1 - 2f.pow(-10 * t) })
         removeCallbacks(out); postDelayed(out, 5000); removeCallbacks(turn); postDelayed(turn, 2000)
     }
+    /** Something more pressing stands over all. */
+    fun aside() { if (!replying && n != null) hide() }
     /** The app took it back, or it was read somewhere. */
     fun gone(key: String) { if (n?.key == key && !replying) hide() }
 
     private fun stay() = removeCallbacks(out)
+    private fun awhile() { stay(); if (!replying) postDelayed(out, 5000) }
     private fun hide() { stay(); removeCallbacks(turn); replying = false; n = null; visibility = GONE; window.keys = false; band(false); field.fill("") }
     private fun band(up: Boolean) = context.sendBroadcast(Intent(Keys.BAND_UP).setPackage(context.packageName).putExtra("up", up).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
     private fun size() { window.tall = BAND + SHADOW + if (replying) ROW + (if (hints.isEmpty()) 0 else CHIPS) else 0 }
@@ -192,6 +195,7 @@ class Preview(context: Context) : FrameLayout(context) {
             KeyEvent.KEYCODE_DEL, KeyEvent.KEYCODE_ENDCALL -> hide()
             else -> return super.onKeyDown(code, e)
         }
+        if (n != null) awhile()
         invalidate(); return true
     }
 

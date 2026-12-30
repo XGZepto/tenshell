@@ -49,7 +49,7 @@ class HubPage(context: Context) : ListPage(context) {
 
     override val corner = Act("Instant Actions", "list-checks") { quick = !quick; list() }
     override val cornerOn get() = quick
-    override val empty get() = if (files || view != "hub") "No entries in this view" else "Nothing here yet"
+    override val empty get() = if (searching) "No matches" else if (files || view != "hub") "No entries in this view" else "Nothing here yet"
 
     // ---- the list
 
@@ -61,6 +61,8 @@ class HubPage(context: Context) : ListPage(context) {
         val all = if (!searching) now else items.all.filter { it.key !in gone && (q.isEmpty() || it.title.lowercase().contains(q) || it.text.lowercase().contains(q) || it.numbers.any { n -> n.contains(q) }) && filters.all { f -> passes(f, it) } }
         val out = ArrayList<Row>(); var day = ""
         val format = DateFormat.getBestDateTimePattern(resources.configuration.locales[0], "EEEEdMMMMyyyy"); val hour = DateFormat.getTimeFormat(context)
+        val on = if (searching || files) emptyList() else if (view == "notes") items.going else if (view == "hub") items.going.filter { it.moves } else emptyList()
+        if (on.isNotEmpty()) { out += Band("Ongoing"); out += on }
         for (i in all) {
             val d = DateFormat.format(format, Date(i.time)).toString()
             if (d != day) { val at = i.time; out += Band(d) { bandActs(d, at) }; day = d }
@@ -166,6 +168,8 @@ class HubPage(context: Context) : ListPage(context) {
 
     private fun read(l: List<HubItem>, yes: Boolean) = Desk.work.execute { for (i in l) if (i.unread == yes) i.read(context, yes); items.soon() }
     private fun copy(text: String) { Notices.copy(context, text); pages.toast.say("Copied") }
+
+    override fun erase(key: String) = delete(items.all.filter { it.key == key })
 
     /** They fold away at once, and are gone for good when they can no longer be brought back. */
     private fun delete(l: List<HubItem>) {

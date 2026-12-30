@@ -129,7 +129,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
                         new?.mine ?: ((last?.third ?: 1) != 1), last?.third == Telephony.Sms.MESSAGE_TYPE_FAILED)
                 }
             }
-            return list
+            return list.sortedByDescending { it.time }
         }
     }
 }

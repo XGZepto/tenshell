@@ -1,0 +1,10 @@
+<resources>
+    <!-- Our own bar shows timers and calls: Android's chips for them are pushed out on the left. -->
+    <dimen name="status_bar_padding_start">720px</dimen>
+    <!-- Android's sign that the camera or the microphone is in use stays, in our bar's measure. -->
+    <dimen name="ongoing_appops_chip_height">30px</dimen>
+    <dimen name="ongoing_appops_chip_icon_size">22px</dimen>
+    <dimen name="ongoing_appops_chip_side_padding">8px</dimen>
+    <dimen name="ongoing_appops_chip_bg_corner_radius">3px</dimen>
+    <dimen name="ongoing_appops_chip_min_width">40px</dimen>
+</resources>

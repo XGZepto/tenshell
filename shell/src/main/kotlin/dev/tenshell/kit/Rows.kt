@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
 /** What stands in a list. */
 abstract class Row(val key: String, val tall: Float) {
     open val lights get() = true
+    /** It stays at the top while what belongs to it passes under it. */
+    open val stays get() = !lights
     /** It draws its own ground, held or lit. */
     open val own get() = false
     open val name = ""
@@ -53,13 +55,15 @@ open class Item(
         val p = l.paint; val k = Type.k; val text = if (lit) Color.WHITE else l.colors.text; val soft = if (lit) 0xD0FFFFFF.toInt() else l.colors.second
         if (colour != 0) { p.color = colour; c.drawRect(0f, y, 7f, y + tall - 2f, p) }
         if (face != null) Type.face(c, face, 12f, y + (tall - 72f) / 2, 72f) else if (glyph != null) Look.glyph(c, glyph, 49f, y + tall / 2 - 1f, 64f, if (lit) Color.WHITE else ink) else Look.icon(c, icon, 49f, y + tall / 2 - 1f, 52f, if (lit) Color.WHITE else ink)
+        val cells = if (l.choosing) emptyList() else cells
         var end = W - 20f
         for (a in cells.asReversed()) {
             val x = end - CELL + 20f
             p.color = if (lit) 0x40FFFFFF else l.colors.bandRule; c.drawRect(x, y + 18f, x + 1f, y + tall - 20f, p)
             if (l.pressedCell === a) { p.color = if (l.colors.surface == -1) 0x1A000000 else 0x26FFFFFF; c.drawRect(x + 1f, y, x + CELL, y + tall - 2f, p) }
-            Look.icon(c, a.icon, x + CELL / 2, y + tall / 2 - 12f, 40f, if (lit) Color.WHITE else Look.ACCENT)
-            Type.small.color = soft; c.drawText(a.name, x + CELL / 2, y + tall - 14f, Type.small)
+            val on = l.lights(a); if (on) { p.color = Look.FOCUS; c.drawRect(x + 1f, y, x + CELL, y + tall - 2f, p) }
+            Look.icon(c, a.icon, x + CELL / 2, y + tall / 2 - 12f, 40f, if (lit || on) Color.WHITE else Look.ACCENT)
+            Type.small.color = if (on) 0xD0FFFFFF.toInt() else soft; c.drawText(a.name, x + CELL / 2, y + tall - 14f, Type.small)
             end = x - 12f
         }
         Type.time.color = soft; if (time.isNotEmpty() && cells.isEmpty()) c.drawText(time, 700f, y + 38f * k, Type.time)

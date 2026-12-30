@@ -137,9 +137,9 @@ abstract class ListPage(context: Context) : Page(context) {
             if (y + r.tall >= top) row(c, n, r, y)
         }
         // The band stays at the top while its rows pass under it.
-        val b = rows.indices.lastOrNull { !rows[it].lights && tops[it] <= scroll.at } ?: -1
+        val b = rows.indices.lastOrNull { rows[it].stays && tops[it] <= scroll.at } ?: -1
         if (b >= 0 && scroll.at > tops[b]) {
-            val next = (b + 1 until rows.size).firstOrNull { !rows[it].lights }?.let { tops[it] - scroll.at - rows[b].tall } ?: 0f
+            val next = (b + 1 until rows.size).firstOrNull { rows[it].stays }?.let { tops[it] - scroll.at - rows[b].tall } ?: 0f
             rows[b].draw(c, this, top + minOf(0f, next), at == On.LIST && rows[b].key == lit)
         }
         line(c)
@@ -147,7 +147,7 @@ abstract class ListPage(context: Context) : Page(context) {
     }
 
     private fun row(c: Canvas, n: Int, r: Row, y: Float) {
-        val on = (at == On.LIST && r.key == lit) || r.key == held
+        val on = (at == On.LIST && r.key == lit && litCell == null) || r.key == held
         if (!r.lights || r.own) { r.draw(c, this, y, on); return }
         val tick = slid[r.key]?.at ?: 0f
         val foot = y + r.tall - 2f
@@ -225,6 +225,10 @@ abstract class ListPage(context: Context) : Page(context) {
     protected var pressed: String? = null; private set
     private var pressedAt = 0L
     var pressedCell: Act? = null; private set
+    /** The cell of the lit row the trackpad is on; -1: the row itself. It stays as one goes down the rows. */
+    private var cell = -1
+    private val litCell get() = if (cell < 0 || picking != null) null else litRow?.cells?.let { it.getOrNull(minOf(cell, it.size - 1)) }
+    fun lights(a: Act) = at == On.LIST && litCell === a
     private var faded: String? = null; private val fade = Glide { invalidate() }
     private val hold = Runnable { holding() }
 
@@ -314,6 +318,7 @@ abstract class ListPage(context: Context) : Page(context) {
 
     // ---- several at once
 
+    val choosing get() = picking != null
     private var picking: String? = null
     val selecting get() = picking != null
     private val ticks = LinkedHashSet<String>()
@@ -389,7 +394,7 @@ abstract class ListPage(context: Context) : Page(context) {
     private var clicked = 0L
 
     fun light(key: String?) {
-        lit = key; at = if (key == null) On.NONE else On.LIST
+        lit = key; at = if (key == null) { cell = -1; On.NONE } else On.LIST
         val n = rows.indexOfFirst { it.key == key }
         if (n >= 0) {
             val view = foots - top; val y = tops[n]
@@ -424,8 +429,8 @@ abstract class ListPage(context: Context) : Page(context) {
         when (code) {
             KeyEvent.KEYCODE_DPAD_DOWN -> when (at) { On.FOOT -> {}; On.HEAD -> { at = On.NONE; move(1) }; else -> { if (searching) pages.requestFocus(); move(1) } }
             KeyEvent.KEYCODE_DPAD_UP -> if (at == On.FOOT) { bar.light(-1); at = On.LIST; rows.lastOrNull { it.lights && tops[rows.indexOf(it)] < scroll.at + foots - top }?.let { light(it.key) } ?: toHead() } else if (at != On.HEAD) move(-1)
-            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> return false }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> return false }
+            KeyEvent.KEYCODE_DPAD_LEFT -> when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> if (litCell != null) { cell--; invalidate() } else return false }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 if (at == On.NONE) return false
                 if (e.repeatCount == 0) clicked = e.eventTime
@@ -441,7 +446,7 @@ abstract class ListPage(context: Context) : Page(context) {
         if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER || clicked == 0L) return false
         clicked = 0
         when (at) {
-            On.LIST -> litRow?.let(::hit)
+            On.LIST -> litCell?.run?.invoke() ?: litRow?.let(::hit)
             On.FOOT -> (pick?.takeIf { selecting } ?: foot).click()
             On.HEAD -> if (searching) search(false) else if (headAt == 1) corner?.run() else unfold()
             On.NONE -> return false

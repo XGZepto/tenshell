@@ -70,13 +70,29 @@ class Bar(context: Context, private val status: Status) : View(context) {
     private var digits = 0f
     private var change: ValueAnimator? = null
 
+    // ---- Android's own sign for the camera and the microphone, at the right end: a tag first, then a dot
+
+    private var watched = 0
+    private var aside = 0f
+    private var step: ValueAnimator? = null
+    private val dot = Runnable { stepAside(DOT) }
+    private val back = Runnable { stepAside(0f) }
+    private fun stepAside(to: Float) { step?.cancel(); step = ValueAnimator.ofFloat(aside, to).apply { duration = 250; addUpdateListener { aside = it.animatedValue as Float; invalidate() }; start() } }
+    private fun watch() {
+        if (watched == status.watched) return
+        val more = status.watched > watched; watched = status.watched
+        if (watched == 0) { postDelayed(back, 5500); return }
+        removeCallbacks(back); if (more) { removeCallbacks(dot); stepAside(TAG + 26f * (watched - 1)); postDelayed(dot, 4200) }
+    }
+
     override fun onDraw(c: Canvas) {
-        post(::sample)
-        draw(c, context, status, digits, light = shade)
+        post(::sample); post(::watch)
+        draw(c, context, status, digits, light = shade, aside = aside)
     }
 
     companion object {
         const val HEIGHT = 40
+        private const val TAG = 84f; private const val DOT = 16f
         private var INK = 0xFFDADADA.toInt()
         private val mix = ArgbEvaluator()
         private fun blend(from: Int, to: Int, k: Float) = mix.evaluate(k, from, to) as Int
@@ -93,7 +109,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
             if (DateFormat.is24HourFormat(context)) SimpleDateFormat("H:mm", Locale.getDefault()).format(Date(at)) to ""
             else SimpleDateFormat("h:mm", Locale.getDefault()).format(Date(at)) to SimpleDateFormat("a", Locale.getDefault()).format(Date(at)).uppercase()
 
-        fun draw(c: Canvas, context: Context, s: Status, percent: Float = 0f, locked: Boolean = false, light: Float = 1f) {
+        fun draw(c: Canvas, context: Context, s: Status, percent: Float = 0f, locked: Boolean = false, light: Float = 1f, aside: Float = 0f) {
             val white = blend(0xFF1A1A1A.toInt(), Color.WHITE, light); INK = blend(0xFF262626.toInt(), 0xFFDADADA.toInt(), light)
             for (p in arrayOf(time, half, digits, sign)) p.color = white
             kind.color = INK
@@ -112,7 +128,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
                 c.drawText(t, left, 32f, time)
                 if (h.isNotEmpty()) c.drawText(h, left + w + 4f, 32f, half)
             }
-            var r = 711f
+            var r = 711f - aside
             if (s.wifi && s.wifiBars >= 0) { wifi(c, r - 38f, s.wifiBars); r -= 43f }
             if (s.airplane) return
             if (!s.sim || !s.service) { line.color = 0xFFD62020.toInt(); line.strokeWidth = 4.5f; c.drawLine(r - 25f, 9f, r - 3f, 31f, line); c.drawLine(r - 25f, 31f, r - 3f, 9f, line); return }

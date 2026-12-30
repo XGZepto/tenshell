@@ -19,6 +19,7 @@ import dev.tenshell.hub.Attaches
 import dev.tenshell.hub.HubPage
 import dev.tenshell.kit.Pages
 import dev.tenshell.kit.Picker
+import dev.tenshell.system.Lamp
 import dev.tenshell.system.ShellService
 import dev.tenshell.system.homeIntent
 import dev.tenshell.ui.Look
@@ -53,13 +54,14 @@ class HomeActivity : Activity(), Attaches {
         pages = Pages(this, list, true); pages.out = { home.back() }
         home = HomeView(this); home.toHub = { at -> if (at) { pages.requestFocus(); pages.top.seen() } else { pages.hideKeys(); home.requestFocus() } }
         setContentView(FrameLayout(this).apply { clipChildren = false; addView(pages); addView(list.shade); addView(home) })
-        list.news = { home.invalidate() }
+        list.news = { home.invalidate(); Lamp.set(this, list.unread) }
         hub = list
         window.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
         apps.registerCallback(changes)
         registerReceiver(end, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         home.loadApps()
         view = home; home.requestFocus()
+        intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true); intent.removeExtra("talk") }
         // Without this Back would end home itself.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { if (home.atHub) pages.back() else home.back() }
     }
@@ -70,7 +72,7 @@ class HomeActivity : Activity(), Attaches {
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
     // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open. An open message stays where it is.
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { if (inFront) { home.hubNext = false; if (!home.atHub) home.toHubNow() }; hub?.talk(talk, !inFront || !home.atHub) } else if (inFront) home.goHome() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome() }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {

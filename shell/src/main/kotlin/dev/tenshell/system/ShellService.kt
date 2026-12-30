@@ -31,13 +31,13 @@ class ShellService : Service() {
         }
 
         override fun recentsKey() { main.post { startActivity(homeIntent(this@ShellService)) } }
-        override fun lock(showing: Boolean, covered: Boolean, pin: Boolean) { main.post { cover?.lock(showing, covered, pin) } }
+        override fun lock(showing: Boolean, covered: Boolean, pin: Boolean) { main.post { cover?.lock(showing, covered, pin); reminder?.look() } }
         private var android = false
         override fun powerMenu(shown: Boolean) {
             if (shown == android) return
             android = shown
             // Ours goes over Android's, which then closes.
-            if (shown) main.post { power?.show(); sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
+            if (shown) main.post { power?.show(); sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS).putExtra("reason", "power")) }
         }
     }
 
@@ -47,16 +47,16 @@ class ShellService : Service() {
         Look.load(this)
         val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.invalidate() }
         status = s
-        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this)
+        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this); reminder = Reminder(this).also { it.look() }; Lamp.open(this)
         top = TopEdge(sheet!!) { cover?.up != true }
         getSystemService(StatusBarManager::class.java).disable(
-            StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS,
+            StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS or StatusBarManager.DISABLE_ONGOING_CALL_CHIP,
         )
     }
 
     private fun undress() {
-        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); status?.close()
-        top = null; bar = null; sheet = null; cover = null; power = null; preview = null; status = null
+        top?.close(); bar?.close(); sheet?.close(); cover?.close(); power?.close(); preview?.close(); reminder?.close(); Lamp.close(this); status?.close()
+        top = null; bar = null; sheet = null; cover = null; power = null; preview = null; reminder = null; status = null
     }
 
     override fun onBind(intent: Intent): IBinder = proxy
@@ -68,7 +68,6 @@ class ShellService : Service() {
         var sheet: Sheet? = null; private set
         var cover: Cover? = null; private set
         var preview: Preview? = null; private set
-        /** Whether something new waits. */
-        fun spark() {}
+        var reminder: Reminder? = null; private set
     }
 }

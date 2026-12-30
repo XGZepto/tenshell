@@ -28,6 +28,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     private val list = ArrayList<Page>()
     val top get() = list.last()
     val first get() = list.first()
+    val beneath get() = list.getOrNull(list.size - 2)
     val deep get() = list.size > 1
     val menu = Menu(context, this)
     val dialog = Dialog(context, this)

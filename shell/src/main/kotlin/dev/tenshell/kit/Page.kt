@@ -23,6 +23,8 @@ abstract class Page(context: Context) : FrameLayout(context) {
     /** In front, for the first time or again. */
     open fun came() {}
     open fun left() {}
+    /** The page over it wants this gone from its list. */
+    open fun erase(key: String) {}
     /** Looked at again: home or another app was over it. */
     open fun seen() {}
     /** Leaves something of its own; false when there is nothing and the page itself goes. */

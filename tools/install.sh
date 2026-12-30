@@ -7,10 +7,11 @@ set -eu
 A=${ADB:-$HOME/lineageos-q25/platform-tools/adb}; here=$(cd "$(dirname "$0")/.." && pwd)
 apk=$here/shell/build/outputs/apk/release/shell-release.apk
 rro=$here/recents/build/outputs/apk/release/recents-release.apk
+bar=$here/bar/build/outputs/apk/release/bar-release.apk
 sizes=$here/sizes/build/outputs/apk/release/sizes-release.apk
 $A wait-for-device; $A root >/dev/null; sleep 2; $A wait-for-device
 # What the Hub reads: texts, calls, names, and the apps' notifications. It shows new ones itself, and keeps the texts.
-allow() { $A shell 'for p in READ_SMS SEND_SMS RECEIVE_SMS RECEIVE_MMS RECEIVE_WAP_PUSH POST_NOTIFICATIONS CALL_PHONE WRITE_CALL_LOG WRITE_CONTACTS READ_CALL_LOG READ_CONTACTS READ_PHONE_STATE BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION; do pm grant dev.tenshell android.permission.$p; done; for o in RECEIVE_SENSITIVE_NOTIFICATIONS READ_RESTRICTED_MESSAGES WRITE_SETTINGS; do appops set dev.tenshell $o allow; done; cmd notification allow_dnd dev.tenshell; cmd notification allow_listener dev.tenshell/dev.tenshell.hub.Notices; settings put secure enabled_accessibility_services dev.tenshell/dev.tenshell.system.Keys; settings put secure accessibility_enabled 1; settings put system end_button_behavior 1; settings put global heads_up_notifications_enabled 0; cmd role add-role-holder android.app.role.SMS dev.tenshell'; }
+allow() { $A shell 'for p in READ_SMS SEND_SMS RECEIVE_SMS RECEIVE_MMS RECEIVE_WAP_PUSH POST_NOTIFICATIONS CALL_PHONE WRITE_CALL_LOG WRITE_CONTACTS READ_CALL_LOG READ_CONTACTS READ_CALENDAR READ_PHONE_STATE BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION; do pm grant dev.tenshell android.permission.$p; done; for o in RECEIVE_SENSITIVE_NOTIFICATIONS READ_RESTRICTED_MESSAGES WRITE_SETTINGS; do appops set dev.tenshell $o allow; done; cmd notification allow_dnd dev.tenshell; cmd notification allow_listener dev.tenshell/dev.tenshell.hub.Notices; settings put secure enabled_accessibility_services dev.tenshell/dev.tenshell.system.Keys; settings put secure accessibility_enabled 1; settings put system end_button_behavior 1; settings put global heads_up_notifications_enabled 0; cmd role add-role-holder android.app.role.SMS dev.tenshell'; }
 up() { until [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; do sleep 2; done; }
 case ${1:-all} in
 quick) $A install -r -d "$apk"; allow; exit;;
@@ -25,6 +26,7 @@ $A shell 'mkdir -p /system_ext/priv-app/TenShell /system_ext/overlay'
 $A push "$apk" /system_ext/priv-app/TenShell/TenShell.apk
 $A push "$rro" /system_ext/overlay/TenShellRecents.apk
 $A push "$sizes" /system_ext/overlay/TenShellSizes.apk
+$A push "$bar" /system_ext/overlay/TenShellBar.apk
 $A push "$here/device/privapp-permissions-tenshell.xml" /system_ext/etc/permissions/
 # Android spaces its rows and buttons wider than BlackBerry 10: 240 dpi brings those down, and the
 # normal text step, 1.3, keeps the type at BlackBerry 10's size.

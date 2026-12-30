@@ -17,6 +17,7 @@
         <permission name="android.permission.REBOOT" />
         <permission name="android.permission.BLUETOOTH_PRIVILEGED" />
         <permission name="android.permission.DUMP" />
+        <permission name="android.permission.WATCH_APPOPS" />
         <permission name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS" />
     </privapp-permissions>
     <hidden-api-whitelisted-app package="dev.tenshell" />

@@ -84,6 +84,7 @@ class MessagesPage(context: Context) : ListPage(context) {
         fun l() = all.filter { "sms${it.id}" in keys }
         return listOf(Act("Mark Read", "envelope-open", on = keys.isNotEmpty()) { mark(l(), true) }, Act("Mark Unread", "envelope-simple", on = keys.isNotEmpty()) { mark(l(), false) }, Act("Delete", "trash", "Del", keys.isNotEmpty(), true) { ask(l()) })
     }
+    override fun erase(key: String) = ask(all.filter { "sms${it.id}" == key })
     private fun mark(l: List<SmsTalk.Companion.Thread>, read: Boolean) = Desk.work.execute { for (t in l) if (read) SmsTalk(context, t.id, t.numbers).read() else SmsTalk.unread(context, t.id) }
     private fun ask(l: List<SmsTalk.Companion.Thread>) = pages.dialog.ask("Delete", if (l.size == 1) "Delete this conversation?" else "Delete ${l.size} conversations?", Act("Cancel") {}, Act("Delete") {
         for (t in l) fold("sms${t.id}") {}

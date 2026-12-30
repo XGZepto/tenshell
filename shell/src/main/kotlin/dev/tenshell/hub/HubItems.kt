@@ -52,8 +52,10 @@ class HubItem(
 class HubItems(private val context: Context, private val changed: () -> Unit) {
     var all = listOf<HubItem>(); private set
     private val main = Handler(Looper.getMainLooper())
+    /** What goes on now. */
+    var going = listOf<Going>(); private set
     private val desk = Executors.newSingleThreadExecutor()
-    private val load = Runnable { desk.execute { val list = read(); main.post { all = list; changed() } } }
+    private val load = Runnable { desk.execute { val list = read(); val on = part("going") { Notices.going().sortedBy { it.key }.map { Going(context, it) } }; main.post { all = list; going = on; changed() } } }
 
     init {
         val watch = object : ContentObserver(main) { override fun onChange(self: Boolean) = soon() }
@@ -89,13 +91,13 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
             }
         }
         val told = part("notices") {
-            Notices.active().filter { n -> n.packageName != context.packageName && Notices.talkOf(n) == null && !(n.notification.category == Notification.CATEGORY_MISSED_CALL && calls.isNotEmpty()) }.mapNotNull(::notice)
+            Notices.active().filter { n -> n.packageName != context.packageName && Notices.talkOf(n) == null && !Notices.isDue(n) && !(n.notification.category == Notification.CATEGORY_MISSED_CALL && calls.isNotEmpty()) }.mapNotNull(::notice)
         }
         HubItem.seen.retainAll(told.map { it.note!!.key }.toSet())
         return (texts + calls + talks + told).sortedByDescending { it.time }
     }
 
-    private fun part(what: String, read: () -> List<HubItem>) = try { read() } catch (e: Exception) { Log.w(TAG, what, e); emptyList() }
+    private fun <T> part(what: String, read: () -> List<T>): List<T> = try { read() } catch (e: Exception) { Log.w(TAG, what, e); emptyList() }
 
     private fun calls(dear: (String, Boolean) -> Boolean): List<HubItem> {
         val list = ArrayList<HubItem>()

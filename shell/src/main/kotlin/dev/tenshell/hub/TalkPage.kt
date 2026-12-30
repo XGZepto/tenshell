@@ -126,7 +126,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "")
     }
 
     private class Day(val words: String) : Row("day $words", 58f) {
-        override val lights get() = false; override val own get() = true
+        override val lights get() = false; override val stays get() = false; override val own get() = true
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { val p = middle; p.color = if (l.colors.surface == -1) 0xFF646464.toInt() else 0xFF9E9E9E.toInt(); c.drawText(words, W / 2, y + 38f, p) }
         companion object { val middle = Look.words(24f, Look.regular, 0, Paint.Align.CENTER) }
     }
@@ -283,7 +283,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "")
         return super.key(code, e)
     }
 
-    override fun acts(): List<Act> = talk.acts() + if (canSay) emptyList() else listOf(Act("Delete Conversation", "trash", last = true) { pages.back() })
+    override fun acts(): List<Act> = talk.acts() + Act("Delete Conversation", "trash", last = true) { val p = pages.beneath; pages.pop(); p?.postDelayed({ p.erase(talk.key) }, 280) }
     override fun restyle() { super.restyle(); say.restyle() }
 
     companion object { const val HEAD = 128f }

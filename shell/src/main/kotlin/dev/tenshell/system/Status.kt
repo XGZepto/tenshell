@@ -2,6 +2,7 @@ package dev.tenshell.system
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -62,6 +63,8 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     var torch = false; private set
     var nfc = false; private set
     var hasNfc = false; private set
+    /** An app is using the camera or the microphone. */
+    var watched = 0; private set
 
     private val main = Handler(Looper.getMainLooper())
     private val wifis = context.getSystemService(WifiManager::class.java)
@@ -122,6 +125,10 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         override fun onTorchModeChanged(id: String, on: Boolean) { if (id == light) { torch = on; changed() } }
     }
 
+    private val ops = context.getSystemService(AppOpsManager::class.java)
+    private val using = HashSet<String>()
+    private val uses = AppOpsManager.OnOpActiveChangedListener { op, uid, pkg, active -> main.post { val k = "$op $uid $pkg"; if (active) using += k else using -= k; val now = using.map { it.substringBefore(' ') }.toSet().size; if (watched != now) { watched = now; changed() } } }
+
     init {
         val f = IntentFilter().apply {
             for (a in listOf(Intent.ACTION_BATTERY_CHANGED, WifiManager.WIFI_STATE_CHANGED_ACTION, "android.net.wifi.WIFI_AP_STATE_CHANGED",
@@ -138,10 +145,12 @@ class Status(private val context: Context, private val changed: () -> Unit) {
             light = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
             cameras.registerTorchCallback(torches, main)
         }
+        safely("ops") { ops.startWatchingActive(arrayOf(AppOpsManager.OPSTR_CAMERA, AppOpsManager.OPSTR_RECORD_AUDIO), context.mainExecutor, uses) }
         read()
     }
 
     fun close() {
+        safely("ops") { ops.stopWatchingActive(uses) }
         context.unregisterReceiver(news); context.contentResolver.unregisterContentObserver(settings)
         safely("wifi") { nets.unregisterNetworkCallback(net) }
         safely("cell") { phone.unregisterTelephonyCallback(cell) }

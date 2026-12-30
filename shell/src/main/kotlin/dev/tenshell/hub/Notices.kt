@@ -18,6 +18,7 @@ import android.util.Log
 import dev.tenshell.kit.Act
 import dev.tenshell.kit.Desk
 import dev.tenshell.system.Go
+import dev.tenshell.system.Lamp
 import dev.tenshell.system.ShellService
 import dev.tenshell.system.TAG
 import java.io.File
@@ -32,7 +33,7 @@ class Notices : NotificationListenerService() {
         news()
         val rank = Ranking(); val loud = currentRanking.getRanking(n.key, rank) && rank.importance >= 4 && !rank.isSuspended && rank.matchesInterruptionFilter()
         val once = n.notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0 && !told
-        if (loud && !once && plain(n)) mainExecutor.execute { ShellService.preview?.show(n) }
+        if (loud && !once && plain(n) && !isDue(n)) mainExecutor.execute { ShellService.preview?.show(n) }
     }
 
     override fun onNotificationRemoved(n: StatusBarNotification, ranking: RankingMap, reason: Int) = Desk.work.execute {
@@ -41,7 +42,7 @@ class Notices : NotificationListenerService() {
         news(); mainExecutor.execute { ShellService.preview?.gone(n.key) }
     }
 
-    private fun news() { changed.toList().forEach { it() }; mainExecutor.execute { ShellService.cover?.notes(); ShellService.spark() } }
+    private fun news() { changed.toList().forEach { it() }; mainExecutor.execute { ShellService.cover?.notes(); ShellService.reminder?.look() } }
 
     /** Writes a message down; true when it brought something new. */
     private fun note(n: StatusBarNotification, old: Boolean): Boolean {
@@ -87,12 +88,25 @@ class Notices : NotificationListenerService() {
 
         private fun all(): List<StatusBarNotification> = try { live?.activeNotifications?.toList() } catch (e: RuntimeException) { null } ?: emptyList()
         /** An app's word, not a heading over several or a sign that something runs. */
-        fun plain(n: StatusBarNotification) = !n.isOngoing && n.notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_FOREGROUND_SERVICE) == 0 && n.packageName != "com.android.systemui" && !dull(n)
+        fun plain(n: StatusBarNotification) = n.notification.channelId != Lamp.CHANNEL && !n.isOngoing && n.notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_FOREGROUND_SERVICE) == 0 && n.packageName != "com.android.systemui" && !dull(n)
         /** Android's own notes about itself. */
         private fun dull(n: StatusBarNotification) = n.packageName == "android" && n.notification.category in setOf(null, Notification.CATEGORY_SYSTEM, Notification.CATEGORY_STATUS)
         fun active() = all().filter(::plain)
         /** What goes on: a download, the way, a timer. */
-        fun going() = all().filter { (it.isOngoing || it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && it.packageName != "android" && it.packageName != "dev.tenshell" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+        fun going() = all().filter { (it.isOngoing || it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && it.packageName != "android" && it.packageName != "com.android.systemui" && it.packageName != "dev.tenshell" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && it.notification.category !in setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT) && !it.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && !isDue(it) }
+        /** An alarm that rings, an event that begins: these ask to be answered. */
+        fun isDue(n: StatusBarNotification) = n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && (n.packageName in clocks && importance(n) >= 4) || n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && when (n.notification.category) {
+            Notification.CATEGORY_ALARM -> n.notification.fullScreenIntent != null || n.notification.actions.orEmpty().any { a -> a.title?.toString()?.lowercase()?.let { "dismiss" in it || "stop" in it } == true } && importance(n) >= 4
+            Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT -> n.packageName !in clocks && !n.isOngoing && importance(n) >= 3
+            else -> n.packageName in calendars && !n.isOngoing && importance(n) >= 3
+        }
+        /** Not every calendar says that it speaks of an event. */
+        private val calendars by lazy { live?.packageManager?.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
+        /** A clock also says that an alarm is near, or put off: that is for the Hub. */
+        private val clocks by lazy { live?.packageManager?.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
+        fun due() = all().filter(::isDue)
+        private fun importance(n: StatusBarNotification) = Ranking().let { r -> if (live?.currentRanking?.getRanking(n.key, r) == true) r.importance else 0 }
+        fun later(key: String, ms: Long) { try { live?.snoozeNotification(key, ms) } catch (e: RuntimeException) { Log.w(TAG, "snooze", e) } }
         fun find(key: String) = all().firstOrNull { it.key == key }
         fun remove(key: String) { live?.cancelNotification(key) }
 
