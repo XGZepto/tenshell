@@ -46,6 +46,6 @@ class Calls(private val c: Context, private val changed: (List<Call>) -> Unit) {
         /** All of them, or the missed ones. */
         fun clear(c: Context, missed: Boolean) = Desk.work.execute { c.contentResolver.delete(CallLog.Calls.CONTENT_URI, if (missed) "type=${CallLog.Calls.MISSED_TYPE}" else null, null) }
         /** The missed ones were looked at. */
-        fun seen(c: Context) = Desk.work.execute { try { c.contentResolver.update(CallLog.Calls.CONTENT_URI, ContentValues().apply { put("new", 0); put("is_read", 1) }, "new=1 AND type=${CallLog.Calls.MISSED_TYPE}", null) } catch (e: Exception) {} }
+        fun seen(c: Context) = Desk.work.execute { try { c.contentResolver.update(CallLog.Calls.CONTENT_URI, ContentValues().apply { put("new", 0); put("is_read", 1) }, "new=1 AND type=${CallLog.Calls.MISSED_TYPE}", null); c.getSystemService(android.telecom.TelecomManager::class.java).cancelMissedCallsNotification() } catch (e: Exception) {} }
     }
 }

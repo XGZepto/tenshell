@@ -50,7 +50,7 @@ class ShellService : Service() {
         Look.load(this)
         val s = Status(this) { bar?.invalidate(); sheet?.takeIf { it.isShown }?.invalidate(); cover?.takeIf { it.up }?.changed() }
         status = s
-        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); power = PowerMenu(this); preview = Preview(this); reminder = Reminder(this).also { it.look() }; Lamp.open(this)
+        bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); preview = Preview(this); reminder = Reminder(this).also { it.look() }; power = PowerMenu(this); Lamp.open(this)
         Lines.heard += calls
         top = TopEdge { cover?.takeIf { it.up }.let { if (it != null) it.night() else sheet?.takeIf { s -> !s.open } } }
         getSystemService(StatusBarManager::class.java).disable(

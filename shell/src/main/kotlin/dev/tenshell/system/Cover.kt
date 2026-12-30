@@ -91,11 +91,12 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         }
     }
 
+    private var first = !context.getSystemService(android.os.UserManager::class.java).isUserUnlocked
     /** After a restart home is only being made: the cover stays until it stands. */
     private fun open(n: Int) {
         val made = HomeActivity.view?.isAttachedToWindow == true
-        if (up && !made && n < 60) postDelayed({ if (!guard.isKeyguardLocked) open(n + 1) }, 50)
-        else if (up && n > 0) postDelayed({ if (!guard.isKeyguardLocked) up(false) }, 150) else up(false)
+        if (first && up && !made && n < 60) postDelayed({ if (!guard.isKeyguardLocked) open(n + 1) }, 50)
+        else if (up && n > 0) postDelayed({ if (!guard.isKeyguardLocked) up(false) }, 150) else { up(false); first = false }
     }
 
     private fun up(on: Boolean) {

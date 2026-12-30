@@ -19,7 +19,7 @@ import com.android.internal.os.TransferPipe
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
 
-/** While the power key is held it counts from three to turning off; let go, and it offers Cancel, Lock and Restart. */
+/** While the power or the End key is held it counts from three to turning off; let go, and it offers Cancel, Lock and Restart. */
 class PowerMenu(context: Context) : View(context) {
     private val window: Overlay
     private var held = false
