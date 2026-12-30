@@ -88,7 +88,8 @@ internal class PadKeys(private val service: AccessibilityService) {
             SystemClock.sleep(60); service.clearCache()
             if (find("key0") == null && find("passwordEntry") == null) return
             val w = word(); val left = (find("pinEntry") ?: find("simPinEntry") ?: find("passwordEntry"))?.let { if (it.isShowingHintText) 0 else it.text?.length ?: 0 } ?: 0
-            if (left == 0 && w.isNotEmpty() && w != quiet && !shut() || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else "Incorrect password"); if (shut()) count(); return }
+            // Of one that is too short it says nothing, it only empties itself.
+            if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || SystemClock.uptimeMillis() - from > 600) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else "Incorrect password"); if (shut()) count(); return }
         }
         say(Pad.NO, 0, "Try again")
     }

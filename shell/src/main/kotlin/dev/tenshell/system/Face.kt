@@ -172,15 +172,15 @@ class Face(context: Context) : View(context) {
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.BUTT }
     private fun glow(p: android.text.TextPaint) = p.apply { setShadowLayer(4f, 0f, 1f, 0xA0000000.toInt()) }
     private val half = glow(Look.text(46f, Look.regular, 0xFFD6D6D6.toInt()))
-    private val date = glow(Look.text(38.5f, Look.regular, WHITE))
-    private val small = glow(Look.text(22.3f, Look.regular, WHITE))
+    private val date = glow(Look.text(39.6f, Look.regular, WHITE))
+    private val small = glow(Look.text(23.2f, Look.regular, WHITE))
     private val count = glow(Look.text(36f, Look.semibold, WHITE, Paint.Align.CENTER))
-    private val head = glow(Look.text(28.5f, Look.semibold, WHITE))
-    private val plain = glow(Look.text(28.5f, Look.regular, WHITE))
-    private val title = glow(Look.text(29f, Look.regular, WHITE))
-    private val body = glow(Look.text(25f, Look.light, WHITE))
-    private val age = glow(Look.text(25f, Look.regular, WHITE, Paint.Align.RIGHT))
-    private val hint = glow(Look.text(25f, Look.lightItalic, WHITE))
+    private val head = glow(Look.text(30.5f, Look.semibold, WHITE))
+    private val plain = glow(Look.text(30f, Look.regular, WHITE))
+    private val title = glow(Look.text(30f, Look.regular, WHITE))
+    private val body = glow(Look.text(26.8f, Look.light, WHITE))
+    private val age = glow(Look.text(26f, Look.regular, WHITE, Paint.Align.RIGHT))
+    private val hint = glow(Look.text(26.8f, Look.lightItalic, WHITE))
     private val full = RectF(0f, 0f, 720f, 720f); private val disc = RectF()
 
     override fun onDraw(c: Canvas) {
@@ -208,7 +208,7 @@ class Face(context: Context) : View(context) {
         Look.clock.setShadowLayer(4f, 0f, 1f, 0xA0000000.toInt())
         val end = Look.time(c, t, 155f, base, high)
         Look.clock.clearShadowLayer(); Look.clock.shader = null
-        if (h.isNotEmpty()) { c.save(); c.translate(end + if (open) 9f else 16f, base - 1f); if (open) c.scale(.577f, .577f); c.drawText(h, 0f, 0f, half); c.restore() }
+        if (h.isNotEmpty()) { c.save(); c.translate(end + if (open) 5f else 8.5f, base - 1f); if (open) c.scale(.577f, .577f); c.drawText(h, 0f, 0f, half); c.restore() }
         c.drawText(SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(now)), 152f, if (open) 130f else 258f, if (open) small else date)
     }
 

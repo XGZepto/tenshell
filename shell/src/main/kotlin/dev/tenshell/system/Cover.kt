@@ -74,7 +74,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     /** All as it is when the screen goes on. */
     private fun rest() {
-        move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f
+        move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
         face.rest(); hint.rest(); bedside.rest(); pass.page = 0f; pass.visibility = GONE; pass.fresh(); face.visibility = VISIBLE; rise(0f)
     }
 
@@ -105,9 +105,9 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private fun rise(to: Float) {
         lift = to; top.light = 1 - to
         if (to <= 0f) { face.setRenderEffect(null); return }
-        // What it uncovers is dark at first, and clears as the light nears the top.
+        // As the light nears the top the last of the face goes, and what it uncovers loses its shade.
         val s = ((1 - to - .146f) / .18f).coerceIn(0f, 1f)
-        shader.setFloatUniform("light", lightX, 1 - to); shader.setFloatUniform("dark", .4f * s * s * (3 - 2 * s)); shader.setFloatUniform("size", width.toFloat(), height.toFloat())
+        shader.setFloatUniform("light", lightX, 1 - to); shader.setFloatUniform("high", s * s * (3 - 2 * s)); shader.setFloatUniform("size", width.toFloat(), height.toFloat())
         face.setRenderEffect(RenderEffect.createRuntimeShaderEffect(shader, "source"))
     }
 
@@ -151,10 +151,11 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         if (!guard.isDeviceLocked) leaving = true
         try { Unlock.ask(context, then, page) } catch (e: Exception) { Log.w(TAG, "unlock: $e") }
     }
-    private fun open(then: PendingIntent? = null, page: Intent? = null) {
+    private fun open(then: PendingIntent? = null, page: Intent? = null, atOnce: Boolean = false) {
         hint.rest(); lightX = .5f
         if (!guard.isDeviceLocked) ask(then, page)
         end(true, then, page)
+        if (atOnce && asking) move?.end()
     }
 
     /** From the password page back to the lock screen, at once. */
@@ -177,7 +178,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
             MotionEvent.ACTION_MOVE -> {
                 if (still && (abs(x - x0) > 16f || abs(y - y0) > 16f)) { still = false; hold(false) }
                 // From the lowest quarter up: it opens. From the top down: the bedside clock.
-                if (!dragging && y0 > 540f && y0 - y > 24f && y < 660f) {
+                if (!dragging && y0 > 540f && y0 - y > 24f && y < 690f) {
                     dragging = true; reach = 0f; move?.cancel(); move = null; hint.rest()
                     if (guard.isDeviceLocked) pass.visibility = VISIBLE else if (!leaving) ask()
                 }
@@ -256,7 +257,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private fun press(code: Int, e: KeyEvent) {
         val at = face.at
         when {
-            code == KeyEvent.KEYCODE_ENTER && e.eventTime - armed < 5000 -> open()
+            code == KeyEvent.KEYCODE_ENTER && e.eventTime - armed < 5000 -> open(atOnce = true)
             at == Face.CAMERA -> if (code == KeyEvent.KEYCODE_DPAD_CENTER) hold(true)
             at >= 200 -> face.play(at - 200)
             at >= 100 -> face.shown?.items?.getOrNull(at - 100)?.let { if (face.asked == it.key) open(then = it.notification.contentIntent) else face.ask(it) }
@@ -269,11 +270,11 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private inner class Top(context: Context) : View(context) {
         var light = 1f
-            set(v) { field = v; if (v >= 1f) normal = false; invalidate() }
+            set(v) { field = v; invalidate() }
         /** The password page has the whole bar. */
         var normal = false
-        private val level = Look.text(28f, Look.regular, Face.WHITE); private val sign = Look.text(20f, Look.regular, Face.WHITE)
-        private val who = Look.text(28f, Look.regular, Face.WHITE, Paint.Align.RIGHT)
+        private val level = Look.text(30f, Look.regular, Face.WHITE); private val sign = Look.text(20f, Look.regular, Face.WHITE)
+        private val who = Look.text(30f, Look.regular, Face.WHITE, Paint.Align.RIGHT)
         private var name = ""
 
         fun look() {
@@ -293,18 +294,18 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     init { face.dims = { top.invalidate() } }
 
     private companion object {
-        /** From BlackBerry 10's own formulas (.drafts/parity/lock-screen.md); the light's place in parts of the screen. */
+        /** Measured on BlackBerry 10 (.drafts/parity/lock-screen.md); the light's place in parts of the screen. */
         const val SUNRISE = """
 uniform shader source;
-uniform float2 light; uniform float2 size; uniform float dark;
+uniform float2 light; uniform float2 size; uniform float high;
 half4 main(float2 p) {
     float2 at = p / size;
-    float lifted = clamp((1.0 - light.y - 0.125) / 0.875, 0.0, 1.0);
-    float front = light.y + 0.5 + 0.5 * cos(3.14159265 * lifted);
+    float front = light.y - 0.019;
     float across = 0.5 + (at.x - light.x) * 0.45 * (1.0 - abs(light.x - 0.5));
     float down = clamp((at.y - front) * 3.0, 0.015, 0.985);
     float kept = 0.5 + 0.5 * cos(3.14159265 * clamp(2.0 * down + sin(3.14159265 * across) - 1.0, 0.0, 1.0));
-    return half4(source.eval(p) * kept + half4(0.0, 0.0, 0.0, dark * (1.0 - kept)));
+    kept *= pow(high, 1.75);
+    return half4(source.eval(p) * kept + half4(0.0, 0.0, 0.0, 0.4 * high * (1.0 - kept)));
 }"""
     }
 }

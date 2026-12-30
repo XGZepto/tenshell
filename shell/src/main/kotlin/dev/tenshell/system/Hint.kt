@@ -19,8 +19,8 @@ class Hint(context: Context) : View(context) {
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.MITER; color = Color.WHITE }
-    private val word = Look.text(35f, Look.regular, Color.BLACK)
-    private val i = Look.text(38f, Look.italic, 0xFF6E6A14.toInt(), Paint.Align.CENTER).apply { isFakeBoldText = true }
+    private val word = Look.text(36.4f, Look.regular, Color.BLACK)
+    private val i = Look.text(42f, android.graphics.Typeface.create(android.graphics.Typeface.SERIF, android.graphics.Typeface.BOLD_ITALIC), 0xFF6E6A14.toInt(), Paint.Align.CENTER)
     private val arrow = Path()
 
     override fun onDraw(c: Canvas) {
@@ -32,7 +32,7 @@ class Hint(context: Context) : View(context) {
         fill.color = Color.WHITE; fill.alpha = (255 * k).toInt(); c.drawCircle(81f, 318f, 27f, fill)
         i.alpha = fill.alpha; c.drawText("i", 80f, 331f, i)
         word.alpha = fill.alpha
-        for ((n, l) in listOf("Swipe up from the bottom edge to", "unlock your device, or press \"U\"", "followed by Enter.").withIndex()) c.drawText(l, 143f, 332f + n * 40f, word)
+        for ((n, l) in listOf("Swipe up from the bottom edge to", "unlock your device, or press \"U\"", "followed by Enter.").withIndex()) c.drawText(l, 143f, 331.5f + n * 40f, word)
         postInvalidateOnAnimation()
     }
 

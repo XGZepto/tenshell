@@ -64,7 +64,7 @@ object Look {
         clock.textSize = high / tall
         val b = android.graphics.Rect(); clock.getTextBounds(t, 0, 1, b); var at = x - b.left
         for (d in t) { c.drawText(d.toString(), at, if (d == ':' && !narrow) base - high * .145f else base, clock); at += clock.measureText(d.toString()) }
-        clock.getTextBounds(t, t.length - 1, t.length, b); return at - clock.measureText(t.last().toString()) + b.right
+        return at
     }
 
     /** Type that follows the Font Size. */

@@ -103,11 +103,11 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shade = Paint().apply { shader = LinearGradient(0f, 113f, 0f, 780f, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP) }
-    private val title = Look.text(46f, Look.regular, Color.WHITE)
-    private val help = Look.text(22f, Look.regular, Color.WHITE, Paint.Align.RIGHT)
+    private val title = Look.text(47.7f, Look.regular, Color.WHITE)
+    private val help = Look.text(24.3f, Look.regular, Color.WHITE, Paint.Align.RIGHT)
     private val word = Look.text(30f, Look.regular, Color.WHITE)
-    private val band = Look.text(27f, Look.regular, Color.WHITE)
-    private val name = Look.text(27f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
+    private val band = Look.text(28f, Look.regular, Color.WHITE)
+    private val name = Look.text(28f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
     private val box = RectF(0f, 0f, 720f, 720f)
 
     override fun onDraw(c: Canvas) {
@@ -116,11 +116,10 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         Look.wallpaper?.let { c.drawBitmap(it, null, box, fill) }
         if (page < 1f) padlock(c, ((1 - page) * 77).toInt())
         if (page <= 0f) return
-        shade.alpha = (page * 255).toInt(); c.drawRect(box, shade)
-        val layer = c.saveLayerAlpha(box, (page * 255).toInt())
+        c.drawRect(box, shade)
         val now = System.currentTimeMillis(); val rolls = rolling
         if (rolls && at == HELP || pressed == HELP) { fill.color = Look.FOCUS; c.drawRect(524f, 46f, 712f, 94f, fill) }
-        Look.icon(c, "phone-fill", 563f, 69f, 30f, 0xFFE60000.toInt()); c.drawText("Emergency", 701f, 78f, help)
+        Look.icon(c, "phone-fill", 551f, 69.5f, 34f, 0xFFE60000.toInt()); c.drawText("Emergency", 701f, 78f, help)
         c.drawText(if (pad.kind == Pad.SIM) "Enter SIM card PIN" else "Enter device password", 40f, 285f, title)
         val w = wrong; var y = 321f
         if (w != null) { fill.color = 0xFFFF0000.toInt(); c.drawRect(39f, 321f, 681f, 372f, fill); c.drawText(Look.short(w, band, 624f).toString(), 47f, 357f, band); y = 380f }
@@ -140,7 +139,6 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         eye(c, 653f, y + 28f)
         button(c, 39f, 355f, y + 96f, "Cancel", true, pressed == CANCEL || rolls && at == CANCEL)
         button(c, 365f, 681f, y + 96f, "OK", typed.isNotEmpty(), pressed == OK || rolls && at == OK)
-        c.restoreToCount(layer)
     }
 
     private fun button(c: Canvas, x0: Float, x1: Float, y: Float, t: String, on: Boolean, under: Boolean) {
