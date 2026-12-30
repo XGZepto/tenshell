@@ -22,11 +22,12 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The Hub, on the Classic's measures. Its side panel stands still underneath; the page slides off it. */
 class HubView(context: Context) : View(context) {
-    private class Row(val top: Float, val band: String?, val item: HubItem?) { val height get() = if (item == null) BAND else ROW }
+    private class Row(val top: Float, val height: Float, val band: String?, val item: HubItem?)
     private class Entry(val icon: String, val name: String, val kind: Kind?)
 
     private val entries = listOf(
@@ -48,15 +49,20 @@ class HubView(context: Context) : View(context) {
     var news: (() -> Unit)? = null
 
     private val title = Look.text(38f, Look.semibold, 0)
-    private val band = Look.text(24f, Look.semibold, 0)
-    private val sender = Look.text(36f, Look.regular, 0)
-    private val preview = Look.text(28f, Look.light, 0)
-    private val time = Look.text(24f, Look.regular, 0, Paint.Align.RIGHT)
+    private val band = Look.words(24f, Look.semibold, 0)
+    private val sender = Look.words(36f, Look.regular, 0)
+    private val preview = Look.words(28f, Look.light, 0)
+    private val time = Look.words(24f, Look.regular, 0, Paint.Align.RIGHT)
     private val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER)
-    private val side = Look.text(36f, Look.regular, Color.WHITE)
+    private val side = Look.words(36f, Look.regular, Color.WHITE)
     private val count = Look.text(17f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
-    private val empty = Look.text(28f, Look.regular, 0, Paint.Align.CENTER)
+    private val empty = Look.words(28f, Look.regular, 0, Paint.Align.CENTER)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    // Rows and bands grow with the type, 88 and 40 at the normal size.
+    private val k = max(1f, Look.scale)
+    private val ROW = (88f * k).roundToInt().toFloat()
+    private val BAND = (40f * k).roundToInt().toFloat()
 
     init { defaultFocusHighlightEnabled = false }
 
@@ -70,8 +76,8 @@ class HubView(context: Context) : View(context) {
         val format = DateFormat.getBestDateTimePattern(resources.configuration.locales[0], "EEEEdMMMMyyyy")
         for (i in list) {
             val d = DateFormat.format(format, Date(i.time)).toString()
-            if (d != day) { out += Row(y, d, null); y += BAND; day = d }
-            out += Row(y, null, i); y += ROW
+            if (d != day) { out += Row(y, BAND, d, null); y += BAND; day = d }
+            out += Row(y, ROW, null, i); y += ROW
         }
         rows = out
         scroll.end = max(0f, y - (FOOT - TOP))
@@ -121,20 +127,20 @@ class HubView(context: Context) : View(context) {
             if (y + r.height < TOP) continue
             val i = r.item
             if (i == null) {
-                band.color = colors.second; c.drawText(r.band!!, 18f, y + 28f, band)
-                fill.color = colors.bandRule; c.drawRect(0f, y + 37f, W, y + 40f, fill)
+                band.color = colors.second; c.drawText(r.band!!, 18f, y + 28f * k, band)
+                fill.color = colors.bandRule; c.drawRect(0f, y + BAND - 3f, W, y + BAND, fill)
                 continue
             }
             val lit = i.key == focus
-            if (lit || i.key == pressed) { fill.color = if (lit) Look.FOCUS else colors.pressed; c.drawRect(0f, y, W, y + 86f, fill) }
-            fill.color = colors.rule; c.drawRect(0f, y + 86f, W, y + 88f, fill)
+            if (lit || i.key == pressed) { fill.color = if (lit) Look.FOCUS else colors.pressed; c.drawRect(0f, y, W, y + ROW - 2f, fill) }
+            fill.color = colors.rule; c.drawRect(0f, y + ROW - 2f, W, y + ROW, fill)
             val mark = when { lit -> Color.WHITE; !i.unread -> 0xFF8C8C8C.toInt(); i.icon == "phone-x-fill" -> 0xFFD9282D.toInt(); i.kind == Kind.MESSAGE -> 0xFF0092CC.toInt(); else -> 0xFFF5B800.toInt() }
-            Look.icon(c, if (i.icon == "envelope-fill" && !i.unread) "envelope-open-fill" else i.icon, 49f, y + 43f, 52f, mark)
+            Look.icon(c, if (i.icon == "envelope-fill" && !i.unread) "envelope-open-fill" else i.icon, 49f, y + ROW / 2 - 1f, 52f, mark)
             time.color = if (lit) Color.WHITE else colors.second
-            val at = DateFormat.getTimeFormat(context).format(Date(i.time)); c.drawText(at, 700f, y + 38f, time)
+            val at = DateFormat.getTimeFormat(context).format(Date(i.time)); c.drawText(at, 700f, y + 38f * k, time)
             sender.typeface = if (i.unread) Look.semibold else Look.regular
-            sender.color = if (lit) Color.WHITE else colors.text; line(c, i.title, 94f, y + 39f, 590f - time.measureText(at), sender)
-            preview.color = if (lit) Color.WHITE else colors.second; line(c, i.text, 94f, y + 74f, 606f, preview)
+            sender.color = if (lit) Color.WHITE else colors.text; line(c, i.title, 94f, y + 39f * k, 590f - time.measureText(at), sender)
+            preview.color = if (lit) Color.WHITE else colors.second; line(c, i.text, 94f, y + 74f * k, 606f, preview)
         }
         bar(c)
     }
@@ -169,10 +175,10 @@ class HubView(context: Context) : View(context) {
         val y0 = entriesTop()
         for ((n, e) in entries.withIndex()) {
             val y = y0 + n * ROW
-            if (e === entry) { fill.color = Look.FOCUS; c.drawRect(0f, y, OPEN, y + 86f, fill) }
-            fill.color = 0xFF262626.toInt(); c.drawRect(0f, y + 86f, OPEN, y + 88f, fill)
-            Look.icon(c, e.icon, 48f, y + 43f, 48f, Color.WHITE)
-            c.drawText(e.name, 96f, y + 55f, side)
+            if (e === entry) { fill.color = Look.FOCUS; c.drawRect(0f, y, OPEN, y + ROW - 2f, fill) }
+            fill.color = 0xFF262626.toInt(); c.drawRect(0f, y + ROW - 2f, OPEN, y + ROW, fill)
+            Look.icon(c, e.icon, 48f, y + ROW / 2 - 1f, 48f, Color.WHITE)
+            c.drawText(e.name, 96f, y + ROW / 2 + 11f * k, side)
             val fresh = items.all.count { it.unread && (e.kind == null || it.kind == e.kind) }
             if (fresh > 0) {
                 fill.color = 0xFFD9282D.toInt(); c.drawCircle(68f, y + 21f, 11f, fill)
@@ -322,6 +328,6 @@ class HubView(context: Context) : View(context) {
 
     private companion object {
         const val W = 720f; const val H = 720f; const val BAR = 40f; const val TOP = 120f; const val FOOT = 624f
-        const val ROW = 88f; const val BAND = 40f; const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f
+        const val ICONS = 96f; const val OPEN = 488f; const val SLOP = 12f
     }
 }

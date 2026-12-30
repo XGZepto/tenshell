@@ -1,6 +1,7 @@
 package dev.tenshell.home
 
 import android.app.Activity
+import android.app.StatusBarManager
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.Bundle
@@ -47,7 +48,13 @@ class HomeActivity : Activity() {
     @Deprecated("") override fun onBackPressed() { if (!home.atHub || hub?.back() != true) home.back() }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
-        (home.atHub && hub?.key(code, e) == true) || super.onKeyDown(code, e)
+        when {
+            code == KeyEvent.KEYCODE_MENU -> { if (e.repeatCount == 0) quickSettings(); true }
+            home.atHub -> hub?.key(code, e) == true || super.onKeyDown(code, e)
+            else -> home.key(code) || super.onKeyDown(code, e)
+        }
+
+    private fun quickSettings() = getSystemService(StatusBarManager::class.java).expandSettingsPanel()
 
     companion object {
         var view: HomeView? = null

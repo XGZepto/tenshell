@@ -11,11 +11,14 @@ import android.util.Log
 class ShellService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var edge: BottomEdge? = null
+    private var home: ToHome? = null
 
     private val proxy = object : LauncherProxy() {
-        override fun connected(recents: RecentTasks?) {
+        override fun connected(recents: RecentTasks?, transitions: IBinder?) {
             main.post {
-                Log.i(TAG, "connected, recents=${recents != null}")
+                Log.i(TAG, "connected, recents=${recents != null} transitions=${transitions != null}")
+                home?.close()
+                home = transitions?.let { ToHome(this@ShellService, it) }
                 edge?.close()
                 edge = recents?.let { BottomEdge(this@ShellService, it) }
             }
@@ -26,5 +29,5 @@ class ShellService : Service() {
 
     override fun onBind(intent: Intent): IBinder = proxy
 
-    override fun onUnbind(intent: Intent): Boolean { edge?.close(); edge = null; return false }
+    override fun onUnbind(intent: Intent): Boolean { edge?.close(); edge = null; home?.close(); home = null; return false }
 }

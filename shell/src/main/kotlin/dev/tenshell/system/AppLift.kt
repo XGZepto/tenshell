@@ -92,12 +92,11 @@ class AppLift(private val context: Context, private val main: Handler, private v
 
     private fun toFrame() {
         val home = HomeActivity.view
-        val to = home?.firstFrame() ?: Rect(18, 58, 351, 313)
+        val to = home?.landing(app?.taskId ?: -1) ?: Rect(18, 58, 351, 313)
         val size = Swipe.size(lift); val x0 = (Swipe.SCREEN - size) / 2 + side; val y0 = (Swipe.SCREEN - size) / 2
         val s0 = size / Swipe.SCREEN; val s1 = to.width() / Swipe.SCREEN
         val h1 = to.height() / s1; val sd = side
         picture()
-        home?.landing(app?.taskId ?: -1)
         run(Swipe.FLIGHT_MS, { t ->
             val k = Swipe.inOut(t)
             draw(x0 + (to.left - x0) * k, y0 + (to.top - y0) * k, s0 + (s1 - s0) * k, Swipe.SCREEN + (h1 - Swipe.SCREEN) * k)

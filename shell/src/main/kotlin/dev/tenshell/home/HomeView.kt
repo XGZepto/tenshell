@@ -17,6 +17,7 @@ import android.os.Process
 import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
@@ -24,6 +25,7 @@ import android.view.animation.PathInterpolator
 import dev.tenshell.system.AppLift
 import dev.tenshell.system.Opening
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.Scroll
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -83,11 +85,24 @@ class HomeView(context: Context) : View(context) {
     }
     private var day: LocalDate = LocalDate.now()
 
-    fun loadFrames() {
+    /** Frames keep their places: a new app goes last, one opened again stays where it was. */
+    fun loadFrames(then: () -> Unit = {}) {
         if (day != LocalDate.now()) { day = LocalDate.now(); loadApps() }
         val known = frames
-        AppLift.work.execute { val list = tasks.load(known); post { frames = list; invalidate() } }
+        AppLift.work.execute { val list = tasks.load(known); post { settleFrames(list); then(); invalidate() } }
     }
+
+    private fun settleFrames(open: List<Frame>) {
+        recent = open.map { it.taskId }
+        val kept = frames.mapNotNull { old -> open.firstOrNull { it.taskId == old.taskId || (old.taskId < 0 && it.packageName == old.packageName) } }
+        frames = (kept + open.filter { it !in kept }.sortedBy { it.taskId }).distinctBy { it.taskId }
+        val rows = (frames.size + 1) / 2
+        slip.end = maxOf(0f, rows * 273f - 546f)
+        if (slip.at > slip.end) slip.to(slip.end)
+        if (lit >= frames.size && on == On.FRAMES) lit = frames.size - 1
+    }
+    private var recent = listOf<Int>()
+    private val slip = Scroll()
 
     fun picture(id: Int, shot: Bitmap?) { frames.firstOrNull { it.taskId == id }?.let { if (shot != null) it.picture = shot; invalidate() } }
 
@@ -95,17 +110,28 @@ class HomeView(context: Context) : View(context) {
 
     fun lifted(shift: Float) { if (side != shift) { side = shift; place() } }
 
-    fun landing(id: Int) {
-        pane = 0f
+    /** An app on its way to its frame; where that is. */
+    fun landing(id: Int): Rect {
+        settle?.cancel(); pane = 0f
         landingId = id; landedAt = SystemClock.uptimeMillis()
-        val known = frames
-        val mine = known.firstOrNull { it.taskId == id }
-        if (mine != null) frames = listOf(mine) + (known - mine)
-        else AppLift.work.execute { val list = tasks.load(known); post { frames = list; invalidate() } }
-        invalidate()
+        if (id >= 0 && frames.none { it.taskId == id }) {
+            frames = frames + Frame(id, "", "", null)
+            slip.end = maxOf(0f, (frames.size + 1) / 2 * 273f - 546f)
+            loadFrames()
+        }
+        val n = frames.indexOfFirst { it.taskId == id }.coerceAtLeast(0)
+        show(n); on = On.FRAMES; lit = n
+        place()
+        return frameRect(n).let { Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt()) }
     }
 
-    fun firstFrame(): Rect = frameRect(0).let { Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt()) }
+    /** The same by Back or End; the picture is Android's own, taken as the app went. */
+    fun minimise(id: Int): Rect = landing(id).also { postDelayed({ frames.firstOrNull { f -> f.taskId == id }?.picture = null; loadFrames() }, 300) }
+
+    private fun show(n: Int) {
+        val y = n / 2 * 273f
+        if (y < slip.at) slip.to(y) else if (y > slip.at + 273f) slip.to(y - 273f)
+    }
 
     fun showHub() { pane = -1f; place() }
 
@@ -121,12 +147,92 @@ class HomeView(context: Context) : View(context) {
     fun leaving(k: Float) { if (leaving != k) { leaving = k; invalidate() } }
 
     val atHub get() = pane < -.5f
-    fun goHome() = slide(if (frames.isEmpty() || pane == 0f) 1f else 0f)
-    fun back() { if (pane < 0f) slide(if (frames.isEmpty()) 1f else 0f) }
+    /** The End key, on home already: from the Hub or an app page to the frames, lit. */
+    fun goHome() { if (pane != 0f) { light(); slide(if (frames.isEmpty()) 1f else 0f) } }
+
+    /** Back: the page before; on the frames it closes the lit app. */
+    fun back() {
+        when {
+            pane < 0f -> { light(); slide(if (frames.isEmpty()) 1f else 0f) }
+            pane.roundToInt() > 1 -> slide(pane.roundToInt() - 1f)
+            pane > 0f -> { if (frames.isNotEmpty()) { light(); slide(0f) } }
+            on == On.FRAMES && lit in frames.indices -> close(lit)
+        }
+    }
+
+    private fun close(n: Int) {
+        val f = frames.getOrNull(n) ?: return
+        frames = frames - f
+        if (on == On.FRAMES) { lit = maxOf(0, n - 1); if (frames.isEmpty()) on = On.NONE else show(lit) }
+        AppLift.work.execute { tasks.close(f.taskId) }
+        if (frames.isEmpty()) slide(1f)
+        invalidate()
+    }
+
+    // ---- the trackpad's highlight
+
+    private enum class On { NONE, FRAMES, APPS, DOCK }
+    private var on = On.NONE
+    private var lit = 0
+
+    private fun light() { on = if (frames.isEmpty()) On.NONE else On.FRAMES; lit = 0; slip.to(0f) }
+
+    fun key(code: Int): Boolean {
+        val page = pane.roundToInt()
+        val count = if (page == 0) frames.size else (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)
+        val cols = if (page == 0) 2 else COLS
+        if (on == On.NONE || (on == On.FRAMES) != (page == 0) && on != On.DOCK) {
+            if (code !in ARROWS && code !in PRESS) return false
+            on = if (count == 0) On.DOCK else if (page == 0) On.FRAMES else On.APPS
+            lit = if (on == On.DOCK) page + 2 else 0
+            invalidate(); return true
+        }
+        val dock = lastPane + 4   // Hub, the marks, camera
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> when {
+                on == On.DOCK -> lit = maxOf(0, lit - 1)
+                lit % cols > 0 -> lit--
+                page > 0 -> { slide(page - 1f, 180); if (page == 1) light() else lit += COLS - 1 }
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> when {
+                on == On.DOCK -> lit = minOf(dock - 1, lit + 1)
+                lit % cols < cols - 1 && lit + 1 < count -> lit++
+                page < lastPane -> { slide(page + 1f, 180); on = On.APPS; lit = if (page == 0) 0 else lit / COLS * COLS; lit = lit.coerceAtMost((apps.size - page * PER_PAGE - 1).coerceIn(0, PER_PAGE - 1)) }
+            }
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (on != On.DOCK) { if (lit + cols < count) lit += cols else if (lit / cols < (count - 1) / cols) lit = count - 1 else {
+                val x = if (page == 0) frameRect(lit).centerX() else 90f + 135f * (lit % COLS)
+                lit = (0 until dock).minBy { abs(dockX(it) - x) }; on = On.DOCK
+            } }
+            KeyEvent.KEYCODE_DPAD_UP -> if (on == On.DOCK) {
+                val x = dockX(lit); val last = (count - 1) / cols * cols
+                if (count > 0) { on = if (page == 0) On.FRAMES else On.APPS; lit = (last until count).minBy { abs((if (page == 0) frameRect(it).centerX() else 90f + 135f * (it % COLS)) - x) } }
+            } else if (lit >= cols) lit -= cols
+            KeyEvent.KEYCODE_DEL -> if (on == On.FRAMES) close(lit)
+            in PRESS -> when (on) {
+                On.FRAMES -> openFrame(lit)
+                On.APPS -> apps.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
+                On.DOCK -> when (lit) { 0 -> slide(-1f); dock - 1 -> camera(); else -> { on = On.NONE; slide(lit - 2f) } }
+                else -> {}
+            }
+            else -> return false
+        }
+        if (on == On.FRAMES) show(lit)
+        invalidate()
+        return true
+    }
+
+    private fun dockX(n: Int): Float { val marks = lastPane + 2; return when (n) { 0 -> 42f; marks + 1 -> 678f; else -> W / 2 - (marks - 1) * 30f + (n - 1) * 60f } }
+
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private fun highlight(c: Canvas, r: RectF) {
+        glow.style = Paint.Style.FILL; glow.color = 0xB3087099.toInt(); c.drawRect(r, glow)
+        glow.style = Paint.Style.STROKE; glow.strokeWidth = 1f; glow.color = 0xBF398CAD.toInt(); c.drawRect(r, glow)
+    }
 
     // ---- drawing
 
     override fun onDraw(c: Canvas) {
+        if (slip.step(android.view.Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
         val up = side >= 0f && landingId < 0
         if (translationX > 0f && translationX < W) c.drawRect(-16f, 0f, 0f, H, shade)
         val picture = Look.wallpaper
@@ -158,17 +264,19 @@ class HomeView(context: Context) : View(context) {
     }
 
     private fun grid(c: Canvas, page: Int) {
+        val now = pane.roundToInt() == page + 1
         for (n in 0 until PER_PAGE) {
             val a = apps.getOrNull(page * PER_PAGE + n) ?: return
-            val x = 90f + 135f * (n % COLS); val y = 111f + 179f * (n / COLS)
+            val x = 90f + 135f * (n % COLS); val y = 121f + 179f * (n / COLS)
+            if (now && on == On.APPS && n == lit) { box.set(x - 65f, y - 57f, x + 65f, y + 92f); highlight(c, box) }
             box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image)
             val t = TextUtils.ellipsize(a.name, label, 130f, TextUtils.TruncateAt.END)
-            c.drawText(t, 0, t.length, x, y + ICON / 2f + 28f, label)
+            c.drawText(t, 0, t.length, x, y + 79f, label)
         }
     }
 
     private fun frameRect(n: Int): RectF {
-        val x = 18f + (n % 2) * 351f; val y = 58f + (n / 2) * 273f
+        val x = 18f + (n % 2) * 351f; val y = 58f + (n / 2) * 273f - slip.at
         return RectF(x, y, x + 333f, y + 255f)
     }
 
@@ -176,9 +284,9 @@ class HomeView(context: Context) : View(context) {
     private fun frames(c: Canvas) {
         val age = SystemClock.uptimeMillis() - landedAt
         for ((n, f) in frames.withIndex()) {
-            if (n >= 4) break
             val r = frameRect(n)
-            val seen = if (landingId < 0) 1f else if (n == 0) ((age - 139) / 1f).coerceIn(0f, 1f) else ((age - 98) / 55f).coerceIn(0f, 1f)
+            if (r.bottom < 0f || r.top > H) continue
+            val seen = if (landingId < 0) 1f else if (f.taskId == landingId) ((age - 139) / 1f).coerceIn(0f, 1f) else ((age - 98) / 55f).coerceIn(0f, 1f)
             if (seen <= 0f) continue
             image.alpha = (seen * 255).roundToInt()
             val b = f.picture
@@ -186,22 +294,28 @@ class HomeView(context: Context) : View(context) {
                 src.set(0, 0, b.width, (b.width * r.height() / r.width()).roundToInt().coerceAtMost(b.height))
                 c.drawBitmap(b, src, r, image)
             } else { fill.color = 0xFF262626.toInt(); fill.alpha = image.alpha; c.drawRect(r, fill) }
-            fill.color = Color.WHITE; fill.alpha = (seen * 242).roundToInt()
+            val here = on == On.FRAMES && n == lit
+            if (here) { glow.style = Paint.Style.STROKE; glow.strokeWidth = 4f; glow.color = Look.FOCUS; glow.alpha = image.alpha; c.drawRect(r.left - 2f, r.top - 2f, r.right + 2f, r.bottom + 2f, glow) }
+            fill.color = if (here) Look.FOCUS else Color.WHITE; fill.alpha = (seen * if (here) 255 else 242).roundToInt()
             c.drawRect(r.left, r.bottom - 44f, r.right, r.bottom, fill)
-            strip.alpha = image.alpha
+            strip.color = if (here) Color.WHITE else 0xFF262626.toInt(); strip.alpha = image.alpha
             val t = TextUtils.ellipsize(f.name, strip, 260f, TextUtils.TruncateAt.END)
             c.drawText(t, 0, t.length, r.left + 14f, r.bottom - 14f, strip)
-            cross(c, r.right - 24f, r.bottom - 22f, image.alpha)
+            cross(c, r.right - 24f, r.bottom - 22f, image.alpha, here)
         }
         image.alpha = 255
     }
 
-    private fun cross(c: Canvas, x: Float, y: Float, alpha: Int) {
-        fill.color = 0xFF646464.toInt(); fill.alpha = alpha; fill.strokeWidth = 3f
+    private fun cross(c: Canvas, x: Float, y: Float, alpha: Int, here: Boolean) {
+        fill.color = if (here) Color.WHITE else 0xFF646464.toInt(); fill.alpha = alpha; fill.strokeWidth = 3f
         c.drawLine(x - 8, y - 8, x + 8, y + 8, fill); c.drawLine(x - 8, y + 8, x + 8, y - 8, fill)
     }
 
     private fun dock(c: Canvas) {
+        if (on == On.DOCK) dockX(lit).let { x ->
+            if (lit == 0 || lit == lastPane + 3) { box.set(x - 38f, 628f, x + 38f, 704f); highlight(c, box) }
+            else { glow.style = Paint.Style.FILL; glow.color = 0xB3087099.toInt(); c.drawCircle(x, 666f, 27f, glow) }
+        }
         Look.icon(c, "tray-fill", 42f, 666f, 60f, 0xFFE6E6E6.toInt())
         Look.icon(c, "camera-fill", 678f, 666f, 56f, 0xFFE6E6E6.toInt())
         if (HomeActivity.hub?.unread == true) { fill.color = 0xFFD9282D.toInt(); c.drawCircle(66f, 642f, 12f, fill); Look.icon(c, "star-fill", 66f, 642f, 16f, Color.WHITE) }
@@ -218,7 +332,7 @@ class HomeView(context: Context) : View(context) {
     // ---- touch: pages follow the finger, then settle in 250 ms
 
     private val speed = VelocityTracker.obtain()
-    private var x0 = 0f; private var y0 = 0f; private var from = 0f; private var dragging = false
+    private var x0 = 0f; private var y0 = 0f; private var from = 0f; private var dragging = false; private var slipping = false; private var lastY = 0f
     private var settle: ValueAnimator? = null
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -227,18 +341,22 @@ class HomeView(context: Context) : View(context) {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) speed.clear()
         speed.addMovement(raw); raw.recycle()
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = x; y0 = y; dragging = settle?.isRunning == true; settle?.cancel(); from = pane }
+            MotionEvent.ACTION_DOWN -> { on = On.NONE; x0 = x; y0 = y; dragging = settle?.isRunning == true; settle?.cancel(); from = pane }
             MotionEvent.ACTION_MOVE -> {
-                if (!dragging && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0)) { dragging = true; x0 = x }
+                if (!dragging && !slipping && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0)) { dragging = true; x0 = x }
+                if (!dragging && !slipping && pane == 0f && slip.end > 0f && abs(y - y0) > SLOP) { slipping = true; slip.grab(); lastY = y }
+                if (slipping) { slip.drag(y - lastY); lastY = y; invalidate() }
                 if (dragging) { pane = (from - (x - x0) / W).coerceIn(-1f, lastPane.toFloat()); place() }
             }
-            MotionEvent.ACTION_UP -> if (dragging) {
+            MotionEvent.ACTION_UP -> if (slipping) {
+                slipping = false; speed.computeCurrentVelocity(1000); slip.release(-speed.yVelocity, System.nanoTime()); invalidate()
+            } else if (dragging) {
                 speed.computeCurrentVelocity(1000)
                 val v = -speed.xVelocity / W
                 val to = when { v > .6f -> kotlin.math.floor(pane) + 1; v < -.6f -> kotlin.math.ceil(pane) - 1; else -> pane.roundToInt().toFloat() }
                 slide(to.coerceIn(-1f, lastPane.toFloat()))
             } else if (abs(y - y0) < SLOP) tap(x, y)
-            MotionEvent.ACTION_CANCEL -> slide(pane.roundToInt().toFloat())
+            MotionEvent.ACTION_CANCEL -> { slipping = false; slide(pane.roundToInt().toFloat()) }
         }
         return true
     }
@@ -254,16 +372,12 @@ class HomeView(context: Context) : View(context) {
 
     private fun tap(x: Float, y: Float) {
         if (y > 620f && x < 100f) { slide(-1f); return }
-        if (y > 620f && x > 620f) { apps.firstOrNull { "camera" in it.info.name.lowercase() }?.let(::open); return }
+        if (y > 620f && x > 620f) { camera(); return }
         when {
             pane < 0f -> return
-            pane == 0f -> frames.take(4).forEachIndexed { n, f ->
+            pane == 0f -> frames.indices.forEach { n ->
                 val r = frameRect(n)
-                if (r.contains(x, y)) {
-                    if (y > r.bottom - 44f && x > r.right - 60f) { tasks.close(f.taskId); frames = frames - f; invalidate() }
-                    else { val o = Opening.grow(r); AppLift.work.execute { tasks.open(f.taskId, o) } }
-                    return
-                }
+                if (r.contains(x, y)) { if (y > r.bottom - 44f && x > r.right - 60f) close(n) else openFrame(n); return }
             }
             else -> {
                 val col = ((x - 22f) / 135f).toInt(); val row = ((y - 45f) / 179f).toInt()
@@ -274,17 +388,27 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    /** Home goes to the frames, and the app grows out of the first of them. */
+    private fun camera() { apps.firstOrNull { "camera" in it.info.name.lowercase() }?.let(::open) }
+
+    private fun openFrame(n: Int) {
+        val f = frames.getOrNull(n) ?: return
+        val o = Opening.grow(frameRect(n)); AppLift.work.execute { tasks.open(f.taskId, o) }
+    }
+
+    /** Home goes to the frames, and the app grows out of its own. */
     private fun open(a: App) {
         val pkg = a.info.componentName.packageName
-        val mine = frames.firstOrNull { it.packageName == pkg } ?: Frame(-1, a.name, pkg, null)
-        frames = listOf(mine) + (frames - mine)
+        var n = frames.indexOfFirst { it.packageName == pkg }
+        if (n < 0) { frames = frames + Frame(-1, a.name, pkg, null); n = frames.size - 1; slip.end = maxOf(0f, (frames.size + 1) / 2 * 273f - 546f) }
+        show(n)
         slide(0f, 165)
-        context.getSystemService(LauncherApps::class.java).startMainActivity(a.info.componentName, a.info.user, null, Opening.grow(frameRect(0)))
+        context.getSystemService(LauncherApps::class.java).startMainActivity(a.info.componentName, a.info.user, null, Opening.grow(frameRect(n)))
     }
 
     private companion object {
+        val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
+        val PRESS = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER)
         const val W = 720f; const val H = 720f
-        const val COLS = 5; const val PER_PAGE = 15; const val ICON = 104; const val SLOP = 12f
+        const val COLS = 5; const val PER_PAGE = 15; const val ICON = 90; const val SLOP = 12f
     }
 }

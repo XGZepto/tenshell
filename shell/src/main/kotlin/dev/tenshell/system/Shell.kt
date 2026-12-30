@@ -24,7 +24,7 @@ private const val FIRST = IBinder.FIRST_CALL_TRANSACTION
 abstract class LauncherProxy : Binder() {
     init { attachInterface(null, LAUNCHER_PROXY) }
 
-    abstract fun connected(recents: RecentTasks?)
+    abstract fun connected(recents: RecentTasks?, transitions: IBinder?)
     abstract fun recentsKey()
 
     override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
@@ -34,7 +34,7 @@ abstract class LauncherProxy : Binder() {
             6 -> recentsKey()
             12 -> {
                 val params = data.readTypedObject(Bundle.CREATOR)
-                connected(params?.getBinder(RECENT_TASKS)?.let(::RecentTasks))
+                connected(params?.getBinder(RECENT_TASKS)?.let(::RecentTasks), params?.getBinder("com.android.wm.shell.shared.IShellTransitions"))
             }
             // SystemUI waits for this answer before it binds again.
             35 -> data.readStrongBinder()?.let { answer(it) }

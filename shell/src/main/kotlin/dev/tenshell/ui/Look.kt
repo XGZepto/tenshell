@@ -33,7 +33,11 @@ object Look {
     var wallpaper: Bitmap? = null; private set
     private var ready = false
 
+    /** The phone's Font Size: 1 at BlackBerry's 8 points, 0.625 to 2.25 for its 5 to 18. */
+    var scale = 1f; private set
+
     fun load(context: Context) {
+        scale = context.resources.configuration.fontScale
         if (ready) return
         ready = true
         fun face(name: String, own: Int): Typeface {
@@ -46,6 +50,9 @@ object Look {
         lightItalic = face("light_italic", R.font.source_light_italic); italic = face("italic", R.font.source_italic)
         wallpaper = picture("wallpaper")
     }
+
+    /** Type that follows the Font Size. */
+    fun words(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) = text(size * scale, face, color, align)
 
     fun text(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) =
         TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align }
