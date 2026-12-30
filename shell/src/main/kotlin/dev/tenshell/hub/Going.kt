@@ -18,7 +18,7 @@ import dev.tenshell.ui.Look
 import kotlin.math.abs
 
 /** What goes on, as BB10's Transfers list it: what, from where, how far, how long still. A download, the way, a timer. */
-class Going(private val context: Context, val note: StatusBarNotification) : Row("going${note.key}", 112f * Type.k) {
+class Going(private val context: Context, val note: StatusBarNotification) : Row("going${note.key}", (if (note.notification.extras.run { getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) }) 112f else 88f) * Type.k) {
     private val x = note.notification.extras
     private val app = AppTalk.label(context, note.packageName)
     /** A timer, a run: what is measured, each with its name. */
@@ -32,7 +32,7 @@ class Going(private val context: Context, val note: StatusBarNotification) : Row
     private val glyph: Bitmap? = Glyphs.of(context, note.packageName, note.notification.smallIcon)
 
     /** Worth a place at the top of the Hub: it moves. The rest only runs. */
-    val moves = measured.isNotEmpty() || end > 0 || some || counts || note.notification.category in setOf(Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_STOPWATCH) || note.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0
+    val moves = measured.isNotEmpty() || end > 0 || some || counts || note.notification.category in setOf(Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_STOPWATCH) || note.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || note.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 && RUNS.containsMatchIn("$told $word")
 
     override val name get() = title
     override val about get() = app
@@ -76,6 +76,8 @@ class Going(private val context: Context, val note: StatusBarNotification) : Row
     }
 
     companion object {
+        /** A time that runs, in words: how long it has been recording. */
+        private val RUNS = Regex("\\b\\d{1,2}:\\d{2}\\b")
         private val big = Look.words(34f, Look.regular, 0); private val small = Look.words(24f, Look.regular, 0)
         fun measured(context: Context, n: Notification): List<Notification.Metric> = try { (Notification.Builder.recoverBuilder(context, n).style as? Notification.MetricStyle)?.metrics.orEmpty() } catch (e: RuntimeException) { emptyList() }
     }

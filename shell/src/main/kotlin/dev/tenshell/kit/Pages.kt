@@ -206,9 +206,17 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         val down = e.action == KeyEvent.ACTION_DOWN
         if (dialog.up) return if (down) dialog.key(code, e) else true
         if (menu.up) return if (down) menu.key(code, e) else true
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER && e.repeatCount == 0) { removeCallbacks(still); if (down) { still.of(e, top); postDelayed(still, 400L) } }
         if (!down) return top.keyUp(code, e)
         if (code == KeyEvent.KEYCODE_MENU) { if (e.repeatCount == 0) menu(); return true }
         return top.key(code, e)
+    }
+
+    /** The trackpad's click is a trackball's to Android, which does not repeat while it is held: we say so ourselves, once. */
+    private val still = object : Runnable {
+        private var e: KeyEvent? = null; private var on: Page? = null
+        fun of(e: KeyEvent, on: Page) { this.e = KeyEvent(e); this.on = on }
+        override fun run() { val k = e ?: return; e = null; if (on === top && !dialog.up && !menu.up && hasWindowFocus()) top.key(k.keyCode, KeyEvent.changeTimeRepeat(k, SystemClock.uptimeMillis(), 1)) }
     }
 
     /** The BlackBerry key, or the three dots. */
