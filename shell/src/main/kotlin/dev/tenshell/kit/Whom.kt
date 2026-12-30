@@ -61,8 +61,9 @@ class Whom(
         }
         if (adds) out += Stop(655f, 719f, plusAt - 30f, plusAt + 30f, key = this to "plus") { settle(); plus() }
         val row = cell / 3; val shut = !type.isFocused && list.isNotEmpty() && row >= lines
+        val top = if (typing) 44f else if (row == 0) 42f else 38f + 60f * row
         val x = 1f + 234f * (if (shut) 0 else cell % 3)
-        out += Stop(x, 655f, if (shut) base - 8f else 38f + 60f * row, if (shut) base - 6f else 86f + 60f * row, type, type, pad = 15f)
+        out += Stop(x, 655f, if (shut) base - 8f else top, if (shut) base - 6f else top + 48f, type, type, pad = 15f)
         if (typing) for ((n, m) in found.withIndex()) out += Stop(0f, 720f, 91f + n * ROW, 91f + (n + 1) * ROW, key = this to n) { add(m) }
         else { open?.let { m -> out += Stop(0f, 720f, base, base + ROW, key = this to "card") { held(m).firstOrNull()?.run?.invoke() } }; out += Stop(0f, 0f, 0f, 0f); out += Stop(0f, 655f, 0f, base, key = this to "row") { form.stand(type) } }
         return out.filter { it.x1 > it.x0 }
