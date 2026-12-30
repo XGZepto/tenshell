@@ -244,7 +244,7 @@ class HomeView(context: Context) : View(context) {
         set(yes) { hubAsked = if (yes) SystemClock.uptimeMillis() else -5000 }
     private var hubAsked = -5000L
     /** To the Hub from wherever one is: home itself, or an app that is about to be left or just was. */
-    fun hubFrom(front: Boolean) { if (front || SystemClock.uptimeMillis() - landedAt < 600) { hubNext = false; if (!atHub) toHubNow() } else { hubNext = true; postDelayed({ if (hubNext) { hubNext = false; if (!atHub) toHubNow() } }, 500) } }
+    fun hubFrom(front: Boolean) { if (front || SystemClock.uptimeMillis() - landedAt < 600) { hubNext = false; if (!atHub) toHubNow() } else { hubNext = true; postDelayed({ if (hubAsked >= 0) { hubNext = false; if (!atHub) toHubNow() } }, 500) } }
     fun toHubNow() { slide(-1f) }
     fun showHub() { pane = -1f; place() }
 

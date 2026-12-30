@@ -60,7 +60,8 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         registerReceiver(end, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         home.loadApps()
         view = home; home.requestFocus()
-        intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true); intent.removeExtra("talk") }
+        // Started again after its process was gone, home is handed its old errand once more: only the new one counts, and that comes by itself.
+        if (saved == null) intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true) }
         // The first letter is not to wait for the engine that shows it.
         home.postDelayed({ android.os.Looper.myQueue().addIdleHandler { dev.tenshell.mail.LetterView.warm(this); false } }, 2500)
         // Without this Back would end home itself.
@@ -73,7 +74,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
     // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open. An open message stays where it is.
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; if (!home.isLaidOut) home.showHub(); home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome() }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {
