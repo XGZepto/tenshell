@@ -44,7 +44,7 @@ class Typing : InputMethodService(), Typist.Host {
 
     override fun onCreate() {
         super.onCreate(); Look.load(this)
-        board = Board(this, typist).apply { grown = { changed() }; moved = { if (!slide.moving && target == 0) gone() } }
+        board = Board(this, typist).apply { grown = { move(look(), SystemClock.uptimeMillis() - Slide.MS.toLong()) }; moved = { if (!slide.moving && target == 0) gone() } }
         mark = Mark(applicationContext); corner = Overlay(applicationContext, mark, "TenShell mark", 84, false).apply { top = 40 }; mark.visibility = View.GONE
         typist.language = tongue(currentInputMethodSubtype()); brain.execute { engine(typist.language) }
     }
@@ -101,7 +101,9 @@ class Typing : InputMethodService(), Typist.Host {
     private fun gone() { if (shown && typist.kind == Kind.NONE) requestHideSelf(0) }
 
     override fun changed() {
-        move(board.look()); board.invalidate()
+        // The tray of Chinese comes and goes at once, as BlackBerry's does.
+        val tray = board.tray; val tall = board.look()
+        if (tray && !board.tray) move(tall, SystemClock.uptimeMillis() - Slide.MS.toLong()) else move(tall); board.invalidate()
         mark.shift = typist.shift; mark.alt = typist.alt; marked()
     }
     private fun marked() { val v = if (mark.any) View.VISIBLE else View.GONE; if (mark.visibility != v) mark.visibility = v; mark.invalidate() }
@@ -171,6 +173,16 @@ class Typing : InputMethodService(), Typist.Host {
     }
     override fun compose(text: String) { val ic = currentInputConnection ?: return; if (text.isEmpty()) { ic.setComposingText("", 1); ic.finishComposingText() } else ic.setComposingText(text, 1) }
     override fun press(code: Int) { if (code == KeyEvent.KEYCODE_DEL && at == to && at > 0) { at--; to = at; due += at }; sendDownUpKeyEvents(code) }
+    // The field keeps its own count of Shift: it is told of it only while text is being chosen.
+    private var shifted = false
+    override fun choose(code: Int) {
+        val ic = currentInputConnection ?: return; val now = SystemClock.uptimeMillis()
+        fun send(action: Int, c: Int, meta: Int) = ic.sendKeyEvent(KeyEvent(now, now, action, c, 0, meta, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE, android.view.InputDevice.SOURCE_KEYBOARD))
+        val meta = KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        if (code == 0) { if (shifted) send(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_SHIFT_LEFT, 0); shifted = false; return }
+        if (!shifted) { shifted = true; send(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SHIFT_LEFT, meta) }
+        send(KeyEvent.ACTION_DOWN, code, meta); send(KeyEvent.ACTION_UP, code, meta)
+    }
     override fun after(ms: Long, what: Runnable) { main.postDelayed(what, ms) }
     override fun never(what: Runnable) = main.removeCallbacks(what)
 

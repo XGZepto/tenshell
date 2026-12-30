@@ -38,6 +38,9 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     fun before(p: Page): Page? = list.getOrNull(list.indexOf(p) - 1)
     val menu = Menu(context, this)
     val dialog = Dialog(context)
+    /** Over selected text. */
+    val edit = EditBar(context, this)
+    val ring = Ring(context)
     val toast = Toast(context)
     /** Nothing left to leave: what Back does then. */
     var out: () -> Unit = {}
@@ -50,14 +53,14 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     init {
         clipChildren = false; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false
         descendantFocusability = FOCUS_BEFORE_DESCENDANTS
-        addView(menu); addView(dialog); addView(toast)
+        addView(ring); addView(edit); addView(menu); addView(dialog); addView(toast)
         add(first)
         setOnApplyWindowInsetsListener { _, i -> heard(i); i }
     }
 
     // ---- the keyboard, which pushes the page's foot up as it comes: in step with it, not after it
 
-    private val board = Slide { top.lift(board()) }
+    private val board = Slide { top.lift(board()); ring.invalidate() }
     private fun board(): Int = board.at.roundToInt()
     private var told = 0L
     private val check = Runnable { rootWindowInsets?.let { heard(it) } }
@@ -71,7 +74,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     // Android would slide the keyboard in once more by itself.
     override fun onAttachedToWindow() { super.onAttachedToWindow(); windowInsetsController?.setAnimationsDisabled(true) }
 
-    private fun add(p: Page) { p.pages = this; list += p; addView(p, indexOfChild(menu)) }
+    private fun add(p: Page) { p.pages = this; list += p; addView(p, indexOfChild(ring)) }
 
     /** [now]: it is there already when one looks. */
     fun push(p: Page, now: Boolean = false) {
@@ -115,7 +118,9 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     private fun place() { if (deep) top.translationX = x.at; invalidate() }
 
     /** The keys are the page's, not a field's it no longer shows. */
-    private fun keys() { hideKeys(); requestFocus() }
+    override fun startActionModeForChild(from: View, back: android.view.ActionMode.Callback, type: Int): android.view.ActionMode? = if (type == android.view.ActionMode.TYPE_FLOATING) edit.Mode(from, back).begin() else super.startActionModeForChild(from, back, type)
+
+    private fun keys() { edit.mode?.finish(); edit.close(); ring.go(); hideKeys(); requestFocus() }
     fun hideKeys() {
         val field = findFocus(); if (field !is Field) return
         val start = SystemClock.uptimeMillis() + Slide.AHEAD
@@ -192,6 +197,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::key)
     override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
         val c = e.keyCode
+        ring.go(); if (edit.key(c, e)) return true
         if ((dialog.up || menu.up) && c != KeyEvent.KEYCODE_BACK && !loud(c)) { key(c, e); return true }
         return super.dispatchKeyEventPreIme(e)
     }
@@ -217,6 +223,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         when {
             dialog.up -> dialog.dismiss()
             menu.up -> menu.close()
+            edit.up -> { edit.mode?.finish(); edit.close() }
             x.moving && x.to == W -> { settle(); if (deep) pop() else out() }
             top.back() -> {}
             deep -> pop()

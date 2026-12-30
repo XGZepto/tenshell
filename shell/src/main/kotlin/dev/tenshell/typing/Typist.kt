@@ -28,6 +28,8 @@ class Typist(private val host: Host) {
         fun picks(letters: String): List<Pinyin.Pick>
         fun learn(before: String?, word: String)
         fun forget(word: String)
+        /** An arrow with Shift held: it chooses text. 0 as Shift is let go. */
+        fun choose(code: Int) {}
         fun after(ms: Long, what: Runnable); fun never(what: Runnable)
         /** Something to be seen is different. */
         fun changed()
@@ -72,14 +74,15 @@ class Typist(private val host: Host) {
     var page = 0; private set
     var pressed: Char? = null; private set
     private var symDown = false; private var symUsed = false
+    private var choosesText = false
 
     /** A field has the keys. */
     fun begin(kind: Kind, before: String, capitals: Boolean, corrects: Boolean, learns: Boolean, each: Boolean = false, inside: Boolean = false) {
         stop(); this.kind = kind; this.before = before; this.capitals = capitals; this.each = each; this.inside = inside; mends = corrects; this.learns = learns
         words = emptyList(); forgetGuess(); composing = ""; picks = emptyList(); page = 0; pressed = null; symDown = false; spare = ""; undo = null; own = false; shift = Hold.OFF; alt = Hold.OFF; host.changed()
     }
-    /** The cursor went elsewhere, or the app wrote something itself. [inside]: letters follow, or some are selected. */
-    fun moved(now: String, inside: Boolean = false) { if (now == before && inside == this.inside) return; before = now; this.inside = inside; undo = null; own = false; spare = ""; if (composing.isEmpty()) ask() }
+    /** The cursor went elsewhere, or the app wrote something itself: words come only with typing. [inside]: letters follow, or some are selected. */
+    fun moved(now: String, inside: Boolean = false) { if (now == before && inside == this.inside) return; before = now; this.inside = inside; undo = null; own = false; spare = ""; if (composing.isEmpty()) drop() }
 
     private val chinese get() = language == "zh" && kind == Kind.WORDS
     private val word get() = before.takeLastWhile { it.isLetter() || it == '\'' || it == '’' }
@@ -99,6 +102,7 @@ class Typist(private val host: Host) {
         if (k.down) { if (shiftDown) shiftUsed = true; if (altDown) altUsed = true }
         if (page > 0) { if (onPage(k)) return true }
         if (accents.isNotEmpty() && onAccents(k)) return true
+        if (shiftDown && !inBar && k.code in ARROWS) { if (k.down) { choosesText = true; undo = null; host.choose(k.code) }; return true }
         if (k.code == KeyEvent.KEYCODE_ENTER && altOn) { if (k.down && !k.again) { choosing = true; host.language(false) }; if (!altDown) { choosing = false; host.language(true); spend() }; return true }
         if (chinese && onChinese(k)) return true
         if (onBar(k)) return true
@@ -113,7 +117,7 @@ class Typist(private val host: Host) {
     private fun modifier(k: Key, isShift: Boolean): Boolean {
         if (k.again) return true
         if (k.down) { if (isShift) { shiftDown = true; shiftUsed = false } else { altDown = true; altUsed = false }; return true }
-        if (isShift) { if (shiftDown && !shiftUsed) { shift = turn(shift); alt = Hold.OFF; host.changed() }; shiftDown = false }
+        if (isShift) { if (shiftDown && !shiftUsed) { shift = turn(shift); alt = Hold.OFF; host.changed() }; shiftDown = false; if (choosesText) { choosesText = false; host.choose(0) } }
         else { if (altDown && !altUsed) { alt = turn(alt); shift = Hold.OFF; host.changed() }; altDown = false; if (choosing) { choosing = false; host.language(true) } }
         return true
     }
@@ -270,6 +274,9 @@ class Typist(private val host: Host) {
     private fun compose(s: String) { if (s.isEmpty() && composing.isEmpty()) return; composing = s; picks = if (s.isEmpty()) emptyList() else host.picks(s); pick = 0; host.compose(s); host.changed() }
     fun takePick(n: Int) { val p = picks.getOrNull(n) ?: return; val rest = composing.drop(p.letters); host.compose(""); composing = ""; put(p.text); if (rest.isEmpty()) { picks = emptyList(); pick = 0; host.changed() } else compose(rest) }
 
+    /** The letters themselves. */
+    private fun plain() { val s = composing; if (s.isNotEmpty()) { compose(""); put(s) } }
+
     private fun onChinese(k: Key): Boolean {
         val letter = k.code in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z
         if (letter && !altOn && !shiftOn) { if (k.down && !k.again) compose(composing + k.plain.lowercaseChar()); return true }
@@ -277,8 +284,8 @@ class Typist(private val host: Host) {
         if (!k.down) return true
         when (k.code) {
             KeyEvent.KEYCODE_DEL -> compose(composing.dropLast(1))
-            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_CENTER -> if (!k.again) takePick(pick)
-            KeyEvent.KEYCODE_ENTER -> { val s = composing; compose(""); put(s) }
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_DPAD_CENTER -> if (!k.again) { if (picks.isEmpty()) plain() else takePick(pick) }
+            KeyEvent.KEYCODE_ENTER -> plain()
             KeyEvent.KEYCODE_BACK -> compose("")
             KeyEvent.KEYCODE_DPAD_LEFT -> { pick = (pick - 1).coerceAtLeast(0); host.changed() }
             KeyEvent.KEYCODE_DPAD_RIGHT -> { pick = (pick + 1).coerceAtMost((picks.size - 1).coerceAtLeast(0)); host.changed() }
@@ -286,7 +293,7 @@ class Typist(private val host: Host) {
             KeyEvent.KEYCODE_DPAD_DOWN -> { pick = (pick + ROW).coerceAtMost((picks.size - 1).coerceAtLeast(0)); host.changed() }
             else -> {
                 val c = if (altOn) k.alted else k.plain
-                if (c in '1'..'5') { takePick(pick / ROW * ROW + (c - '1')); spend() } else if (c > ' ') { takePick(pick); if (composing.isNotEmpty()) { val s = composing; compose(""); put(s) }; sign(c.toString()); spend() } else return false
+                if (c in '1'..'5') { takePick(pick / ROW * ROW + (c - '1')); spend() } else if (c > ' ') { takePick(pick); plain(); sign(c.toString()); spend() } else return false
             }
         }
         return true
