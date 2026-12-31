@@ -11,7 +11,6 @@ import android.os.SystemClock
 import android.text.StaticLayout
 import android.text.TextUtils
 import android.text.format.DateFormat
-import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -198,7 +197,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
 
     override fun onDraw(c: Canvas) {
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
-        if (scroll.step(Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (scroll.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
         web.translationY = head - scroll.at; sheet.invalidate()
         c.save(); c.clipRect(0f, HEAD, W, H); var y = HEAD - scroll.at
         for (p in parts) { if (y < H && y + p.tall > HEAD) { val at = y - (HEAD - scroll.at); for (s in spots) if (s.y0 >= at && s.y0 < at + p.tall && p.spots.any { it.key == s.key } && !s.key[0].isUpperCase()) ground(c, s, HEAD - scroll.at); p.draw(c, y) }; y += p.tall }

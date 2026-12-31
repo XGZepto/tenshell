@@ -6,6 +6,9 @@
         <receiver android:name=".Say" android:exported="true" />
         <receiver android:name=".Ring" android:exported="true" />
         <service android:name=".Wire" android:exported="true" android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"><intent-filter><action android:name="android.telecom.ConnectionService" /></intent-filter></service>
+        <receiver android:name=".Signed" android:exported="true" />
+        <service android:name=".Keeper" android:exported="true"><intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter><meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/keeper" /></service>
+        <service android:name=".Syncer" android:exported="true"><intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter><meta-data android:name="android.content.SyncAdapter" android:resource="@xml/syncer" /></service>
         <activity android:name=".Plain" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
     </application>
 </manifest>

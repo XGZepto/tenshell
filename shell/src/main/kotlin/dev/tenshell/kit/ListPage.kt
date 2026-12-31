@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.SystemClock
-import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -86,7 +85,7 @@ abstract class ListPage(context: Context) : Page(context) {
         c.save(); c.clipRect(0f, top, W, foots); list(c); c.restore()
         bar(c); over(c)
         c.restore()
-        if (scroll.step(Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (scroll.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
     }
 
     protected open fun ground(c: Canvas) { fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill) }

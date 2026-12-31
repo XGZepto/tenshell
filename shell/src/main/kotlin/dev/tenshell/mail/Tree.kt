@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.SystemClock
-import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -57,7 +56,7 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
     override fun onDraw(c: Canvas) {
         val w = width.toFloat(); val bright = colors.bright
         fill.color = colors.surface; c.drawRect(0f, 0f, w, height.toFloat(), fill)
-        if (scroll.step(Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (scroll.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
         c.save(); c.clipRect(0f, HEAD, w, height.toFloat())
         for ((i, e) in flat.withIndex()) {
             val (n, d) = e; val y = HEAD + i * ROW - scroll.at; if (y > height || y + ROW < HEAD) continue

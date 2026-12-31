@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -37,8 +38,9 @@ import kotlin.math.abs
 class Cover(context: Context, private val status: Status) : FrameLayout(context) {
     private val guard = context.getSystemService(KeyguardManager::class.java)
     private val shader = RuntimeShader(SUNRISE)
-    private val pad: Pad = Pad(context, { kind, word -> if (kind == Pad.OTHER) aside() else { if (kind != Pad.NONE) removeCallbacks(lost); pass.told(word) } }, { pass.refused(it) })
+    private val pad: Pad = Pad(context, { kind, word -> if (kind == Pad.OTHER) aside() else { if (kind != Pad.NONE) removeCallbacks(lost); pass.told(word) } }, { pass.refused(it) }, { if (asking) taken() })
     private val pass: Pass = Pass(context, pad, { back() }, { help() })
+    private val below = Below(context, status)
     private val face = Face(context)
     private val hint = Hint(context)
     private val top = Top(context)
@@ -58,21 +60,29 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private val ticks = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             if (i.action == Intent.ACTION_SCREEN_OFF) { rest(); if (guard.isKeyguardLocked) up(true) }
-            if (up) { face.look(); top.look(); face.invalidate(); top.invalidate() }
+            if (up) { face.look(); top.look(); face.invalidate(); top.invalidate(); if (i.action == Intent.ACTION_SCREEN_ON) below.look() }
         }
     }
+
+    /**
+     * Android's pad must not be wholly under us, or its keys are out of reach: the page ends one
+     * row early, and this, which takes no touch and so does not count, shows the ground there.
+     */
+    private val edge = object : View(context) { override fun onDraw(c: Canvas) { c.translate(0f, -719f); pass.ground(c) } }
+    private val brink = Overlay(context, edge, "TenShellEdge", 1, touch = false).apply { top = 719 }
+    private fun brink(on: Boolean) { edge.visibility = if (on) VISIBLE else GONE; window.tall = if (on) 719 else 720 }
 
     init {
         visibility = GONE; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         bedside.alarms = { bedside.end(false); open(page = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        for (v in listOf(pass, face, top, hint, bedside)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pass.visibility = GONE
+        for (v in listOf(below, pass, face, top, hint, bedside)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        pass.visibility = GONE; below.visibility = INVISIBLE; edge.visibility = GONE
         window = Overlay(context, this, "TenShellCover", WindowManager.LayoutParams.MATCH_PARENT, touch = true)
         context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
         if (guard.isKeyguardLocked) up(true)
     }
 
-    fun close() { context.unregisterReceiver(ticks); move?.cancel(); window.close() }
+    fun close() { context.unregisterReceiver(ticks); move?.cancel(); window.close(); brink.close() }
     fun notes() = face.notes()
     /** The battery or a radio changed. */
     fun changed() = top.invalidate()
@@ -80,20 +90,57 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     /** All as it is when the screen goes on. */
     private fun rest() {
-        removeCallbacks(lost); move?.cancel(); move = null; asking = false; window.tall = 720; leaving = false; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
+        animate().cancel(); alpha = 1f; removeCallbacks(lost); removeCallbacks(off); fading?.cancel(); fading = null; gone = 0L; move?.cancel(); move = null; asking = false; brink(false); leaving = false; opened = false; below.visibility = INVISIBLE; pass.alpha = 1f; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
         face.rest(); hint.rest(); bedside.rest(); pass.page = 0f; pass.visibility = GONE; pass.fresh(); face.visibility = VISIBLE; rise(0f)
     }
 
     /** SystemUI's word on Android's lock: shown, under another window (a call, an alarm, the camera), or asking for the PIN. */
     fun lock(showing: Boolean, covered: Boolean, pin: Boolean) {
         when {
-            !showing -> { if (asking || !leaving) open(0); leaving = false }
+            !showing -> {
+                if (gone == 0L) gone = SystemClock.uptimeMillis()
+                if (asking) taken() else if (!leaving) open(0)
+                leaving = false
+            }
             // An alarm brings its own page over the lock: the bedside clock shows it itself and stays.
             covered -> if (bed && dev.tenshell.phone.Lines.ringing == null && !dev.tenshell.phone.CallActivity.front) { removeCallbacks(other); if (bedside.ringing == null) postDelayed(other, 700) } else up(false)
             shape -> {}
-            !leaving -> { removeCallbacks(other); up(true); if (pin && asking) pad.look() }
+            !leaving && !opened -> { removeCallbacks(other); up(true); if (pin && asking) pad.look() }
         }
     }
+
+    // ---- Android's own lock leaves in its own way; none of it is to be seen
+
+    /** When Android's lock let go. */
+    private var gone = 0L
+    /** The way is open: only the settling is waited for. */
+    private var opened = false; private var openedAt = 0L
+    private var fading: ValueAnimator? = null
+    private val off: Runnable = Runnable { settle() }
+    /** The cover goes once what is under it stands still. */
+    private fun settle() {
+        removeCallbacks(off)
+        // It let the PIN pass but stays, for the SIM's: the page again.
+        if (gone == 0L && guard.isKeyguardLocked && SystemClock.uptimeMillis() - openedAt > 3000) { rest(); return }
+        val left = if (gone == 0L) if (guard.isKeyguardLocked) 40L else 0L else gone + STILL - SystemClock.uptimeMillis()
+        if (left > 0) { postDelayed(off, left); return }
+        if (below.blank && below.visibility == VISIBLE && alpha == 1f) { animate().alpha(0f).setDuration(150).withEndAction { if (opened) up(false); alpha = 1f; top.alpha = 1f }.start(); first = false; return }
+        up(false); top.alpha = 1f; first = false
+    }
+    /** The right password: the page fades from what is under it, as BlackBerry's, in 250 ms. */
+    private fun taken() {
+        if (opened) return
+        val made = HomeActivity.view?.isAttachedToWindow == true
+        if (first && !made) { open(0); return }
+        opened = true; openedAt = SystemClock.uptimeMillis(); brink(false); removeCallbacks(lost); move?.end(); window.keys = false; pass.done()
+        below.ready(plain); below.visibility = VISIBLE; top.visibility = INVISIBLE; face.visibility = GONE
+        fading = ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = 250; interpolator = LinearInterpolator(); addUpdateListener { pass.alpha = it.animatedValue as Float }
+            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { if (opened) settle() } }); start()
+        }
+    }
+    /** Something else than what stood there is to open. */
+    private var plain = false
 
     private val other = Runnable { if (bedside.ringing == null) up(false) }
     private var first = !context.getSystemService(android.os.UserManager::class.java).isUserUnlocked
@@ -106,7 +153,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private fun up(on: Boolean) {
         if (on == up) return
-        if (on) rest() else { removeCallbacks(lost); removeCallbacks(other); bedside.rest() }
+        if (on) { rest(); top.visibility = VISIBLE; below.look(); postDelayed({ if (up) below.look() }, 900) } else { removeCallbacks(lost); removeCallbacks(other); removeCallbacks(off); opened = false; bedside.rest() }
         visibility = if (on) VISIBLE else GONE
         window.keys = on
         if (on) { face.notes(); face.look(); top.look() }
@@ -143,7 +190,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private fun end(open: Boolean, then: PendingIntent? = null, page: Intent? = null) {
         move?.cancel(); val from = lift
-        if (open && guard.isDeviceLocked) { asking = true; window.tall = 719 /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true; postDelayed(lost, 4000) }
+        if (open && guard.isDeviceLocked) { asking = true; plain = then != null || page != null; brink(true) /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true; postDelayed(lost, 4000) }
         move = ValueAnimator.ofFloat(from, if (open) 1f else 0f).apply {
             duration = if (open) 300 else 200; interpolator = LinearInterpolator()
             addUpdateListener { rise(it.animatedValue as Float); if (open && !asking) top.alpha = 1 - it.animatedFraction }
@@ -154,7 +201,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
                     if (stopped) return
                     move = null; reach = 0f
                     if (!open) { pass.visibility = GONE; return }
-                    if (!asking) { up(false); top.alpha = 1f; if (!guard.isKeyguardLocked) leaving = false; return }
+                    if (!asking) { opened = true; openedAt = SystemClock.uptimeMillis(); leaving = false; window.keys = false; settle(); return }
                     face.visibility = GONE
                     move = ValueAnimator.ofFloat(0f, 1f).apply { duration = 100; addUpdateListener { pass.page = it.animatedValue as Float }; start() }
                 }
@@ -169,9 +216,15 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     }
     private fun open(then: PendingIntent? = null, page: Intent? = null, atOnce: Boolean = false) {
         hint.rest(); lightX = .5f
-        if (!guard.isDeviceLocked) ask(then, page)
+        if (!guard.isDeviceLocked) uncover(then, page)
         end(true, then, page)
         if (atOnce && asking) move?.end()
+    }
+
+    /** No password: Android's lock is let go at once, behind the picture of what the light uncovers. */
+    private fun uncover(then: PendingIntent? = null, page: Intent? = null) {
+        below.ready(then != null || page != null); below.visibility = VISIBLE
+        if (!leaving) ask(then, page)
     }
 
     /** From the password page back to the lock screen, at once. */
@@ -187,6 +240,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) dark = bedside.on
         if (dark) return night(e)
         if (bedside.edge > 0f) return true
+        if (opened) return true
         if (asking) return if (pass.page >= 1f) pass.onTouchEvent(e) else true
         val x = e.x; val y = e.y
         when (e.actionMasked) {
@@ -196,7 +250,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
                 // From the lowest quarter up: it opens. From the top down: the bedside clock.
                 if (!dragging && y0 > 540f && y0 - y > 24f && y < 690f) {
                     dragging = true; reach = 0f; move?.cancel(); move = null; hint.rest()
-                    if (guard.isDeviceLocked) pass.visibility = VISIBLE else if (!leaving) ask()
+                    if (guard.isDeviceLocked) pass.visibility = VISIBLE else uncover()
                 }
                 if (dragging) follow(x, y)
             }
@@ -323,6 +377,8 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     init { face.dims = { top.invalidate() } }
 
     private companion object {
+        /** From Android's word that its lock is gone until home or the app has come in and stands. */
+        const val STILL = 450L
         /** Measured on BlackBerry 10 (.drafts/parity/lock-screen.md); the light's place in parts of the screen. */
         const val SUNRISE = """
 uniform shader source;

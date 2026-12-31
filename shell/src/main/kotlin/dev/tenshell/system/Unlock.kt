@@ -12,6 +12,8 @@ import android.util.Log
 class Unlock : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
+        // It is carried off the screen as any app is: not a line of it may be seen.
+        window.attributes = window.attributes.apply { alpha = 0f }
         getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {
                 try {

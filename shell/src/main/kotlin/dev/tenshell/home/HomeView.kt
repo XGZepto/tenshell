@@ -382,7 +382,7 @@ class HomeView(context: Context) : View(context) {
     // ---- drawing
 
     override fun onDraw(c: Canvas) {
-        if (slip.step(android.view.Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (slip.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
         val up = side >= 0f && landingId < 0 && !held
         if (translationX > 0f && translationX < W) c.drawRect(-16f, 0f, 0f, H, shade)
         val picture = Look.wallpaper

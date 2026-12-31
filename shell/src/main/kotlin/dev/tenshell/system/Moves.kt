@@ -84,7 +84,8 @@ class Moves(private val context: Context, private val shell: IBinder) {
         override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) {
             // A call or an alarm that comes is not left under Quick Settings or the power menu.
             context.mainExecutor.execute { ShellService.sheet?.let { if (it.open) it.hide(0f) }; ShellService.power?.aside() }
-            if (info.isApp() && !info.isCall()) homeUnder(info.taskId)
+            // Nor does the asker for the password count: home would come between it and the app that waits below.
+            if (info.isApp() && !info.isCall() && !info.isNothing()) homeUnder(info.taskId)
         }
     }
 

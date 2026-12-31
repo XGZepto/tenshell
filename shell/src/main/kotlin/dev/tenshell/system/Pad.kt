@@ -15,7 +15,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 
 /** Our side of Android's PIN pad: what kind it is, and what it says to what was typed. */
-class Pad(private val context: Context, private val told: (kind: Int, word: String?) -> Unit, private val refused: (String) -> Unit) {
+class Pad(private val context: Context, private val told: (kind: Int, word: String?) -> Unit, private val refused: (String) -> Unit, private val taken: () -> Unit) {
     var kind = FIGURES; private set
     /** Android's pad stands; what was entered before that waits for it. */
     private var there = false; private var early: CharArray? = null
@@ -27,6 +27,7 @@ class Pad(private val context: Context, private val told: (kind: Int, word: Stri
                 told(m.arg1, m.data.getString("word"))
                 if (there) early?.let { early = null; enter(it) }
             }
+            YES -> taken()
             NO -> refused(m.data.getString("word").orEmpty())
         }
         true
@@ -46,7 +47,7 @@ class Pad(private val context: Context, private val told: (kind: Int, word: Stri
 
     companion object {
         const val NONE = 0; const val FIGURES = 1; const val WORDS = 2; const val SIM = 3; const val OTHER = 4
-        internal const val KIND = 1; internal const val ENTER = 2; internal const val NO = 3
+        internal const val KIND = 1; internal const val ENTER = 2; internal const val NO = 3; internal const val YES = 4
     }
 }
 
@@ -81,7 +82,7 @@ internal class PadKeys(private val service: AccessibilityService) {
     private fun say(what: Int, kind: Int, word: String?) { try { to?.send(Message.obtain(null, what, kind, 0).apply { replyTo = here; data = Bundle().apply { putString("word", word) } }) } catch (e: RemoteException) { to = null } }
 
     private fun enter(typed: CharArray) {
-        service.clearCache(); val short = typed.size < 4
+        service.clearCache(); val short = typed.size < 4; val sim = find("simPinEntry") != null || find("pukEntry") != null
         val entry = find("passwordEntry")
         if (entry != null) {
             entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, String(typed)) })
@@ -95,11 +96,14 @@ internal class PadKeys(private val service: AccessibilityService) {
         // It asks its keeper, then opens, or empties itself and says so.
         val from = SystemClock.uptimeMillis()
         while (SystemClock.uptimeMillis() - from < 4000) {
-            SystemClock.sleep(60); service.clearCache()
-            if (!guard.isDeviceLocked || find("key0") == null && find("passwordEntry") == null) return
+            SystemClock.sleep(25)
+            // It opens the phone first and takes its time to go: ours need not wait for that.
+            if (!sim && !guard.isDeviceLocked) { Log.i(TAG, "pad: taken after ${SystemClock.uptimeMillis() - from}"); say(Pad.YES, 0, null); return }
+            service.clearCache()
+            if (find("key0") == null && find("passwordEntry") == null) return
             val w = word(); val left = (find("pinEntry") ?: find("simPinEntry") ?: find("passwordEntry"))?.let { if (it.isShowingHintText) 0 else it.text?.length ?: 0 } ?: 0
             // Of one that is too short it says nothing, it only empties itself; so it does on its way out after the right one.
-            if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || short && SystemClock.uptimeMillis() - from > 300) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else "Incorrect password"); if (shut()) count(); return }
+            if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || short && SystemClock.uptimeMillis() - from > 300) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else if (sim || find("key0") != null) "Incorrect PIN" else "Incorrect password"); if (shut()) count(); return }
         }
         say(Pad.NO, 0, "Try again")
     }

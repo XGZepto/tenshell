@@ -105,7 +105,7 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
         gone?.let { panel(c, it) }
         front?.let { panel(c, it) }
         val p = front ?: return
-        if (p.scroll.step(android.view.Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (p.scroll.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
     }
 
     private fun panel(c: Canvas, p: Panel) {

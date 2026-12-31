@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.net.Uri
 import android.telephony.SmsMessage
 import android.text.InputType
-import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -83,7 +82,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
     override fun onDraw(c: Canvas) {
         val colors = Look.colors(context); val bright = colors.bright
         p.color = if (bright) 0xFFF5F5F5.toInt() else 0xFF111111.toInt(); c.drawRect(0f, 0f, W, height.toFloat(), p)
-        if (scroll.step(Choreographer.getInstance().frameTimeNanos)) postInvalidateOnAnimation()
+        if (scroll.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
         if (pieces.isEmpty()) { p.color = if (bright) 0xFFCCCCCC.toInt() else 0xFF323232.toInt(); c.drawRect(0f, 0f, W, 2f, p) }
         c.save(); c.clipRect(0f, 0f, W, room)
         for ((n, x) in pieces.withIndex()) {

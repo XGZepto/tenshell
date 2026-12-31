@@ -7,7 +7,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.SystemClock
-import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -148,7 +147,7 @@ abstract class FormPage(context: Context) : Page(context) {
     // ---- drawing
 
     override fun onDraw(c: Canvas) {
-        val now = Choreographer.getInstance().frameTimeNanos
+        val now = dev.tenshell.system.Below.frame()
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
         var more = scroll.step(now); place()
         c.save(); c.clipRect(0f, TOP, W, bottomEdge)

@@ -70,7 +70,17 @@ class ShellService : Service() {
         top = null; bar = null; sheet = null; cover = null; power = null; preview = null; volume = null; playing = null; reminder = null; status = null
     }
 
-    override fun onBind(intent: Intent): IBinder = proxy
+    override fun onBind(intent: Intent): IBinder { keysOn(); return proxy }
+
+    /** The BlackBerry key and Android's PIN pad are reached through our service: were it off, nobody would know why they fail. */
+    private fun keysOn() = try {
+        val ours = android.content.ComponentName(this, Keys::class.java).flattenToString(); val k = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        val on = android.provider.Settings.Secure.getString(contentResolver, k).orEmpty().split(':').filter { it.isNotEmpty() }
+        if (on.none { android.content.ComponentName.unflattenFromString(it)?.className == Keys::class.java.name }) {
+            android.provider.Settings.Secure.putString(contentResolver, k, (on + ours).joinToString(":")); android.util.Log.i(TAG, "keys: on again")
+        }
+        android.provider.Settings.Secure.putInt(contentResolver, android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, 1); Unit
+    } catch (e: SecurityException) { android.util.Log.w(TAG, "keys: $e"); Unit }
 
     override fun onUnbind(intent: Intent): Boolean { edge?.close(); edge = null; side?.close(); side = null; moves?.close(); moves = null; undress(); return false }
 

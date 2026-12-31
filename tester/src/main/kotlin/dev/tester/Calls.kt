@@ -22,19 +22,22 @@ class Ring : BroadcastReceiver() {
         val t = c.getSystemService(TelecomManager::class.java); val h = handle(c)
         when (i.action) {
             "on" -> t.registerPhoneAccount(PhoneAccount.builder(h, "Test line").setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER).addSupportedUriScheme("tel").build())
-            "off" -> t.unregisterPhoneAccount(h)
+            "two" -> t.registerPhoneAccount(PhoneAccount.builder(second(c), "Second line").setCapabilities(PhoneAccount.CAPABILITY_CALL_PROVIDER).addSupportedUriScheme("tel").build())
+            "off" -> { t.unregisterPhoneAccount(h); t.unregisterPhoneAccount(second(c)) }
             "in" -> t.addNewIncomingCall(h, Bundle().apply { putParcelable(TelecomManager.EXTRA_INCOMING_CALL_ADDRESS, Uri.fromParts("tel", i.getStringExtra("n") ?: "5550101", null)) })
             "up" -> all.lastOrNull { it.state == Connection.STATE_DIALING }?.setActive()
             "end" -> all.lastOrNull()?.over(DisconnectCause.REMOTE)
             "miss" -> all.lastOrNull()?.over(DisconnectCause.MISSED)
             "busy" -> all.lastOrNull()?.over(DisconnectCause.BUSY)
             "fail" -> all.lastOrNull()?.over(DisconnectCause.ERROR, "Not registered on network")
+            "drop" -> all.lastOrNull()?.over(DisconnectCause.ERROR)
             "wait" -> all.lastOrNull()?.setPostDialWait(i.getStringExtra("n") ?: "1234")
             "all" -> { all.toList().forEach { it.over(DisconnectCause.REMOTE) }; Both.up?.gone(); Both.up = null }
         }
     }
     companion object {
         val all = ArrayList<One>()
+        fun second(c: Context) = PhoneAccountHandle(ComponentName(c, Wire::class.java), "second")
         fun handle(c: Context) = PhoneAccountHandle(ComponentName(c, Wire::class.java), "test")
     }
 }
@@ -65,7 +68,7 @@ class Both(h: PhoneAccountHandle) : Conference(h) {
 
 class Wire : ConnectionService() {
     override fun onCreateIncomingConnection(h: PhoneAccountHandle?, r: ConnectionRequest): Connection = One(r, false).apply { setRinging(); meet() }
-    override fun onCreateOutgoingConnection(h: PhoneAccountHandle?, r: ConnectionRequest): Connection = One(r, true).apply { setDialing(); meet() }
+    override fun onCreateOutgoingConnection(h: PhoneAccountHandle?, r: ConnectionRequest): Connection = One(r, true).apply { Log.i("tester", "out by ${h?.id}"); setDialing(); meet() }
     private fun meet() { val l = Ring.all; for (a in l) a.setConferenceableConnections(l.filter { it !== a }) }
     override fun onConference(a: Connection, b: Connection) { Both(Ring.handle(this)).apply { addConnection(a); addConnection(b); a.setActive(); b.setActive(); addConference(this) } }
 }
