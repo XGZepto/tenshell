@@ -69,6 +69,8 @@ class Preview(context: Context) : FrameLayout(context) {
 
     fun show(s: StatusBarNotification) {
         if (replying || ShellService.reminder?.up == true || ShellService.cover?.up == true || ShellService.sheet?.isShown == true) return
+        // On a locked phone nobody reads along, also not over a call or the camera.
+        if (context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
         if (HomeActivity.inFront && HomeActivity.view?.atHub == true) return
         if (try { ActivityTaskManager.getService().focusedRootTaskInfo?.topActivity?.packageName == s.packageName && s.packageName != context.packageName } catch (e: Exception) { false }) return
         val x = s.notification.extras; val id = Notices.talkOf(s)

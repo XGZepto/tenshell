@@ -32,7 +32,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
     private var at = FIELD; private var pressed = -1; private var rolling = false
     private val figures get() = pad.kind != Pad.WORDS
 
-    fun fresh() { typed.clear(); seen = false; wrong = null; waiting = false; at = FIELD; rolling = false; shift = false; alt = false; lit = System.currentTimeMillis(); invalidate() }
+    fun fresh() { pad.fresh(); typed.clear(); seen = false; wrong = null; waiting = false; at = FIELD; rolling = false; shift = false; alt = false; lit = System.currentTimeMillis(); invalidate() }
 
     /** Android's word after the pad was asked. */
     fun refused(word: String) { typed.clear(); waiting = false; wrong = word; lit = System.currentTimeMillis(); invalidate() }

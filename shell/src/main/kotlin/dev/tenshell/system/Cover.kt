@@ -271,7 +271,8 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
             }
             return true
         }
-        if (asking) return if (pass.page >= 1f) pass.key(code, e) else true
+        // The first figures count while the page still opens.
+        if (asking) return pass.key(code, e)
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> face.step(0, -1); KeyEvent.KEYCODE_DPAD_DOWN -> face.step(0, 1); KeyEvent.KEYCODE_DPAD_LEFT -> face.step(-1, 0); KeyEvent.KEYCODE_DPAD_RIGHT -> face.step(1, 0)
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ENDCALL -> { face.at = Face.NONE; face.open(null) }

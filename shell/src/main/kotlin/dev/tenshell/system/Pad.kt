@@ -17,20 +17,29 @@ import android.view.accessibility.AccessibilityNodeInfo
 /** Our side of Android's PIN pad: what kind it is, and what it says to what was typed. */
 class Pad(private val context: Context, private val told: (kind: Int, word: String?) -> Unit, private val refused: (String) -> Unit) {
     var kind = FIGURES; private set
+    /** Android's pad stands; what was entered before that waits for it. */
+    private var there = false; private var early: CharArray? = null
     private var keys: Messenger? = null
     private val here = Messenger(Handler(Looper.getMainLooper()) { m ->
         when (m.what) {
-            KIND -> { keys = m.replyTo; if (m.arg1 != NONE) kind = m.arg1; told(m.arg1, m.data.getString("word")) }
+            KIND -> {
+                keys = m.replyTo; if (m.arg1 != NONE) { kind = m.arg1; there = true }
+                told(m.arg1, m.data.getString("word"))
+                if (there) early?.let { early = null; enter(it) }
+            }
             NO -> refused(m.data.getString("word").orEmpty())
         }
         true
     })
 
     /** Asks the service that can reach the pad. */
-    fun look() = context.sendBroadcast(Intent(Keys.PAD).setPackage(context.packageName).putExtra("to", here).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+    fun look() { there = false; context.sendBroadcast(Intent(Keys.PAD).setPackage(context.packageName).putExtra("to", here).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) }
+    /** Another go: nothing waits from the last. */
+    fun fresh() { there = false; early?.fill(' '); early = null }
 
     /** Straight to the service, in its own process: never through a broadcast. */
     fun enter(what: CharArray) {
+        if (!there) { early = what; return }
         try { keys?.send(Message.obtain(null, ENTER).apply { data = Bundle().apply { putCharArray("typed", what) } }) ?: refused("Try again") } catch (e: RemoteException) { keys = null; refused("Try again") }
         what.fill(' ')
     }
@@ -43,6 +52,7 @@ class Pad(private val context: Context, private val told: (kind: Int, word: Stri
 
 /** The service's side: Android's pad lies under our page, and its keys are pressed one by one. */
 internal class PadKeys(private val service: AccessibilityService) {
+    private val guard = service.getSystemService(android.app.KeyguardManager::class.java)
     private val thread = HandlerThread("pad").apply { start() }
     private var to: Messenger? = null
     private val work = Handler(thread.looper)
@@ -71,7 +81,7 @@ internal class PadKeys(private val service: AccessibilityService) {
     private fun say(what: Int, kind: Int, word: String?) { try { to?.send(Message.obtain(null, what, kind, 0).apply { replyTo = here; data = Bundle().apply { putString("word", word) } }) } catch (e: RemoteException) { to = null } }
 
     private fun enter(typed: CharArray) {
-        service.clearCache()
+        service.clearCache(); val short = typed.size < 4
         val entry = find("passwordEntry")
         if (entry != null) {
             entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, String(typed)) })
@@ -86,10 +96,10 @@ internal class PadKeys(private val service: AccessibilityService) {
         val from = SystemClock.uptimeMillis()
         while (SystemClock.uptimeMillis() - from < 4000) {
             SystemClock.sleep(60); service.clearCache()
-            if (find("key0") == null && find("passwordEntry") == null) return
+            if (!guard.isDeviceLocked || find("key0") == null && find("passwordEntry") == null) return
             val w = word(); val left = (find("pinEntry") ?: find("simPinEntry") ?: find("passwordEntry"))?.let { if (it.isShowingHintText) 0 else it.text?.length ?: 0 } ?: 0
-            // Of one that is too short it says nothing, it only empties itself.
-            if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || SystemClock.uptimeMillis() - from > 600) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else "Incorrect password"); if (shut()) count(); return }
+            // Of one that is too short it says nothing, it only empties itself; so it does on its way out after the right one.
+            if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || short && SystemClock.uptimeMillis() - from > 300) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else "Incorrect password"); if (shut()) count(); return }
         }
         say(Pad.NO, 0, "Try again")
     }
