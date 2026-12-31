@@ -28,6 +28,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     private lateinit var home: HomeView
     private lateinit var pages: Pages
     private lateinit var card: dev.tenshell.kit.Dialog
+    private lateinit var name: NameCard
     private lateinit var menu: dev.tenshell.kit.Menu
     private val apps by lazy { getSystemService(LauncherApps::class.java) }
     private val changes = object : LauncherApps.Callback() {
@@ -55,8 +56,8 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         pages = Pages(this, list, true); pages.out = { home.back() }
         home = HomeView(this); home.toHub = { at -> if (at) { pages.requestFocus(); pages.top.seen() } else { pages.hideKeys(); home.requestFocus() } }
         card = dev.tenshell.kit.Dialog(this); menu = dev.tenshell.kit.Menu(this, null); menu.closed = { home.requestFocus() }
-        home.ask = { title, words, acts -> card.ask(title, words, *acts) }; home.menu = { menu.open(it, emptyList()) }
-        setContentView(FrameLayout(this).apply { clipChildren = false; addView(pages); addView(list.shade); addView(home); addView(menu); addView(card) })
+        home.ask = { title, words, acts -> card.ask(title, words, *acts) }; name = NameCard(this); home.name = { title, yes, now, done -> name.ask(title, yes, now) { done(it); home.requestFocus() } }; home.menu = { menu.open(it, emptyList()) }
+        setContentView(FrameLayout(this).apply { clipChildren = false; addView(pages); addView(list.shade); addView(home); addView(menu); addView(card); addView(name) })
         list.news = { home.invalidate(); Lamp.set(this, list.unread) }
         hub = list
         window.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
@@ -69,11 +70,11 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         // The first letter is not to wait for the engine that shows it.
         home.postDelayed({ android.os.Looper.myQueue().addIdleHandler { dev.tenshell.mail.LetterView.warm(this); false } }, 2500)
         // Without this Back would end home itself.
-        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { when { card.up -> { card.dismiss(); home.endEdit() }; menu.up -> menu.close(); home.atHub -> pages.back(); else -> home.back() } }
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { when { name.up -> name.finish(false); card.up -> { card.dismiss(); home.endEdit() }; menu.up -> menu.close(); home.atHub -> pages.back(); else -> home.back() } }
     }
 
     override fun onResume() { super.onResume(); if (spare) return; inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh(); pages.top.seen() }
-    override fun onPause() { super.onPause(); if (spare) return; inFront = false; card.dismiss(); menu.close(); home.endEdit(); ShellService.bar?.invalidate() }
+    override fun onPause() { super.onPause(); if (spare) return; inFront = false; card.dismiss(); menu.close(); name.finish(true); name.finish(false); home.endEdit(); ShellService.bar?.invalidate() }
     override fun onDestroy() { super.onDestroy(); if (spare) return; unregisterReceiver(end); apps.unregisterCallback(changes); if (view === home) view = null }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
@@ -90,6 +91,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean =
         when {
+            name.up -> super.onKeyDown(code, e)
             card.up -> card.key(code, e) || super.onKeyDown(code, e)
             menu.up -> menu.key(code, e) || super.onKeyDown(code, e)
             home.atHub -> pages.key(code, e) || super.onKeyDown(code, e)

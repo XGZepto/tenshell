@@ -23,4 +23,13 @@ class PlacesTest {
         assertEquals(listOf("clock", "Maps", "Notes", "Zed"), s(emptyList())); assertEquals(listOf("Zed", "Maps", "clock", "Notes"), s(listOf("Zed", "gone", "Maps")))
     }
     @Test fun pulse() { assertEquals(0f, Places.pulse(0), .01f); assertEquals(1f, Places.pulse(600), .01f); assertEquals(0f, Places.pulse(1170), .01f) }
+    @Test fun foldersKept() {
+        val t = dev.tenshell.home.Folders.text(listOf(dev.tenshell.home.Folders.Kept("folder-2", "My\tnew  one", listOf("a/.A", "b/.B")), dev.tenshell.home.Folders.Kept("folder-1", "Two", listOf("c/.C"))))
+        val k = dev.tenshell.home.Folders.parse(t); assertEquals(listOf("folder-2", "folder-1"), k.map { it.key }); assertEquals("My new one", k[0].name); assertEquals(listOf("a/.A", "b/.B"), k[0].apps)
+        assertEquals(0, dev.tenshell.home.Folders.parse("").size); assertEquals(3, dev.tenshell.home.Folders.number(k.map { it.key })); assertEquals(1, dev.tenshell.home.Folders.number(listOf("folder-2")))
+    }
+    @Test fun whatIsLeftOfAFolder() {
+        fun left(inside: List<String>) = dev.tenshell.home.Folders.left(listOf("a", "F", "b"), 1, inside) { "[" + it.joinToString("") + "]" }
+        assertEquals(listOf("a", "[xy]", "b"), left(listOf("x", "y"))); assertEquals(listOf("a", "x", "b"), left(listOf("x"))); assertEquals(listOf("a", "b"), left(emptyList()))
+    }
 }

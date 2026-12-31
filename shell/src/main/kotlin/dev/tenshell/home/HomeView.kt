@@ -51,8 +51,10 @@ import kotlin.math.roundToInt
  * The Hub never moves; the rest slides off it as one.
  */
 class HomeView(context: Context) : View(context) {
-    private inner class App(val info: LauncherActivityInfo, val icon: Bitmap, val name: String) {
-        val key = info.componentName.flattenToShortString()
+    /** An app, or a folder of them: that has no [info]. */
+    private inner class App(val info: LauncherActivityInfo?, val icon: Bitmap?, val name: String, val key: String = info!!.componentName.flattenToShortString(), val inside: List<App> = emptyList()) {
+        val folder get() = info == null
+        fun with(apps: List<App> = inside, called: String = name) = App(null, null, called, key, apps)
         /** Its name under the icon, over two lines if it needs them. */
         val lines by lazy {
             val n = label.breakText(name, true, 130f, null); val cut = if (n >= name.length) -1 else name.lastIndexOf(' ', n)
@@ -62,14 +64,15 @@ class HomeView(context: Context) : View(context) {
     }
 
     private val tasks = Tasks(context)
-    private var apps = listOf<App>()
+    private var apps = listOf<App>()          // home's icons, folders among them
+    private var all = listOf<App>()           // every app, wherever it stands
     private var frames = listOf<Frame>()
     private var pane = 1f
     private var side = -1f              // home's shift under a lifted app; -1: nothing is lifted
     private var landingId = -1
     private var landedAt = 0L
 
-    private val pages get() = (apps.size + PER_PAGE - 1) / PER_PAGE
+    private val pages get() = (here.size + PER_PAGE - 1) / PER_PAGE
     private val lastPane get() = maxOf(1, pages)
 
     private val label = Look.text(24f, Look.regular, Color.WHITE, Paint.Align.CENTER).apply { setShadowLayer(3f, 0f, 1f, 0xC0000000.toInt()) }
@@ -90,8 +93,11 @@ class HomeView(context: Context) : View(context) {
         val list = context.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
             .filter { !Own.hidden(context, it.componentName.packageName) }
             .map { App(it, bitmap(it), it.label.toString()) }
-        val placed = Places.sorted(list, (kept.getString("order", null) ?: "").lines(), { it.key }, { it.name })
-        post { settle(placed); frames.forEach(::dressed); invalidate() }
+        val by = list.associateBy { it.key }
+        val folders = Folders.parse(kept.getString("folders", null) ?: "").map { k -> App(null, null, k.name, k.key, k.apps.mapNotNull(by::get)) }.filter { it.inside.isNotEmpty() }
+        val away = folders.flatMap { f -> f.inside.map { it.key } }.toSet()
+        val placed = Places.sorted(list.filter { it.key !in away } + folders, (kept.getString("order", null) ?: "").lines(), { it.key }, { it.name })
+        post { all = list; settle(placed); frames.forEach(::dressed); invalidate() }
     }
 
     private fun bitmap(info: LauncherActivityInfo): Bitmap {
@@ -128,7 +134,7 @@ class HomeView(context: Context) : View(context) {
         if (slip.at > slip.end) slip.to(slip.end)
         if (lit >= frames.size && on == On.FRAMES) lit = frames.size - 1
     }
-    private fun dressed(f: Frame) { if (f.icon == null) f.icon = apps.firstOrNull { Own.id(it.info.componentName) == Own.main(f.packageName) }?.icon }
+    private fun dressed(f: Frame) { if (f.icon == null) f.icon = all.firstOrNull { Own.id(it.info!!.componentName) == Own.main(f.packageName) }?.icon }
     private var recent = listOf<Int>()
     private val slip = Scroll()
 
@@ -166,6 +172,7 @@ class HomeView(context: Context) : View(context) {
     fun liftStart() { endEdit(); settle?.cancel(); grow?.cancel(); held = true; dragging = false; drop(); on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
 
     fun held(up: Float, right: Float) {
+        if (folder != null) { small = up; place(); return }
         if (liftFrom < 0f) { pane = -1f + 122f / 720f * up; HomeActivity.hub?.shade(true) } else { small = up; if (right > 0f || side > 0f) side = if (right > 0f) right else -1f }
         if (up > 0f && held) peek(if (liftFrom < 0f) 1f else up)
         place()
@@ -181,6 +188,13 @@ class HomeView(context: Context) : View(context) {
     /** Let go: on to the frames, or back to full size where it was. */
     fun liftEnd(goes: Boolean, slid: Boolean, dx: Float, end: () -> Unit) {
         if (liftFrom >= 0f) peekOut()
+        if (folder != null) {
+            val from = small; val shuts = goes || slid
+            if (shuts) shut()
+            dock(0f, 170, if (shuts) 130 else 60)
+            run(if (shuts) 150 else maxOf(120f, 336f * Math.pow(small.toDouble(), .3).toFloat()).toLong(), { t -> small = from * (1 - if (shuts) t * t else Swipe.inOut(t)); place() }, 0) { held = false; small = 0f; place(); end() }
+            return
+        }
         val rest = { held = false; small = 0f; side = -1f; HomeActivity.hub?.shade(false); peekOut(); place(); end() }
         if (liftFrom < 0f) {
             val from = pane; val to = if (goes) 0f else -1f
@@ -211,7 +225,7 @@ class HomeView(context: Context) : View(context) {
 
     /** An app on its way to its frame; where that is. By a key it is lit once it is there. */
     fun landing(id: Int, pkg: String = "", lit: Boolean = false): RectF {
-        settle?.cancel(); pane = 0f; leaving = -1f
+        closeNow(); settle?.cancel(); pane = 0f; leaving = -1f
         landingId = id; landedAt = SystemClock.uptimeMillis()
         val n = place(id, pkg)
         show(n)
@@ -224,7 +238,7 @@ class HomeView(context: Context) : View(context) {
     private fun place(id: Int, pkg: String): Int {
         val n = frames.indexOfFirst { it.taskId == id }.let { if (it >= 0) it else frames.indexOfFirst { f -> pkg != "" && f.packageName == pkg } }
         if (n >= 0) return n
-        frames = frames + Frame(id, apps.firstOrNull { Own.id(it.info.componentName) == Own.main(pkg) }?.name ?: "", pkg, null).also(::dressed)
+        frames = frames + Frame(id, all.firstOrNull { Own.id(it.info!!.componentName) == Own.main(pkg) }?.name ?: "", pkg, null).also(::dressed)
         slip.end = reach()
         loadFrames()
         return frames.size - 1
@@ -255,8 +269,8 @@ class HomeView(context: Context) : View(context) {
     private var hubAsked = -5000L
     /** To the Hub from wherever one is: home itself, or an app that is about to be left or just was. */
     fun hubFrom(front: Boolean) { if (front || SystemClock.uptimeMillis() - landedAt < 600) { hubNext = false; if (!atHub) toHubNow() } else { hubNext = true; postDelayed({ if (hubAsked >= 0) { hubNext = false; if (!atHub) toHubNow() } }, 500) } }
-    fun toHubNow() { endEdit(); slide(-1f) }
-    fun showHub() { endEdit(); pane = -1f; place() }
+    fun toHubNow() { endEdit(); closeNow(); slide(-1f) }
+    fun showHub() { endEdit(); closeNow(); pane = -1f; place() }
 
     /** The Hub's own drag, pulling home back in from the right. */
     fun pull(dx: Float) { settle?.cancel(); pane = (-1f - dx / W).coerceIn(-1f, 0f); place() }
@@ -274,13 +288,14 @@ class HomeView(context: Context) : View(context) {
 
     val atHub get() = pane < -.5f
     /** The End key, on home already: from the Hub or an app page to the frames, lit. */
-    fun goHome() { if (editing) { endEdit(); return }; if (pane != 0f) { light(); slide(0f) } }
+    fun goHome() { if (editing) { endEdit(); return }; if (folder != null) { shut(); return }; if (pane != 0f) { light(); slide(0f) } }
 
     /** Back: the page before; on the frames it closes the lit app. */
     fun back() {
         when {
             inHand -> { inHand = false; invalidate() }
             editing -> endEdit()
+            folder != null -> shut()
             on == On.DOCK && foot.entered -> { foot.entered = false; invalidate() }
             pane < 0f -> { light(); slide(0f) }
             pane.roundToInt() > 1 -> slide(pane.roundToInt() - 1f)
@@ -366,14 +381,20 @@ class HomeView(context: Context) : View(context) {
 
     /** New places: each icon goes there from where it stood. */
     private fun settle(list: List<App>) {
-        val old = apps.withIndex().associate { (i, a) -> a.key to spot(a, i) }
-        val same = apps.map { it.key } == list.map { it.key }; val first = apps.isEmpty()
+        val old = here.withIndex().associate { (i, a) -> a.key to spot(a, i) }; val were = here.map { it.key }; val first = apps.isEmpty()
         apps = list
-        chosen = list.firstOrNull { it.key == chosen?.key }; put = list.firstOrNull { it.key == put?.key }
-        if (carried != null) { carried = list.firstOrNull { it.key == carried?.key }; if (carried == null) letDown(false) }
-        if (!same && !first) { stood = old; movedAt = SystemClock.uptimeMillis() }
+        if (fold != null && folder == null) closeNow()
+        val now = here
+        chosen = now.firstOrNull { it.key == chosen?.key }; put = now.firstOrNull { it.key == put?.key }
+        if (carried != null) { carried = now.firstOrNull { it.key == carried?.key }; if (carried == null) letDown(false) }
+        if (were != now.map { it.key } && !first) { stood = old; movedAt = SystemClock.uptimeMillis() }
         if (pane > lastPane && settle?.isRunning != true) slide(lastPane.toFloat())
-        if (on == On.APPS && page > 0) { val n = apps.size - (page - 1) * PER_PAGE; if (lit >= n) lit = maxOf(0, n - 1) }
+        if (on == On.APPS && page > 0) { val n = now.size - (page - 1) * PER_PAGE; if (lit >= n) lit = maxOf(0, n - 1) }
+    }
+    /** Home's icons as they are to be, and kept. */
+    private fun keep(list: List<App>) {
+        settle(list)
+        kept.edit().putString("order", apps.joinToString("\n") { it.key }).putString("folders", Folders.text(apps.filter { it.folder }.map { f -> Folders.Kept(f.key, f.name, f.inside.map { it.key }) })).apply()
     }
     private fun spot(a: App, n: Int): FloatArray {
         val x = Places.x(n); val y = Places.y(n); val from = stood[a.key] ?: return floatArrayOf(x, y)
@@ -382,18 +403,19 @@ class HomeView(context: Context) : View(context) {
         val k = Swipe.inOut(t.coerceAtLeast(0f)); return floatArrayOf(from[0] + (x - from[0]) * k, from[1] + (y - from[1]) * k)
     }
     private fun move(from: Int, to: Int) {
-        if (from == to || from !in apps.indices || to !in apps.indices) return
-        settle(Places.moved(apps, from, to)); kept.edit().putString("order", apps.joinToString("\n") { it.key }).apply()
+        if (from == to || from !in here.indices || to !in here.indices) return
+        val list = Places.moved(here, from, to); val f = folder
+        keep(if (f == null) list else apps.map { if (it === f) f.with(list) else it })
     }
 
     private val hold = Runnable { appAt(x0, y0)?.let { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); take(it) } }
     private fun appAt(x: Float, y: Float): App? {
         if (page < 1) return null
         val col = ((x - 22f) / 135f).toInt(); val row = ((y - 45f) / 179f).toInt()
-        return if (x < 22f || y < 45f || col >= COLS || row >= PER_PAGE / COLS) null else apps.getOrNull((page - 1) * PER_PAGE + row * COLS + col)
+        return if (x < 22f || y < 45f || col >= COLS || row >= PER_PAGE / COLS) null else here.getOrNull((page - 1) * PER_PAGE + row * COLS + col)
     }
     private fun take(a: App) {
-        val n = apps.indexOf(a); if (n < 0) return
+        val n = here.indexOf(a); if (n < 0) return
         carried = a; chosen = a; inHand = false; took = false; gap = null; put = null
         cx = Places.x(n) - (page - 1) * W; cy = Places.y(n); gripX = cx - x0; gripY = cy - y0; fingerX = x0
         grown.set(0f); grown.go(1f, 200f, ease = Swipe::inOut); invalidate()
@@ -402,11 +424,133 @@ class HomeView(context: Context) : View(context) {
         fingerX = x; cx = x + gripX; cy = y + gripY; touchedAt = SystemClock.uptimeMillis()
         if (!took && (abs(x - x0) > SLOP || abs(y - y0) > SLOP)) took = true
         aimGap()
+        val out = folder != null && cy + ICON / 2 > H - STRIP
+        if (out != overStrip) { overStrip = out; removeCallbacks(takeOut); if (out) postDelayed(takeOut, 1000) }
+        val on = under(); val far = abs(cx - stillX) > SLOP || abs(cy - stillY) > SLOP
+        if (on !== joinOn || far && !joined) { stillX = cx; stillY = cy; part(); joinOn = on; removeCallbacks(join); if (on != null) postDelayed(join, 400) }
         val edge = x < 40f || x > W - 40f
         if (edge != turning) { turning = edge; removeCallbacks(turn); if (edge) postDelayed(turn, 700) }
         invalidate()
     }
-    private fun aimGap() { gap = if (took) Places.gap(cx, cy, (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)) else null }
+    private fun aimGap() { gap = if (took && !joined && !overStrip) Places.gap(cx, cy, (here.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)) else null }
+
+    // One icon held still over another goes into a folder with it, or into the folder that is there.
+    private var joinOn: App? = null; private var joined = false; private var stillX = 0f; private var stillY = 0f
+    private val near = Glide { invalidate() }
+    private fun under(): App? {
+        val a = carried ?: return null
+        if (folder != null || a.folder || !took) return null
+        for (n in (page - 1) * PER_PAGE until minOf(apps.size, page * PER_PAGE)) if (n >= 0 && apps[n] !== a && abs(Places.x(n) - (page - 1) * W - cx) < 38f && abs(Places.y(n) - cy) < 42f) return apps[n]
+        return null
+    }
+    private fun part() { removeCallbacks(join); if (joined) { joined = false; near.go(0f, 150f, ease = Swipe::inOut) } }
+    private val join = Runnable {
+        val on = joinOn; val a = carried
+        if (on == null || a == null) return@Runnable
+        if (!on.folder) { joined = true; gap = null; near.go(1f, 150f, ease = Swipe::inOut); invalidate(); return@Runnable }
+        joinOn = null; gap = null; keepIn(a, on); apps.firstOrNull { it.key == on.key }?.let(::openFolder)
+    }
+    /** An app from home put in a folder, last. */
+    private fun keepIn(a: App, f: App) { val hand = carried; carried = null; keep(apps.filter { it !== a }.map { if (it === f) f.with(f.inside + a) else it }); carried = hand }
+    private fun make(a: App, on: App?) {
+        val before = apps; val n = Folders.number(apps.map { it.key }); val f = App(null, null, "Folder $n", Folders.PREFIX + n, listOfNotNull(on, a))
+        keep(if (on == null) apps.map { if (it === a) f else it } else apps.filter { it !== a }.map { if (it === on) f else it }); endEdit()
+        name("Create", "Create", f.name) { t -> if (t == null) keep(before) else rename(f.key, t) }
+    }
+    private fun rename(key: String, to: String) = keep(apps.map { if (it.key == key) it.with(called = to) else it })
+    private fun askName(f: App) { endEdit(); name("Rename \"${f.name}\"", "Rename", f.name) { if (it != null) rename(f.key, it) } }
+    /** Asks for a folder's name: the title, the button, the name now. */
+    var name: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, _ -> }
+
+    // ---- a folder open over home: home fades, the wallpaper darkens, its icons fly out of its place
+
+    private var fold: String? = null
+    private val folder get() = fold?.let { k -> apps.firstOrNull { it.key == k } }
+    /** The icons in front: home's, or the open folder's. Its pages are panes 1, 2... as home's are. */
+    private val here get() = folder?.inside ?: apps
+    private var homePane = 1f; private var foldAt = 0L; private var foldX = 0f; private var foldY = 0f
+    private var was: App? = null; private var wasPane = 1f; private var shutAt = 0L; private var launched = false
+    private fun part(ms: Long, from: Int, long: Int) = ((ms - from) / long.toFloat()).coerceIn(0f, 1f)
+    private fun placeOf(f: App) { val n = apps.indexOf(f); if (n >= 0) { foldX = Places.x(n) % W; foldY = Places.y(n); homePane = n / PER_PAGE + 1f } }
+
+    private fun openFolder(f: App) {
+        settle?.cancel(); if (carried == null) endEdit()
+        homePane = pane.roundToInt().toFloat(); placeOf(f); fold = f.key; was = null; foldAt = SystemClock.uptimeMillis(); stood = emptyMap(); put = null
+        val hand = carried; pane = if (hand == null) 1f else lastPane.toFloat(); if (on != On.NONE) { on = On.APPS; lit = 0 }
+        // Come in with an icon in the hand, it is in the folder already.
+        if (hand != null) { carried = here.firstOrNull { it.key == hand.key }; chosen = carried; aimGap() }
+        invalidate()
+    }
+    private fun shut() {
+        val f = folder ?: return
+        val back = carried == null && !editing; if (carried == null) endEdit()
+        settle?.cancel(); placeOf(f); was = f; wasPane = pane; shutAt = SystemClock.uptimeMillis(); launched = false; fold = null; pane = homePane; stood = emptyMap(); put = null
+        if (on == On.APPS && back) lit = apps.indexOf(f) % PER_PAGE
+        invalidate()
+    }
+    private fun closeNow() { if (fold == null) return; settle?.cancel(); fold = null; was = null; pane = homePane; stood = emptyMap(); put = null; overStrip = false; removeCallbacks(takeOut); invalidate() }
+
+    /** Held a second over the strip at the foot, an icon is out of the folder and still in the hand. */
+    private var overStrip = false
+    private val stripUp = Glide { invalidate() }
+    private val takeOut = Runnable { val a = carried; if (a != null && overStrip) { overStrip = false; out(a); chosen = carried; stillX = cx; stillY = cy; aimGap() } }
+    private fun out(a: App) {
+        val f = folder ?: return; val at = apps.indexOf(f); val hand = carried
+        carried = null; val edits = editing; editing = false; shut(); editing = edits; carried = hand
+        val left = Folders.left(apps, at, f.inside.filter { it !== a }) { f.with(it) }
+        keep(left.toMutableList().apply { add(minOf(at + if (f.inside.size > 1) 1 else 0, size), a) })
+    }
+
+    /** Home's grid, its foot, and a folder over them, at this moment. */
+    private fun homeSeen(now: Long) = if (folder != null) 1 - part(now - foldAt, 0, 130) else if (was != null && !launched) part(now - shutAt, 150, 150) else 1f
+    private fun dim(now: Long) = .55f * if (folder != null) part(now - foldAt, 195, 110) else if (was != null) 1 - part(now - shutAt, 0, 130) else 0f
+    private fun folded(c: Canvas) {
+        val now = SystemClock.uptimeMillis(); val f = folder; val seen = homeSeen(now)
+        if (seen > 0f) {
+            c.saveLayerAlpha(0f, 0f, W, H, (seen * 255).roundToInt())
+            if (launched) frames(c) else grid(c, apps, homePane.roundToInt() - 1, false); c.restore()
+        }
+        c.save(); c.translate(0f, 3f)
+        val a = f ?: was
+        if (a != null) {
+            val back = part(now - shutAt, 0, 150)
+            val fly = if (f != null) Swipe.inOut(part(now - foldAt, 175, 150)) else if (launched) 1f else 1 - back * back
+            val p = if (f != null) pane else wasPane
+            if (launched && f == null) c.saveLayerAlpha(0f, 0f, W, H, ((1 - back) * 255).roundToInt()) else c.save()
+            if (fly > 0f) for (i in 0..(a.inside.size - 1) / PER_PAGE) if (abs(i + 1 - p) < 1f) { c.save(); c.translate((i + 1 - p) * W, 0f); grid(c, a.inside, i, f != null && pane.roundToInt() == i + 1, fly); c.restore() }
+            c.restore()
+        }
+        c.restore()
+        if (now - foldAt < 460 || was != null) postInvalidateOnAnimation()
+        if (f == null && now - shutAt > 310) was = null
+    }
+    private val title = Look.text(38f, Look.regular, Color.WHITE, Paint.Align.RIGHT); private val number = Look.text(20f, Look.semibold, 0xFF191919.toInt(), Paint.Align.CENTER)
+    private val advice = Look.text(32f, Look.regular, Color.WHITE, Paint.Align.CENTER)
+    private fun folderFoot(c: Canvas) {
+        val now = SystemClock.uptimeMillis(); val f = folder; val a = f ?: was ?: return; val t = now - foldAt
+        val seen = if (f != null) 1f else 1 - part(now - shutAt, 0, 100)
+        val count = (a.inside.size + PER_PAGE - 1) / PER_PAGE; val at = (if (f != null) pane else wasPane).roundToInt() - 1
+        c.save(); c.translate(0f, 108f * dockOut)
+        if (t >= 335) for (i in 0 until count) {
+            fill.color = Look.fade(0xFFE6E6E6.toInt(), seen); c.drawCircle(36f + 60f * i, 664f, if (i == at) 12f else 6f, fill)
+            if (i == at) { number.alpha = (255 * seen).toInt(); c.drawText("${i + 1}", 36f + 60f * i, 671f, number) }
+        }
+        title.alpha = (255 * seen * part(t, 345, 100).let { it * it }).toInt(); val words = TextUtils.ellipsize(a.name, title, W - 40f - 60f * count, TextUtils.TruncateAt.END); c.drawText(words, 0, words.length, W - 14f, 679f, title)
+        c.restore()
+        val want = if (f != null && carried != null) 1f else 0f
+        if (stripUp.to != want) stripUp.go(want, 170f, ease = if (want == 1f) Swipe::outQuad else { k -> k * k })
+        if (stripUp.at > 0f) {
+            val y = H - STRIP * stripUp.at
+            strips.shader = if (overStrip) LIT else UNLIT
+            c.save(); c.translate(0f, y); c.drawRect(0f, 0f, W, STRIP, strips)
+            if (!overStrip) { fill.color = 0xFF28B5E4.toInt(); c.drawRect(0f, 0f, W, 4f, fill) }
+            c.drawText("Drag an app icon here to move", W / 2, 47f, advice); c.drawText("it out of the folder.", W / 2, 86f, advice); c.restore()
+        }
+    }
+    private val strips = Paint()
+    private val LIT = LinearGradient(0f, 0f, 0f, STRIP, intArrayOf(0xFF0B7CA2.toInt(), 0xFF0EA9DD.toInt(), 0xFF0092C2.toInt()), floatArrayOf(0f, .18f, 1f), Shader.TileMode.CLAMP)
+    private val UNLIT = LinearGradient(0f, 0f, 0f, STRIP, intArrayOf(0xFF1684A9.toInt(), 0xFF1482A6.toInt(), 0xFF0C7597.toInt()), floatArrayOf(0f, .18f, 1f), Shader.TileMode.CLAMP)
+
     /** Held at an edge, the page beyond comes. */
     private var turning = false
     private val turn = object : Runnable {
@@ -417,33 +561,40 @@ class HomeView(context: Context) : View(context) {
             postDelayed(this, 700)
         }
     }
+    private var sunk: App? = null; private var sunkAt = 0L; private var sunkTo = floatArrayOf(0f, 0f)
     private fun letDown(there: Boolean) {
-        val a = carried ?: return; val g = gap; val from = apps.indexOf(a); val left = (page - 1) * W
-        carried = null; gap = null; turning = false; removeCallbacks(turn); touchedAt = SystemClock.uptimeMillis()
+        val a = carried ?: return; val g = gap; val from = here.indexOf(a); val left = (page - 1) * W; val on = joinOn.takeIf { joined && there }
+        carried = null; gap = null; turning = false; overStrip = false; removeCallbacks(turn); removeCallbacks(takeOut); removeCallbacks(join); joinOn = null; joined = false; touchedAt = SystemClock.uptimeMillis()
+        if (on != null && from >= 0) {
+            val n = apps.indexOf(on); sunk = a; sunkAt = touchedAt; sunkTo = floatArrayOf(Places.x(n) - left, Places.y(n)); near.set(0f); make(a, on); return
+        }
+        near.go(0f, 150f, ease = Swipe::inOut)
         if (from < 0) return
-        if (there && g != null) move(from, Places.to(from, page - 1, g.before, apps.size))
+        if (there && g != null) move(from, Places.to(from, page - 1, g.before, here.size))
         // From under the finger into its place, whether that is new or not.
         if (movedAt < SystemClock.uptimeMillis() - 20) { stood = emptyMap(); movedAt = SystemClock.uptimeMillis() }
-        stood = stood + (a.key to floatArrayOf(left + cx, cy)); put = apps.firstOrNull { it.key == a.key }
+        stood = stood + (a.key to floatArrayOf(left + cx, cy)); put = here.firstOrNull { it.key == a.key }
         grown.go(0f, 330f, ease = Swipe::inOut); invalidate()
     }
 
-    private fun goes(a: App) = a.info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && a.info.componentName.packageName != context.packageName
-    private fun about(a: App) { endEdit(); context.getSystemService(LauncherApps::class.java).startAppDetailsActivity(a.info.componentName, a.info.user, null, null) }
+    private fun goes(a: App) = a.info != null && a.info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && a.info.componentName.packageName != context.packageName
+    private fun about(a: App) { endEdit(); if (a.info != null) context.getSystemService(LauncherApps::class.java).startAppDetailsActivity(a.info.componentName, a.info.user, null, null) }
     private fun delete(a: App) {
         if (!goes(a)) return
-        endEdit(); Gone.delete(context, a.info.componentName.packageName) { ask("\"${a.name}\" can't be deleted", "", arrayOf(Act("OK") {})) }
+        endEdit(); Gone.delete(context, a.info!!.componentName.packageName) { ask("\"${a.name}\" can't be deleted", "", arrayOf(Act("OK") {})) }
     }
 
     private fun editTap(x: Float, y: Float) {
         touchedAt = SystemClock.uptimeMillis()
+        val f = folder
+        if (f != null && y > 618f) { if (x > W - 30f - title.measureText(f.name)) askName(f) else if (x < 6f + 60f * lastPane) slide((x / 60f).toInt().coerceIn(0, lastPane - 1) + 1f) else endEdit(); return }
         if (y > 618f && x > 118f && x < 602f) foot.mark(x, lastPane).let { if (it >= 0) { slide(it + 1f); return } }
         val s = 1 - .2f * drawnIn()
-        for (n in (page - 1) * PER_PAGE until minOf(apps.size, page * PER_PAGE)) {
-            val a = apps[n]; val ax = Places.x(n) - (page - 1) * W; val top = Places.y(n) + MID - 84f * s
+        for (n in (page - 1) * PER_PAGE until minOf(here.size, page * PER_PAGE)) {
+            val a = here[n]; val ax = Places.x(n) - (page - 1) * W; val top = Places.y(n) + MID - 84f * s
             fun hit(bx: Float) = abs(x - bx) < 30f && abs(y - top) < 30f
             if (goes(a) && hit(ax + 42f * s)) { delete(a); return }
-            if (a === chosen && hit(ax - 42f * s)) { about(a); return }
+            if (a === chosen && !a.folder && hit(ax - 42f * s)) { about(a); return }
         }
         endEdit()
     }
@@ -452,42 +603,54 @@ class HomeView(context: Context) : View(context) {
         touchedAt = SystemClock.uptimeMillis()
         if (carried != null) return true
         val p = page
-        if (on != On.APPS) { on = On.APPS; lit = apps.indexOf(chosen).let { if (it / PER_PAGE == p - 1 && it >= 0) it % PER_PAGE else 0 }; chosen = apps.getOrNull((p - 1) * PER_PAGE + lit); invalidate(); return true }
-        val n = (p - 1) * PER_PAGE + lit; val a = apps.getOrNull(n) ?: return true
+        if (on != On.APPS) { on = On.APPS; lit = here.indexOf(chosen).let { if (it / PER_PAGE == p - 1 && it >= 0) it % PER_PAGE else 0 }; chosen = here.getOrNull((p - 1) * PER_PAGE + lit); invalidate(); return true }
+        val n = (p - 1) * PER_PAGE + lit; val a = here.getOrNull(n) ?: return true
         val to = when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (inHand || lit % COLS > 0) n - 1 else if (p > 1) n - PER_PAGE + COLS - 1 else n
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (inHand || lit % COLS < COLS - 1) n + 1 else if (p < lastPane) minOf(n + PER_PAGE - COLS + 1, apps.size - 1) else n
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (inHand || lit % COLS < COLS - 1) n + 1 else if (p < lastPane) minOf(n + PER_PAGE - COLS + 1, here.size - 1) else n
             KeyEvent.KEYCODE_DPAD_UP -> if (inHand || lit >= COLS) n - COLS else n
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (inHand || lit < PER_PAGE - COLS) (n + COLS).let { if (it >= apps.size && n / COLS < (apps.size - 1) / COLS) apps.size - 1 else it } else n
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (inHand || lit < PER_PAGE - COLS) (n + COLS).let { if (it >= here.size && n / COLS < (here.size - 1) / COLS) here.size - 1 else it } else n
             KeyEvent.KEYCODE_DEL -> { delete(a); return true }
             KeyEvent.KEYCODE_MENU -> {
-                menu(Held(a.name, "", listOf(Act("Move", "rearrange") { edit(); chosen = a; inHand = true; invalidate() }, Act("App Info", "info") { about(a) }) + if (goes(a)) listOf(Act("Delete", "trash", "Del", last = true) { delete(a) }) else emptyList()))
+                val f = folder
+                menu(Held(a.name, "", buildList {
+                    if (a.folder) add(Act("Open", "folder-open") { endEdit(); on = On.APPS; openFolder(a) })
+                    add(Act("Move", "rearrange") { edit(); chosen = a; inHand = true; invalidate() })
+                    if (a.folder) add(Act("Rename", "pencil-simple") { askName(a) })
+                    else if (f != null) add(Act("Move Out of Folder", "folder") { endEdit(); out(a) })
+                    else { for (g in apps.filter { it.folder }) add(Act("Move to ${g.name}", "folder") { endEdit(); keepIn(a, g) }); add(Act("New Folder", "folder") { make(a, null) }) }
+                    if (!a.folder) add(Act("App Info", "info") { about(a) })
+                    if (goes(a)) add(Act("Delete", "trash", "Del", last = true) { delete(a) })
+                }))
                 return true
             }
             in PRESS -> { inHand = !inHand; chosen = a; invalidate(); return true }
             else -> return false
         }
-        if (to !in apps.indices) return true
+        if (to !in here.indices) return true
         if (inHand) move(n, to)
         if (to / PER_PAGE != p - 1) slide(to / PER_PAGE + 1f, 180)
-        lit = to % PER_PAGE; chosen = apps[to]; invalidate(); return true
+        lit = to % PER_PAGE; chosen = here[to]; invalidate(); return true
     }
 
     /** The trackpad held down on an icon takes it in hand; pressed and let go, it opens. */
     private var pressing = false
-    private val keyHold = Runnable { if (pressing) { pressing = false; val a = apps.getOrNull((page - 1) * PER_PAGE + lit) ?: return@Runnable; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); chosen = a; inHand = true; invalidate() } }
+    private val keyHold = Runnable { if (pressing) { pressing = false; val a = here.getOrNull((page - 1) * PER_PAGE + lit) ?: return@Runnable; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); chosen = a; inHand = true; invalidate() } }
     fun keyUp(code: Int): Boolean {
         if (code !in PRESS || !pressing) return false
         pressing = false; removeCallbacks(keyHold)
-        if (on == On.APPS && page > 0) apps.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
+        if (on == On.APPS && page > 0) here.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
         return true
     }
 
-    private fun icon(c: Canvas, a: App, x: Float, y: Float, s: Float) {
+    private fun icon(c: Canvas, a: App, x: Float, y: Float, s: Float, seen: Float = 1f) {
         c.save(); if (s != 1f) c.scale(s, s, x, y + MID)
-        box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image)
+        image.alpha = (255 * seen).toInt(); label.alpha = image.alpha
+        if (a.icon != null) { box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image) }
+        // A folder shows its first four, small, with nothing behind them.
+        else for ((k, i) in a.inside.take(4).withIndex()) { val l = x - 41f + 45f * (k % 2); val t = y - 41f + 45f * (k / 2); box.set(l, t, l + 37f, t + 37f); i.icon?.let { c.drawBitmap(it, null, box, image) } }
         for ((k, t) in a.lines.withIndex()) c.drawText(t, 0, t.length, x, y + 79f + 26f * k, label)
-        c.restore()
+        image.alpha = 255; label.alpha = 255; c.restore()
     }
     private fun badge(c: Canvas, name: String, x: Float, y: Float) {
         fill.style = Paint.Style.FILL; fill.color = 0x80000000.toInt(); c.drawCircle(x, y, 22f, fill)
@@ -496,9 +659,10 @@ class HomeView(context: Context) : View(context) {
     }
     /** What is in the hand, over everything, and the gap it would go to. */
     private fun hand(c: Canvas) {
+        sunk?.let { val t = (SystemClock.uptimeMillis() - sunkAt) / 270f; if (t < 1f) { val k = Swipe.inOut(t); icon(c, it, cx + (sunkTo[0] - cx) * k, cy + (sunkTo[1] - cy) * k, .55f * (1 - k)); postInvalidateOnAnimation() } else sunk = null }
         val a = carried ?: return
         gap?.let { fill.color = Look.ACCENT; c.drawRect(it.x - 2f, it.y, it.x + 2f, it.y + 173f, fill) }
-        icon(c, a, cx, cy, 1 + .1f * grown.at)
+        icon(c, a, cx, cy, (1 + .1f * grown.at) * (1 - .5f * near.at))
     }
 
     // ---- the trackpad's highlight
@@ -513,7 +677,7 @@ class HomeView(context: Context) : View(context) {
         if (editing) return (again && code !in ARROWS) || editKey(code)
         if (again && code in PRESS) return true
         val page = pane.roundToInt()
-        val count = if (page == 0) frames.size else (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)
+        val count = if (page == 0) frames.size else (here.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)
         val cols = if (page == 0) 2 else COLS
         if (on == On.NONE || on != On.DOCK && (on == On.FRAMES) != (page == 0)) {
             if (code !in ARROWS && code !in PRESS) return false
@@ -525,14 +689,14 @@ class HomeView(context: Context) : View(context) {
             KeyEvent.KEYCODE_DPAD_LEFT -> when {
                 on == On.DOCK -> if (foot.entered) slide(maxOf(-1f, page - 1f), 180) else foot.at = maxOf(0, foot.at - 1)
                 lit % cols > 0 -> lit--
-                page > 0 -> { slide(page - 1f, 180); if (page == 1) light() else lit += COLS - 1 }
+                page > (if (folder != null) 1 else 0) -> { slide(page - 1f, 180); if (page == 1) light() else lit += COLS - 1 }
             }
             KeyEvent.KEYCODE_DPAD_RIGHT -> when {
                 on == On.DOCK -> if (foot.entered) slide(minOf(lastPane.toFloat(), page + 1f), 180) else foot.at = minOf(2, foot.at + 1)
                 lit % cols < cols - 1 && lit + 1 < count -> lit++
-                page < lastPane -> { slide(page + 1f, 180); on = On.APPS; lit = if (page == 0) 0 else lit / COLS * COLS; lit = lit.coerceAtMost((apps.size - page * PER_PAGE - 1).coerceIn(0, PER_PAGE - 1)) }
+                page < lastPane -> { slide(page + 1f, 180); on = On.APPS; lit = if (page == 0) 0 else lit / COLS * COLS; lit = lit.coerceAtMost((here.size - page * PER_PAGE - 1).coerceIn(0, PER_PAGE - 1)) }
             }
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (on != On.DOCK) { if (lit + cols < count) lit += cols else if (lit / cols < (count - 1) / cols) lit = count - 1 else {
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (on != On.DOCK) { if (lit + cols < count) lit += cols else if (lit / cols < (count - 1) / cols) lit = count - 1 else if (folder == null) {
                 val x = if (page == 0) frameRect(lit).centerX() else 90f + 135f * (lit % COLS)
                 foot.at = foot.nearest(x); foot.entered = false; on = On.DOCK
             } }
@@ -570,12 +734,13 @@ class HomeView(context: Context) : View(context) {
         val picture = Look.wallpaper
         if (picture != null) { box.set(0f, 0f, W, H); c.drawBitmap(picture, null, box, image) } else c.drawRect(0f, 0f, W, H, wall)
         if (!up) {
+            dim(SystemClock.uptimeMillis()).let { if (it > 0f) c.drawColor(Color.argb((255 * it).toInt(), 0, 0, 0)) }
             c.save()
             val gone = (leaving.coerceAtLeast(0f) / 148f).let { it * it }.coerceAtMost(1f)
             if (gone < 1f) { if (small > 0f) c.scale(1 - .318f * small, 1 - .318f * small, 360f, 244.5f) else c.scale(1 - gone, 1 - gone, W / 2, H / 2); panes(c) }
             c.restore()
             val sunk = ((leaving - 50f) / 100f).coerceIn(0f, 1f); val rise = 1 - ((SystemClock.uptimeMillis() - landedAt - 50f) / 108f).coerceIn(0f, 1f)
-            c.save(); c.translate(0f, 108f * maxOf(dockOut, sunk * sunk, if (landingId < 0) 0f else rise * rise)); dock(c); c.restore()
+            c.save(); c.translate(0f, 108f * maxOf(dockOut, sunk * sunk, if (landingId < 0) 0f else rise * rise)); if (folder == null && (was == null || launched)) dock(c) else homeFoot(c); c.restore(); folderFoot(c)
         }
         hand(c)
         column(c)
@@ -586,6 +751,7 @@ class HomeView(context: Context) : View(context) {
     }
 
     private fun panes(c: Canvas) {
+        if (folder != null || was != null) { folded(c); return }
         val p = pane.coerceAtLeast(0f)
         for (i in 0..lastPane) {
             val away = i - p
@@ -596,30 +762,32 @@ class HomeView(context: Context) : View(context) {
             val alpha = if (under) 1 - abs(away) else 1f
             if (alpha < 1f) c.saveLayerAlpha(0f, 0f, W, H, (alpha * 255).roundToInt()) else c.save()
             c.translate(x, 0f)
-            if (under) frames(c) else grid(c, i - 1)
+            if (under) frames(c) else grid(c, apps, i - 1, pane.roundToInt() == i)
             c.restore()
         }
     }
 
-    private fun grid(c: Canvas, page: Int) {
-        val now = pane.roundToInt() == page + 1; val s = 1 - .2f * drawnIn(); var last = -1
-        for (n in page * PER_PAGE until minOf(apps.size, (page + 1) * PER_PAGE)) {
-            val a = apps[n]
-            if (a === carried) continue
+    /** [fly]: how far a folder's icons are out of its place. */
+    private fun grid(c: Canvas, list: List<App>, page: Int, now: Boolean, fly: Float = 1f) {
+        val s = 1 - .2f * drawnIn(); var last = -1
+        for (n in page * PER_PAGE until minOf(list.size, (page + 1) * PER_PAGE)) {
+            val a = list[n]
+            if (a.key == carried?.key) continue
             if (a === put) { last = n; continue }
-            one(c, a, n, page, now, s)
+            one(c, a, n, page, now, s, fly)
         }
-        if (last >= 0) one(c, apps[last], last, page, now, s)
+        if (last >= 0) one(c, list[last], last, page, now, s, fly)
     }
-    private fun one(c: Canvas, a: App, n: Int, page: Int, now: Boolean, pulse: Float) {
-        val at = spot(a, n); val x = at[0] - page * W; val y = at[1]; val mine = inHand && a === chosen
-        val s = if (mine) 1.1f else if (a === put) pulse + (1.1f - pulse) * grown.at else pulse
+    private fun one(c: Canvas, a: App, n: Int, page: Int, now: Boolean, pulse: Float, fly: Float) {
+        val at = spot(a, n); val x = if (fly < 1f) foldX + (at[0] - page * W - foldX) * fly else at[0] - page * W; val y = if (fly < 1f) foldY + (at[1] - foldY) * fly else at[1]; val mine = inHand && a === chosen
+        if (fly < 1f) { icon(c, a, x, y - MID * (1 - fly), fly, .5f + fly / 2); return }
+        val s = if (mine) 1.1f else if (a === put) pulse + (1.1f - pulse) * grown.at else if (a === joinOn) pulse + (1.2f - pulse) * near.at else pulse
         if (now && on == On.APPS && n % PER_PAGE == lit) { box.set(x - 65f, y - 57f, x + 65f, y + 92f); highlight(c, box) }
         icon(c, a, x, y, s)
         if (!editing || mine) return
         val top = y + MID - 84f * s
         if (goes(a)) badge(c, "trash-fill", x + 42f * s, top)
-        if (a === chosen) badge(c, "info-bold", x - 42f * s, top)
+        if (a === chosen && !a.folder) badge(c, "info-bold", x - 42f * s, top)
     }
 
     private val box = RectF()
@@ -641,6 +809,12 @@ class HomeView(context: Context) : View(context) {
     }
     private val moved get() = SystemClock.uptimeMillis() - landedAt > 139
 
+    /** Home's foot while a folder opens or shuts: it fades, and rises again. */
+    private fun homeFoot(c: Canvas) {
+        val now = SystemClock.uptimeMillis()
+        if (folder != null) { val seen = homeSeen(now); if (seen <= 0f) return; val keep = pane; pane = homePane; val f = fold; fold = null; c.saveLayerAlpha(0f, 0f, W, H, (255 * seen).toInt()); dock(c); c.restore(); fold = f; pane = keep }
+        else { val k = 1 - part(now - shutAt, 130, 170); if (k < 1f) { c.save(); c.translate(0f, 108f * k * k); dock(c); c.restore() } }
+    }
     private fun dock(c: Canvas) {
         // After a landing the page marks come last.
         val marks = if (landingId < 0) 1f else ((SystemClock.uptimeMillis() - landedAt - 250) / 200f).coerceIn(0f, 1f)
@@ -652,7 +826,7 @@ class HomeView(context: Context) : View(context) {
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var from = 0f; private var dragging = false; private var slipping = false; private var lastY = 0f
     private var settle: ValueAnimator? = null; private var aim = 1f
-    private val leftmost get() = if (editing) 1f else -1f
+    private val leftmost get() = if (editing || folder != null) 1f else -1f
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val x = e.rawX; val y = e.rawY
@@ -708,6 +882,7 @@ class HomeView(context: Context) : View(context) {
     fun sliding() = settle?.takeIf { it.isRunning }?.let { (it.duration - it.currentPlayTime).coerceAtLeast(0L).toFloat() } ?: 0f
 
     private fun tap(x: Float, y: Float) {
+        if (folder != null) { if (y > 618f) { if (x < 6f + 60f * lastPane) slide((x / 60f).toInt().coerceIn(0, lastPane - 1) + 1f) } else appAt(x, y)?.let(::open); return }
         if (y > 618f && x < 118f) { slide(-1f); return }
         if (y > 618f && x > 602f) { camera(); return }
         if (y > 618f) foot.mark(x, lastPane + 2).let { if (it >= 0) { slide(it - 1f); return } }
@@ -724,7 +899,7 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    private fun camera() { apps.firstOrNull { "camera" in it.info.name.lowercase() }?.let(::open) }
+    private fun camera() { all.firstOrNull { "camera" in it.info!!.name.lowercase() }?.let(::open) }
 
     private fun openFrame(n: Int) {
         val f = frames.getOrNull(n) ?: return
@@ -733,6 +908,8 @@ class HomeView(context: Context) : View(context) {
 
     /** Home goes to the frames, and the app grows out of its own. */
     private fun open(a: App) {
+        if (a.info == null) { openFolder(a); return }
+        folder?.let { f -> settle?.cancel(); was = f; wasPane = pane; shutAt = SystemClock.uptimeMillis(); launched = true; fold = null; pane = 0f; homePane = 0f; stood = emptyMap() }
         // With a mailbox here its letters are in the Hub, one step away.
         if (a.info.componentName.className == dev.tenshell.mail.MailActivity::class.java.name && dev.tenshell.mail.Letters.of(context).boxes().isNotEmpty()) { HomeActivity.hub?.talk("mail", true); toHubNow(); return }
         val pkg = Own.id(a.info.componentName)
@@ -747,6 +924,6 @@ class HomeView(context: Context) : View(context) {
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val PRESS = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER)
         const val W = 720f; const val H = 720f
-        const val COLS = Places.COLS; const val PER_PAGE = Places.PER_PAGE; const val MID = 41f; const val ICON = 90; const val SLOP = 12f
+        const val COLS = Places.COLS; const val PER_PAGE = Places.PER_PAGE; const val MID = 41f; const val STRIP = 108f; const val ICON = 90; const val SLOP = 12f
     }
 }
