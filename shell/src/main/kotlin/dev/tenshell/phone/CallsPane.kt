@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import kotlin.math.roundToInt
 
-/** The calls, newest first, under the four tiles and All or Missed. */
+/** The call list, newest first, below four speed dial tiles and the All/Missed switch. */
 class CallsPane(context: Context) : ListPage(context) {
     private val phone get() = host as PhonePage
     override val name = "Calls"
@@ -44,7 +44,7 @@ class CallsPane(context: Context) : ListPage(context) {
     override fun onDetachedFromWindow() { super.onDetachedFromWindow(); calls.close(); book.changed -= again }
     override fun came() { list(); look() }
     override fun seen() = look()
-    /** The missed ones are not new once one has seen the list. */
+    /** Missed calls are marked as seen once the list is viewed. */
     fun look() { if (all.any { it.fresh && it.missed }) Calls.seen(context) }
 
     override fun bar(c: Canvas) { fill.color = colors.surface; c.drawRect(0f, 0f, W, BAR, fill) }
@@ -65,7 +65,7 @@ class CallsPane(context: Context) : ListPage(context) {
         show(out)
     }
 
-    // ---- the tiles
+    // ---- Speed dial tiles
 
     private fun tile(n: String): Tile = when (n) {
         "" -> Tile("Add Number", "", null, Act("Add Number") { pages.push(ChoosePage(context) { p -> phone.number(p) { put(it) } }) })
@@ -85,10 +85,10 @@ class CallsPane(context: Context) : ListPage(context) {
     fun put(number: String) { if (speed.add(number)) { pages.toast.say("Added to Speed Dial"); list() } else pages.toast.say("Already in Speed Dial") }
     private fun copy(n: String) { Notices.copy(context, n); pages.toast.say("Copied") }
 
-    /** The nth tile, for a held key of the dial pad. */
+    /** The number of the nth tile, for holding a dial pad key. */
     fun tileAt(n: Int): String? = speed.all.getOrNull(n - 1)
 
-    // ---- a call
+    // ---- Calls
 
     private fun view(r: Run) = pages.push(CallPage(context, who(r), r.last.number, r.calls.map { it.id }))
     private fun who(r: Run) = book.of(r.last.number)?.name ?: r.last.name.ifEmpty { if (r.last.number.isEmpty()) "Unidentified Caller" else People.nice(r.last.number) }
@@ -143,7 +143,7 @@ class CallsPane(context: Context) : ListPage(context) {
         }
     }
 
-    /** An opened row's three. */
+    /** The three buttons of an expanded call row. */
     private inner class Strip(r: Run) : Row(r.key + "s", (88f * Type.k).roundToInt() + 2f) {
         private val n = r.last.number
         override val own get() = true
@@ -179,14 +179,14 @@ class CallsPane(context: Context) : ListPage(context) {
 
     override fun back(): Boolean { if (super.back()) return true; if (opened != null) { val k = opened; opened = null; list(); if (at == On.LIST) light(k); return true }; return false }
 
-    /** Any letter or digit goes to the dial pad. */
+    /** Typed letters and digits go to the dial pad. */
     override fun letter(code: Int, e: KeyEvent): Boolean {
         if (code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_SPACE) return super.letter(code, e)
         return phone.typed(e)
     }
 
     companion object {
-        /** A kind of call: its glyph, its colour. */
+        /** The icon and color for a call type. */
         fun mark(type: Int, other: Int): Pair<String, Int> = when (type) {
             CallLog.Calls.MISSED_TYPE -> "phone-x-fill" to Dial.RED
             CallLog.Calls.OUTGOING_TYPE -> "phone-outgoing-fill" to Dial.GREEN
@@ -199,7 +199,7 @@ class CallsPane(context: Context) : ListPage(context) {
 
 private class Tile(val name: String, val sub: String, val who: dev.tenshell.people.Person?, val act: Act, val mail: Boolean = false)
 
-/** Four squares of 174, 8 apart. */
+/** Four tiles, each 174 wide with 8 between them. */
 private class Tiles(key: String, private val tiles: List<Tile>, private val book: Book) : Row(key, 182f) {
     override val own get() = true
     override val whole get() = false
@@ -233,7 +233,7 @@ private class Tiles(key: String, private val tiles: List<Tile>, private val book
     }
 }
 
-/** All | Missed. */
+/** The All and Missed switch. */
 private class Halves(private val missed: Boolean, private val pick: (Boolean) -> Unit) : Row("halves", 84f) {
     override val own get() = true
     override val whole get() = false

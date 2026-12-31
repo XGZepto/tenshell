@@ -28,8 +28,8 @@ import dev.tenshell.ui.Look
 import java.io.File
 
 /**
- * BB10's sheet to write a letter. [l] and [b]: the letter it is about; [how]: 0 it is that letter itself, taken up again,
- * 1 answers it, 2 answers all of it, 3 passes it on.
+ * BlackBerry 10's compose page. [l] and [b] are the related message. [how] is 0 to edit it, 1 to
+ * reply, 2 to reply all, 3 to forward.
  */
 class WritePage(
     context: Context, private val start: Long?, private val l: Letter? = null, private val b: Body? = null, private val how: Int = 0,
@@ -41,7 +41,7 @@ class WritePage(
     private var rank = if (how == 0) l?.rank ?: 0 else 0
     private var touched = false; private var sending = false; private var begun = false
     private var quote: Quoted? = null; private var html: String? = null; private var said: String = ""
-    /** Pictures in the letter that is passed on or answered. */
+    /** Inline pictures of the forwarded or answered message. */
     private val inside = ArrayList<Kept>()
     private val with = ArrayList<With>()
 
@@ -65,7 +65,7 @@ class WritePage(
                 subject = Named(context, "Subject", when { own -> l!!.subject; how > 0 -> Answer.named(l!!.subject, how == 3); else -> about }) { touch() }
                 var text = says; val sign = box?.let(Answer::sign).orEmpty()
                 if (own) {
-                    // What was answered in it stands under its own words again.
+                    // In a reopened draft, separate the quoted original from the user's own text.
                     text = b!!.text; val at = text.indexOf(MARK); val h = b.html?.indexOf(CUT) ?: -1
                     if (at >= 0 && h >= 0) { said = text.substring(at); html = b.html!!.substring(h).substringBefore("</body>"); text = text.substring(0, at).trimEnd() }
                 } else { text += sign; if (how > 0) { said = Answer.text(l!!, b!!); html = Answer.html(l, b) } }
@@ -94,7 +94,7 @@ class WritePage(
         Act("Save", "save", on = box != null) { keep() }, Act("Send", "paper-plane-right", on = ready) { save() },
     )
 
-    // ---- what goes with it
+    // ---- Attachments
 
     private fun attach(u: Uri) = Desk.work.execute {
         val k = Attached.keep(context, u); val x = k?.let { Attached.of(context, it) }; val size = try { k?.let { context.contentResolver.openAssetFileDescriptor(it, "r")?.use { d -> d.length } } } catch (e: Exception) { null } ?: 0L
@@ -109,7 +109,7 @@ class WritePage(
     private val kept = HashMap<With, File>()
     private fun away(w: With) { with -= w; touch(); lay(); stand(words.field) }
 
-    // ---- whom
+    // ---- Recipients
 
     private fun mate(w: Whose): Mate { val one = People.of(context, w.at); return Mate(w.at, one?.name ?: w.called, "", one?.face, Whose.good(w.at)) }
     private fun mate(t: String): Mate = Whose.written(t)?.let(::mate) ?: Mate(t, t, good = false)
@@ -136,7 +136,7 @@ class WritePage(
         }
     })
 
-    // ---- sent, or kept
+    // ---- Sending and saving
 
     private fun letter(): Mime.Letter {
         fun some(w: Whom) = w.list.map { Whose(it.name.takeIf { n -> n != it.at }.orEmpty(), it.at) }
@@ -178,7 +178,7 @@ class WritePage(
     }
 }
 
-/** How much it matters. */
+/** Chooses the importance. */
 class RankPage(context: Context, private val now: Int, private val got: (Int) -> Unit) : FormPage(context) {
     override val name = "Importance"
     override val accept = ""

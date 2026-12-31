@@ -17,7 +17,7 @@ import dev.tenshell.kit.Page
 import dev.tenshell.kit.Desk
 import dev.tenshell.system.Go
 
-/** One picture, on black. */
+/** One picture on a black background. */
 class PicturePage(context: Context, private val uri: Uri) : Page(context) {
     private var picture: Bitmap? = null
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG); private val m = Matrix()

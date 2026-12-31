@@ -21,7 +21,7 @@ import dev.tenshell.ui.Look
 import dev.tenshell.ui.Scroll
 import kotlin.math.max
 
-/** One line with its name in it: in the row's middle while it is empty, small over what is written after that. */
+/** A text field with its label. The label is centered while empty and small above the text otherwise. */
 class Named(context: Context, private val label: String, start: String = "", secret: Boolean = false, private val changed: (String) -> Unit = {}) : Part() {
     val field: Field = Field(context, "", 37f) { lift(); changed(it) }.apply {
         plain = true
@@ -33,7 +33,7 @@ class Named(context: Context, private val label: String, start: String = "", sec
     private val float: Glide = Glide(if (start.isEmpty()) 0f else 1f) { form.invalidate() }
     private fun lift() { val up = if (field.isFocused || field.text.isNotEmpty()) 1f else 0f; if (float.to != up) float.go(up, 150f) }
     override fun turned(f: Field, has: Boolean) = lift()
-    /** What Enter does in it, besides going on to the next. */
+    /** What Enter does, besides moving to the next field. */
     var done: (() -> Unit)? = null
     override fun enter(f: Field): Boolean { done?.invoke() ?: return false; return true }
     override val tall = 92f
@@ -46,7 +46,7 @@ class Named(context: Context, private val label: String, start: String = "", sec
     private companion object { val name = Look.text(37.5f, Look.italic, 0) }
 }
 
-/** What the letter says: it grows with it. [room]: how far down it reaches at the least. */
+/** The message text field, which grows with the text. [room] is its minimum height. */
 class Words(context: Context, start: String, private val room: () -> Float, private val changed: () -> Unit) : Part() {
     val field: Field = Field(context, "", 27.5f * Look.scale) { form.arrange(); changed() }.apply {
         plain = true
@@ -61,7 +61,7 @@ class Words(context: Context, start: String, private val room: () -> Float, priv
     override fun draw(c: Canvas, y: Float) {}
 }
 
-/** One of several, under its name; pressed, they open below it, three at the most. */
+/** A labeled drop-down that shows at most three options below it when pressed. */
 class Choice(private val label: String, private val list: List<String>, start: Int, private val picked: (Int) -> Unit) : Part() {
     var at = start; private set
     private val drop: Glide = Glide { form.arrange() }
@@ -106,7 +106,10 @@ class Choice(private val label: String, private val list: List<String>, start: I
     private companion object { const val ROW = 80f; val name = Look.text(24f, Look.lightItalic, 0); val value = Look.text(31.7f, Look.regular, 0) }
 }
 
-/** BB10's switch, behind what it is for: a pill of 96 x 56 px, its knob with a ring on it while off and a bar while on. */
+/**
+ * BlackBerry 10's switch after its label: a 96 x 56 px pill whose knob shows a ring when off and a bar
+ * when on.
+ */
 class Switch(private val words: String, start: Boolean, private val turned: (Boolean) -> Unit = {}) : Part() {
     var on = start; private set
     private val knob: Glide = Glide(if (start) 1f else 0f) { form.invalidate() }
@@ -116,7 +119,7 @@ class Switch(private val words: String, start: Boolean, private val turned: (Boo
     override fun draw(c: Canvas, y: Float) {
         val p = form.paint; val lit = form.lights(this); val bright = form.colors.bright; val mid = y + 43f; val t = tint.at
         ink.color = form.colors.text; val s = Look.short(words, ink, 560f); c.drawText(s, 0, s.length, 16f, y + 54f, ink)
-        // Under the trackpad the pill darkens and a halo lies round the knob.
+        // With trackpad focus the pill is darker and the knob has a halo.
         p.color = Look.mix(if (bright) (if (lit) 0xFF909090 else 0xFFCCCCCC).toInt() else (if (lit) 0xFF383838 else 0xFF4A4A4A).toInt(), if (lit) DEEP else Look.ACCENT, t)
         c.drawRoundRect(608f, mid - 28f, 704f, mid + 28f, 28f, 28f, p)
         val x = 636f + 40f * knob.at
@@ -129,7 +132,7 @@ class Switch(private val words: String, start: Boolean, private val turned: (Boo
     private companion object { val ink = Look.text(31.7f, Look.regular, 0); const val DEEP = 0xFF087099.toInt() }
 }
 
-/** A file that goes with the letter. [step]: how much of it is here, null when all is. */
+/** An attachment of the message being written. [step] is the download progress, null when complete. */
 class With(val name: String, val type: String, var size: Long, private val look: (With) -> Unit, private val gone: (With) -> Unit) : Part() {
     var open: (() -> java.io.InputStream)? = null
     var step: Float? = null
@@ -148,7 +151,7 @@ class With(val name: String, val type: String, var size: Long, private val look:
     private companion object { val ink = Look.text(31.7f, Look.regular, 0); val small = Look.text(23.7f, Look.regular, 0) }
 }
 
-/** The letter that is answered, under what one writes; it can be left out. */
+/** The quoted original below the reply. It can be removed. */
 class Quoted(html: String, private val gone: () -> Unit) : Part() {
     private val layout: StaticLayout by lazy {
         val s = Html.fromHtml(html.take(60_000), Html.FROM_HTML_MODE_COMPACT).toString().replace('\uFFFC', ' ').trim().take(12_000)
@@ -164,7 +167,7 @@ class Quoted(html: String, private val gone: () -> Unit) : Part() {
     private companion object { val ink get() = own; private val own = Look.text(27.5f, Look.regular, 0) }
 }
 
-/** A line of soft words. */
+/** A line of secondary text. */
 class Note(private val words: String, private val red: Boolean = false) : Part() {
     private val layout: StaticLayout by lazy { StaticLayout.Builder.obtain(words, 0, words.length, ink, 688).build() }
     override val tall get() = layout.height + 26f

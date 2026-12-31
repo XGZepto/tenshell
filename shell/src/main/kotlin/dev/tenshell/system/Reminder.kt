@@ -31,9 +31,9 @@ import java.util.Date
 import kotlin.math.abs
 import kotlin.math.max
 
-/** BB10's card for what is due: an event, a task, an alarm. It stands until it is answered. White in both themes. */
+/** BlackBerry 10's card for a due event, task or alarm. It stays until answered and is white in both themes. */
 class Reminder(context: Context) : View(context) {
-    /** [start], [place], [colour]: what the calendar knows of it. */
+    /** [start], [place] and [colour] come from the calendar. */
     private class Due(val n: StatusBarNotification, val title: String, val text: String, val alarm: Boolean, val timer: Boolean, val start: Long, val place: String, val colour: Int)
     private class Zone(val r: RectF, val name: String, val icon: String? = null, val on: Boolean = true, val foot: Boolean = false, val row: Boolean = false, val run: () -> Unit)
 
@@ -58,16 +58,16 @@ class Reminder(context: Context) : View(context) {
     fun close() = window.close()
     val up get() = all.isNotEmpty()
 
-    /** Looks again at what stands: something came or went, or the phone was unlocked. */
+    /** Reloads the due items after a change or an unlock. */
     fun look() = Desk.work.execute {
         val list = try { Notices.due().map(::due) } catch (e: Exception) { Log.w(TAG, "due", e); emptyList() }
         post { settle(list) }
     }
     private fun settle(list: List<Due>) {
-        // On a locked phone only an alarm speaks up; the rest waits for the unlock.
-        // A call comes before them all.
+        // On a locked phone only alarms are shown.
+        // A call takes priority over all of them.
         val now = if (Lines.ringing != null || CallActivity.front) emptyList() else if (ShellService.cover?.up == true) list.filter { it.alarm } else list
-        // On the bedside clock an alarm rings in the clock itself.
+        // The bedside clock shows ringing alarms itself.
         val night = ShellService.cover?.bed == true; bed = if (night) now.filter { it.alarm && !it.timer && own(it, "snooze", "dismiss", "stop") != null } else emptyList()
         ShellService.cover?.ring(bed.firstOrNull()?.title)
         val was = all; all = (now - bed.toSet()).sortedBy { if (it.alarm) 0L else it.start }
@@ -78,7 +78,7 @@ class Reminder(context: Context) : View(context) {
         invalidate()
     }
     private var bed = listOf<Due>()
-    /** The bedside clock was touched while they rang: put off, or stopped where there is no putting off. */
+    /** Snoozes the alarms after a touch on the bedside clock, or dismisses those without snooze. */
     fun quiet() { val l = bed; bed = emptyList(); ShellService.cover?.ring(null); val (later, over) = l.partition { own(it, "snooze") != null }; if (later.isNotEmpty()) snooze(later); if (over.isNotEmpty()) dismiss(over) }
     private var gone = listOf<Due>()
     private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 5000) } }
@@ -96,7 +96,7 @@ class Reminder(context: Context) : View(context) {
         return Due(n, name.ifEmpty { if (timer) "Timer" else AppTalk.label(context, n.packageName) }, text, alarm, timer, start, place, colour)
     }
 
-    // ---- what can be done
+    // ---- Actions
 
     private fun own(d: Due, vararg words: String) = d.n.notification.actions.orEmpty().firstOrNull { a -> words.any { a.title?.toString()?.lowercase()?.contains(it) == true } }
     private fun dismiss(l: List<Due>) { for (d in l) { val a = own(d, "dismiss", "stop"); if (d.alarm && a != null) Notices.fire(context, a.actionIntent) else Notices.remove(d.n.key) }; settle(all - l.toSet()) }
@@ -123,7 +123,7 @@ class Reminder(context: Context) : View(context) {
         return "$at " to when { a == 0L -> "(Now)"; m > 0 -> "(in $long)"; else -> "($long ago)" }
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         val s = shown.at; val list = all.ifEmpty { gone }
@@ -225,7 +225,7 @@ class Reminder(context: Context) : View(context) {
         feet(z, 16f, t + room, "Cancel" to { choosing = null; slid = 0f; lit = null; invalidate() })
     }
 
-    // ---- the finger and the keys
+    // ---- Touch and keys
 
     private fun at(x: Float, y: Float) = zones.firstOrNull { it.foot && it.on && it.r.contains(x, y) } ?: zones.firstOrNull { !it.foot && it.on && it.r.contains(x, y) }
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -241,7 +241,7 @@ class Reminder(context: Context) : View(context) {
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
-        // While it rings, the volume keys are for the alarm.
+        // While an alarm rings, the volume keys change the alarm volume.
         if ((code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) && all.any { (it.alarm || it.timer) && it.n.isOngoing }) {
             context.getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_ALARM, if (code == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return true
         }
@@ -249,14 +249,14 @@ class Reminder(context: Context) : View(context) {
         val here = zones.firstOrNull { it.name == lit }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                // The first move lights what is meant to be pressed: the last button.
+                // The first move focuses the last button, which is the default.
                 if (here == null) lit = zones.lastOrNull { it.foot }?.name
                 else {
                     val h = here.r; val sign = if (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1; val across = code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT
                     zones.filter { it.on && it !== here && (if (across) sign * (it.r.centerX() - h.centerX()) > 2f && it.r.top < h.bottom && it.r.bottom > h.top else sign * (it.r.centerY() - h.centerY()) > 2f) }
                         .minByOrNull { if (across) abs(it.r.centerX() - h.centerX()) else abs(it.r.centerY() - h.centerY()) * 10 + abs(it.r.centerX() - h.centerX()) }?.let { n ->
                             lit = n.name
-                            // Into sight, if the list hides it.
+                            // Scroll the focused item into view.
                             val foot = zones.first { it.foot }.r.top; val head = foot - if (choosing != null) minOf(447f, zones.count { it.row } * 80f) else if (all.size == 2) 228f else 340f
                             if (!n.foot) { if (n.r.bottom > foot) slid += n.r.bottom - foot else if (n.r.top < head) slid -= head - n.r.top }
                         }

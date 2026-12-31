@@ -21,7 +21,7 @@ import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
 import dev.tenshell.ui.loud
 
-/** While the power or the End key is held it counts from three to turning off; let go, and it offers Cancel, Lock and Restart. */
+/** Counts down to power off while the power or End key is held. On release it shows Cancel, Lock and Restart. */
 class PowerMenu(context: Context) : View(context) {
     private val window: Overlay
     private var held = false
@@ -43,7 +43,7 @@ class PowerMenu(context: Context) : View(context) {
         postDelayed(tick, 1000); watch()
     }
 
-    /** Something that will not wait comes to the front. */
+    /** Hides the menu for a call or alarm, unless a key is still held. */
     fun aside() { if (visibility == VISIBLE && !keyDown()) hide() }
     private fun hide() { held = false; removeCallbacks(tick); window.keys = false; animate().alpha(0f).setDuration(200).withEndAction { visibility = GONE } }
 
@@ -51,20 +51,20 @@ class PowerMenu(context: Context) : View(context) {
         override fun run() {
             if (!held) return
             if (--count > 0) { invalidate(); postDelayed(this, 1000); return }
-            // Once more: the key must be down now, or nothing turns off.
+            // Check again that the key is still down before shutting down.
             AppLift.work.execute { val down = keyDown(); post { if (down && held) { hide(); power { it.shutdown(false, "tenshell", false) } } else let() } }
         }
     }
 
     private fun let() { held = false; removeCallbacks(tick); invalidate() }
 
-    /** Android tells nobody when the power key is let go, so its own list of keys down is read while we count. */
+    /** Android has no release event for the power key, so poll the input service's list of pressed keys. */
     private fun watch() {
         if (!held) return
         AppLift.work.execute { val down = keyDown(); post { if (!down) let() else if (held) postDelayed(::watch, 80) } }
     }
 
-    /** Whether it is the power menu that Android opens: it says so a moment before the window is there. */
+    /** True if Android is opening its power menu. The input service lists it just before the window appears. */
     fun asked(): Boolean = try {
         val end = SystemClock.uptimeMillis() + 500; var found = false
         while (!found && SystemClock.uptimeMillis() < end) { found = String(TransferPipe.dumpAsync(ServiceManager.getService("input"))).contains(" GlobalActionsDialogLite"); if (!found) SystemClock.sleep(8) }

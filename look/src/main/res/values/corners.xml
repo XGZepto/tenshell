@@ -1,5 +1,5 @@
 <resources>
-    <!-- BlackBerry 10's cards, menus and sheets are square; its buttons and switches are rounded by 4 px. -->
+    <!-- BlackBerry 10's cards, menus and sheets are square. Buttons and switches have 4 px corners. -->
     <dimen name="config_dialogCornerRadius">0dp</dimen>
     <dimen name="config_bottomDialogCornerRadius">0dp</dimen>
     <dimen name="dialog_corner_radius">0dp</dimen>

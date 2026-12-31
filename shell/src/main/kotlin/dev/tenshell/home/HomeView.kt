@@ -47,15 +47,15 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Home: the Hub at the left, the Active Frames, the pages of apps. Panes at -1, 0, 1...
- * The Hub never moves; the rest slides off it as one.
+ * The home screen: the Hub on the left, then the Active Frames, then the app grid pages. Panes -1, 0, 1...
+ * The Hub does not move. The other panes slide over it together.
  */
 class HomeView(context: Context) : View(context) {
-    /** An app, or a folder of them: that has no [info]. */
+    /** An app, or a folder of apps, which has no [info]. */
     private inner class App(val info: LauncherActivityInfo?, val icon: Bitmap?, val name: String, val key: String = info!!.componentName.flattenToShortString(), val inside: List<App> = emptyList()) {
         val folder get() = info == null
         fun with(apps: List<App> = inside, called: String = name) = App(null, null, called, key, apps)
-        /** Its name under the icon, over two lines if it needs them. */
+        /** The label under the icon, on up to two lines. */
         val lines by lazy {
             val n = label.breakText(name, true, 130f, null); val cut = if (n >= name.length) -1 else name.lastIndexOf(' ', n)
             fun short(t: String) = TextUtils.ellipsize(t, label, 130f, TextUtils.TruncateAt.END)
@@ -64,11 +64,11 @@ class HomeView(context: Context) : View(context) {
     }
 
     private val tasks = Tasks(context)
-    private var apps = listOf<App>()          // home's icons, folders among them
-    private var all = listOf<App>()           // every app, wherever it stands
+    private var apps = listOf<App>()          // Home screen icons, including folders.
+    private var all = listOf<App>()           // All installed apps.
     private var frames = listOf<Frame>()
     private var pane = 1f
-    private var side = -1f              // home's shift under a lifted app; -1: nothing is lifted
+    private var side = -1f              // How far home is shifted while an app is swiped up, or -1 if none is.
     private var landingId = -1
     private var landedAt = 0L
 
@@ -85,7 +85,7 @@ class HomeView(context: Context) : View(context) {
     init { isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false }
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e) { c, k -> (context as HomeActivity).onKeyDown(c, k) }
 
-    // ---- what is on it
+    // ---- Contents
 
     private val kept get() = context.getSharedPreferences("home", 0)
 
@@ -107,7 +107,7 @@ class HomeView(context: Context) : View(context) {
         return b.copy(Bitmap.Config.HARDWARE, false)
     }
 
-    /** The original Calendar icon is a blank page: the day goes on it. */
+    /** The Calendar icon is blank, so today's date is drawn on it. */
     private fun today(page: Bitmap): Bitmap {
         val b = Bitmap.createBitmap(156, 156, Bitmap.Config.ARGB_8888); val c = Canvas(b)
         c.drawBitmap(page.copy(Bitmap.Config.ARGB_8888, false), null, Rect(0, 0, 156, 156), Paint(Paint.FILTER_BITMAP_FLAG))
@@ -118,7 +118,7 @@ class HomeView(context: Context) : View(context) {
     }
     private var day: LocalDate = LocalDate.now()
 
-    /** Frames keep their places: a new app goes last, one opened again stays where it was. */
+    /** Frames keep their order: a new app goes last and a reopened one stays in place. */
     fun loadFrames(then: () -> Unit = {}) {
         if (day != LocalDate.now()) { day = LocalDate.now(); loadApps() }
         val known = frames
@@ -140,11 +140,11 @@ class HomeView(context: Context) : View(context) {
 
     fun picture(id: Int, shot: Bitmap?) { frames.firstOrNull { it.taskId == id }?.let { if (shot != null) it.picture = shot; invalidate() } }
 
-    // ---- an app lifted off it
+    // ---- Swiping up from an app
 
     fun lifted(shift: Float, up: Float = 0f) { if (shift >= 0f) peek(up) else peekOut(); if (side != shift) { side = shift; place() } }
 
-    /** What came in, at the left while something is held up: an icon and a count for each app. */
+    /** Unread counts shown at the left during the swipe: an icon and a count for each app. */
     private var stacks = listOf<Pair<String, Int>>()
     private var peek = 0f
     private var out: ValueAnimator? = null
@@ -160,7 +160,7 @@ class HomeView(context: Context) : View(context) {
         for ((icon, n) in stacks) { Look.icon(c, icon, x, y + 27f, 60f, Color.WHITE); c.drawText("$n", x, y + 100f, counts); y += 130f }
     }
 
-    // ---- home itself held up: its pages grow small about a point over their middle, the dock goes
+    // ---- Swiping up on home: pages shrink toward a point above their middle and the dock hides
 
     private var small = 0f
     private var held = false
@@ -185,7 +185,7 @@ class HomeView(context: Context) : View(context) {
 
     fun liftToHub() { small = 0f; side = -1f; dockMove?.cancel(); dockOut = 0f; held = false; peekOut(); showHub() }
 
-    /** Let go: on to the frames, or back to full size where it was. */
+    /** The finger is lifted: go to the Active Frames or return to full size. */
     fun liftEnd(goes: Boolean, slid: Boolean, dx: Float, end: () -> Unit) {
         if (liftFrom >= 0f) peekOut()
         if (folder != null) {
@@ -223,7 +223,7 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    /** An app on its way to its frame; where that is. By a key it is lit once it is there. */
+    /** Returns where an app's frame is, for its closing animation. [lit] selects it, for key use. */
     fun landing(id: Int, pkg: String = "", lit: Boolean = false): RectF {
         closeNow(); settle?.cancel(); pane = 0f; leaving = -1f
         landingId = id; landedAt = SystemClock.uptimeMillis()
@@ -234,7 +234,7 @@ class HomeView(context: Context) : View(context) {
         return frameRect(n)
     }
 
-    /** The frame of an app, a new one at the end if it has none yet. */
+    /** The frame index of an app, adding a new frame at the end if needed. */
     private fun place(id: Int, pkg: String): Int {
         val n = frames.indexOfFirst { it.taskId == id }.let { if (it >= 0) it else frames.indexOfFirst { f -> pkg != "" && f.packageName == pkg } }
         if (n >= 0) return n
@@ -248,13 +248,13 @@ class HomeView(context: Context) : View(context) {
     fun frame(pkg: String) = frames.firstOrNull { it.packageName == pkg }
     fun frameOf(id: Int, pkg: String): RectF { val n = place(id, pkg); show(n); return frameRect(n) }
 
-    /** The app's last picture, as Android took it when it went. */
+    /** Updates the app's frame with Android's last picture of it. */
     fun refresh(id: Int, then: () -> Unit) = AppLift.work.execute {
         val b = tasks.picture(id)
         post { if (b != null) frame(id)?.picture = b; invalidate(); post(then) }
     }
 
-    /** A movement is over: everything stands in its place. */
+    /** Ends any animation so everything is drawn in place. */
     fun rest() { leaving = -1f; HomeActivity.hub?.dim(0f); invalidate() }
 
     private fun show(n: Int) {
@@ -262,35 +262,34 @@ class HomeView(context: Context) : View(context) {
         if (y < slip.at) slip.to(y) else if (y > slip.at + 273f) slip.to(y - 273f)
     }
 
-    /** The next app that is left goes off the Hub. */
+    /** The next app to be left should go to the Hub. */
     var hubNext
         get() = SystemClock.uptimeMillis() - hubAsked < 1000
         set(yes) { hubAsked = if (yes) SystemClock.uptimeMillis() else -5000 }
     private var hubAsked = -5000L
-    /** To the Hub from wherever one is: home itself, or an app that is about to be left or just was. */
+    /** Goes to the Hub from home, from an app being closed or from one just closed. */
     fun hubFrom(front: Boolean) { if (front || SystemClock.uptimeMillis() - landedAt < 600) { hubNext = false; if (!atHub) toHubNow() } else { hubNext = true; postDelayed({ if (hubAsked >= 0) { hubNext = false; if (!atHub) toHubNow() } }, 500) } }
     fun toHubNow() { endEdit(); closeNow(); slide(-1f) }
     fun showHub() { endEdit(); closeNow(); pane = -1f; place() }
 
-    /** The Hub's own drag, pulling home back in from the right. */
+    /** Dragging the Hub left brings home back in from the right. */
     fun pull(dx: Float) { settle?.cancel(); pane = (-1f - dx / W).coerceIn(-1f, 0f); place() }
     fun letGo(speed: Float) = slide(if (speed < -300 || (speed < 300 && pane > -.5f)) 0f else -1f)
 
-    /** Home stands beside the Hub: it moves as one, and nothing on it is drawn again. */
-    /** The keys go to what is in front. */
+    /** Called when the Hub opens or closes, so key input goes to the front screen. */
     var toHub: (Boolean) -> Unit = {}
     private var there = false
     private fun place() { if (atHub != there) { there = atHub; toHub(there); if (there) dev.tenshell.system.ShellService.preview?.aside() }; if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
 
     private var leaving = -1f
-    /** An app grows out of its frame since [ms]: the others shrink away to the middle, the dock sinks. */
+    /** [ms] into an app opening from its frame, the other frames shrink to the middle and the dock sinks. */
     fun leaving(ms: Float) { if (leaving != ms) { leaving = ms; invalidate() } }
 
     val atHub get() = pane < -.5f
-    /** The End key, on home already: from the Hub or an app page to the frames, lit. */
+    /** End key on home: from the Hub or an app page, go to Active Frames and select one. */
     fun goHome() { if (editing) { endEdit(); return }; if (folder != null) { shut(); return }; if (pane != 0f) { light(); slide(0f) } }
 
-    /** Back: the page before; on the frames it closes the lit app. */
+    /** Back goes to the previous page. On Active Frames it closes the selected app. */
     fun back() {
         when {
             inHand -> { inHand = false; invalidate() }
@@ -304,10 +303,10 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    /** How far the frames scroll: until the last row stands clear of the dock. */
+    /** The frames scroll until the last row is clear of the dock. */
     private fun reach() = maxOf(0f, (frames.size + 1) / 2 * FrameLook.PITCH - 581f)
 
-    // A closed frame shrinks away to its top edge; then the ones after it move up, as BB10's.
+    // A closed frame shrinks to its top edge, then later frames move up, as on BlackBerry 10.
     private var going: Frame? = null
     private var goingAt = 0L; private var goingFrom = RectF(); private var goingLit = false
     private var were = mapOf<Frame, RectF>()
@@ -345,23 +344,23 @@ class HomeView(context: Context) : View(context) {
         if (SystemClock.uptimeMillis() - goingAt < if (frames.isEmpty()) 217 else 340) postInvalidateOnAnimation() else { going = null; were = emptyMap(); invalidate() }
     }
 
-    /** No app open: the day. */
+    /** Shown when no apps are open. */
     private val today = Look.text(86f, Look.regular, 0x59FFFFFF, Paint.Align.CENTER)
 
-    // ---- the icons moved about: BB10's, but for the "i", which is ours
+    // ---- Editing icons, like BlackBerry 10 except for the "i" button
 
     var editing = false; private set
     private var editAt = 0L; private var touchedAt = 0L
-    private val calm = Glide { invalidate() }            // what is left of the pulse once it is over
-    private var chosen: App? = null                      // the one last held: it has the "i"
-    private var inHand = false                           // ... by the trackpad: the arrows move it
+    private val calm = Glide { invalidate() }            // Finishes the pulse animation after editing ends.
+    private var chosen: App? = null                      // The last held icon, which shows the "i" button.
+    private var inHand = false                           // True if the trackpad holds the icon, so arrows move it.
     private var carried: App? = null
     private var cx = 0f; private var cy = 0f; private var gripX = 0f; private var gripY = 0f; private var fingerX = 0f
-    private var took = false                             // it has left its place
+    private var took = false                             // True once the dragged icon has moved from its place.
     private var gap: Places.Gap? = null
     private val grown = Glide { invalidate() }
     private var stood = mapOf<String, FloatArray>(); private var movedAt = 0L; private var put: App? = null
-    /** Said when an app would not go; what the BlackBerry key brings. */
+    /** Shows a dialog when an app cannot be deleted. [menu] opens the BlackBerry key menu. */
     var ask: (String, String, Array<Act>) -> Unit = { _, _, _ -> }
     var menu: (Held) -> Unit = {}
 
@@ -379,7 +378,7 @@ class HomeView(context: Context) : View(context) {
         calm.set(from); calm.go(0f, 200f, ease = Swipe::inOut); invalidate()
     }
 
-    /** New places: each icon goes there from where it stood. */
+    /** Animates each icon from its old position to its new one. */
     private fun settle(list: List<App>) {
         val old = here.withIndex().associate { (i, a) -> a.key to spot(a, i) }; val were = here.map { it.key }; val first = apps.isEmpty()
         apps = list
@@ -391,7 +390,7 @@ class HomeView(context: Context) : View(context) {
         if (pane > lastPane && settle?.isRunning != true) slide(lastPane.toFloat())
         if (on == On.APPS && page > 0) { val n = now.size - (page - 1) * PER_PAGE; if (lit >= n) lit = maxOf(0, n - 1) }
     }
-    /** Home's icons as they are to be, and kept. */
+    /** Sets the home screen icons and saves them. */
     private fun keep(list: List<App>) {
         settle(list)
         kept.edit().putString("order", apps.joinToString("\n") { it.key }).putString("folders", Folders.text(apps.filter { it.folder }.map { f -> Folders.Kept(f.key, f.name, f.inside.map { it.key }) })).apply()
@@ -434,7 +433,7 @@ class HomeView(context: Context) : View(context) {
     }
     private fun aimGap() { gap = if (took && !joined && !overStrip) Places.gap(cx, cy, (here.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)) else null }
 
-    // One icon held still over another goes into a folder with it, or into the folder that is there.
+    // An icon held still over another joins it in a folder.
     private var joinOn: App? = null; private var joined = false; private var stillX = 0f; private var stillY = 0f
     private val near = Glide { invalidate() }
     private fun under(): App? {
@@ -450,7 +449,7 @@ class HomeView(context: Context) : View(context) {
         if (!on.folder) { joined = true; gap = null; near.go(1f, 150f, ease = Swipe::inOut); invalidate(); return@Runnable }
         joinOn = null; gap = null; keepIn(a, on); apps.firstOrNull { it.key == on.key }?.let(::openFolder)
     }
-    /** An app from home put in a folder, last. */
+    /** Moves a home screen app to the end of a folder. */
     private fun keepIn(a: App, f: App) { val hand = carried; carried = null; keep(apps.filter { it !== a }.map { if (it === f) f.with(f.inside + a) else it }); carried = hand }
     private fun make(a: App, on: App?) {
         val before = apps; val n = Folders.number(apps.map { it.key }); val f = App(null, null, "Folder $n", Folders.PREFIX + n, listOfNotNull(on, a))
@@ -459,14 +458,14 @@ class HomeView(context: Context) : View(context) {
     }
     private fun rename(key: String, to: String) = keep(apps.map { if (it.key == key) it.with(called = to) else it })
     private fun askName(f: App) { endEdit(); name("Rename \"${f.name}\"", "Rename", f.name) { if (it != null) rename(f.key, it) } }
-    /** Asks for a folder's name: the title, the button, the name now. */
+    /** Asks for a folder name, given a title, a button label and the current name. */
     var name: (String, String, String, (String?) -> Unit) -> Unit = { _, _, _, _ -> }
 
-    // ---- a folder open over home: home fades, the wallpaper darkens, its icons fly out of its place
+    // ---- Open folder: home fades, the wallpaper darkens and the folder's icons fly out
 
     private var fold: String? = null
     private val folder get() = fold?.let { k -> apps.firstOrNull { it.key == k } }
-    /** The icons in front: home's, or the open folder's. Its pages are panes 1, 2... as home's are. */
+    /** The visible icons: home's or the open folder's. Folder pages are panes 1, 2 and so on. */
     private val here get() = folder?.inside ?: apps
     private var homePane = 1f; private var foldAt = 0L; private var foldX = 0f; private var foldY = 0f
     private var was: App? = null; private var wasPane = 1f; private var shutAt = 0L; private var launched = false
@@ -477,7 +476,7 @@ class HomeView(context: Context) : View(context) {
         settle?.cancel(); if (carried == null) endEdit()
         homePane = pane.roundToInt().toFloat(); placeOf(f); fold = f.key; was = null; foldAt = SystemClock.uptimeMillis(); stood = emptyMap(); put = null
         val hand = carried; pane = if (hand == null) 1f else lastPane.toFloat(); if (on != On.NONE) { on = On.APPS; lit = 0 }
-        // Come in with an icon in the hand, it is in the folder already.
+        // An icon being dragged into the folder is added to it at once.
         if (hand != null) { carried = here.firstOrNull { it.key == hand.key }; chosen = carried; aimGap() }
         invalidate()
     }
@@ -490,7 +489,7 @@ class HomeView(context: Context) : View(context) {
     }
     private fun closeNow() { if (fold == null) return; settle?.cancel(); fold = null; was = null; pane = homePane; stood = emptyMap(); put = null; overStrip = false; removeCallbacks(takeOut); invalidate() }
 
-    /** Held a second over the strip at the foot, an icon is out of the folder and still in the hand. */
+    /** Holding an icon over the bottom strip for a second takes it out of the folder. */
     private var overStrip = false
     private val stripUp = Glide { invalidate() }
     private val takeOut = Runnable { val a = carried; if (a != null && overStrip) { overStrip = false; out(a); chosen = carried; stillX = cx; stillY = cy; aimGap() } }
@@ -501,7 +500,7 @@ class HomeView(context: Context) : View(context) {
         keep(left.toMutableList().apply { add(minOf(at + if (f.inside.size > 1) 1 else 0, size), a) })
     }
 
-    /** Home's grid, its foot, and a folder over them, at this moment. */
+    /** Opacity of the home grid and dock while a folder is open or closing. */
     private fun homeSeen(now: Long) = if (folder != null) 1 - part(now - foldAt, 0, 130) else if (was != null && !launched) part(now - shutAt, 150, 150) else 1f
     private fun dim(now: Long) = .55f * if (folder != null) part(now - foldAt, 195, 110) else if (was != null) 1 - part(now - shutAt, 0, 130) else 0f
     private fun folded(c: Canvas) {
@@ -551,7 +550,7 @@ class HomeView(context: Context) : View(context) {
     private val LIT = LinearGradient(0f, 0f, 0f, STRIP, intArrayOf(0xFF0B7CA2.toInt(), 0xFF0EA9DD.toInt(), 0xFF0092C2.toInt()), floatArrayOf(0f, .18f, 1f), Shader.TileMode.CLAMP)
     private val UNLIT = LinearGradient(0f, 0f, 0f, STRIP, intArrayOf(0xFF1684A9.toInt(), 0xFF1482A6.toInt(), 0xFF0C7597.toInt()), floatArrayOf(0f, .18f, 1f), Shader.TileMode.CLAMP)
 
-    /** Held at an edge, the page beyond comes. */
+    /** Holding a dragged icon at an edge turns the page. */
     private var turning = false
     private val turn = object : Runnable {
         override fun run() {
@@ -571,7 +570,7 @@ class HomeView(context: Context) : View(context) {
         near.go(0f, 150f, ease = Swipe::inOut)
         if (from < 0) return
         if (there && g != null) move(from, Places.to(from, page - 1, g.before, here.size))
-        // From under the finger into its place, whether that is new or not.
+        // The dropped icon animates from the finger into its place.
         if (movedAt < SystemClock.uptimeMillis() - 20) { stood = emptyMap(); movedAt = SystemClock.uptimeMillis() }
         stood = stood + (a.key to floatArrayOf(left + cx, cy)); put = here.firstOrNull { it.key == a.key }
         grown.go(0f, 330f, ease = Swipe::inOut); invalidate()
@@ -633,7 +632,7 @@ class HomeView(context: Context) : View(context) {
         lit = to % PER_PAGE; chosen = here[to]; invalidate(); return true
     }
 
-    /** The trackpad held down on an icon takes it in hand; pressed and let go, it opens. */
+    /** Holding the trackpad down on an icon picks it up. A short press opens it. */
     private var pressing = false
     private val keyHold = Runnable { if (pressing) { pressing = false; val a = here.getOrNull((page - 1) * PER_PAGE + lit) ?: return@Runnable; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); chosen = a; inHand = true; invalidate() } }
     fun keyUp(code: Int): Boolean {
@@ -647,7 +646,7 @@ class HomeView(context: Context) : View(context) {
         c.save(); if (s != 1f) c.scale(s, s, x, y + MID)
         image.alpha = (255 * seen).toInt(); label.alpha = image.alpha
         if (a.icon != null) { box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image) }
-        // A folder shows its first four, small, with nothing behind them.
+        // A folder shows small icons of its first four apps, with no background.
         else for ((k, i) in a.inside.take(4).withIndex()) { val l = x - 41f + 45f * (k % 2); val t = y - 41f + 45f * (k / 2); box.set(l, t, l + 37f, t + 37f); i.icon?.let { c.drawBitmap(it, null, box, image) } }
         for ((k, t) in a.lines.withIndex()) c.drawText(t, 0, t.length, x, y + 79f + 26f * k, label)
         image.alpha = 255; label.alpha = 255; c.restore()
@@ -657,7 +656,7 @@ class HomeView(context: Context) : View(context) {
         fill.style = Paint.Style.STROKE; fill.strokeWidth = 1.5f; fill.color = 0x40FFFFFF; c.drawCircle(x, y, 21f, fill); fill.style = Paint.Style.FILL
         Look.icon(c, name, x, y, 27f, 0xFFF0F0F0.toInt())
     }
-    /** What is in the hand, over everything, and the gap it would go to. */
+    /** Draws the dragged icon on top, and the gap it would drop into. */
     private fun hand(c: Canvas) {
         sunk?.let { val t = (SystemClock.uptimeMillis() - sunkAt) / 270f; if (t < 1f) { val k = Swipe.inOut(t); icon(c, it, cx + (sunkTo[0] - cx) * k, cy + (sunkTo[1] - cy) * k, .55f * (1 - k)); postInvalidateOnAnimation() } else sunk = null }
         val a = carried ?: return
@@ -665,7 +664,7 @@ class HomeView(context: Context) : View(context) {
         icon(c, a, cx, cy, (1 + .1f * grown.at) * (1 - .5f * near.at))
     }
 
-    // ---- the trackpad's highlight
+    // ---- Trackpad highlight
 
     private enum class On { NONE, FRAMES, APPS, DOCK }
     private var on = On.NONE
@@ -725,7 +724,7 @@ class HomeView(context: Context) : View(context) {
         glow.style = Paint.Style.STROKE; glow.strokeWidth = 1f; glow.color = 0xBF398CAD.toInt(); c.drawRect(r, glow)
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         if (slip.step(dev.tenshell.system.Below.frame())) postInvalidateOnAnimation()
@@ -756,7 +755,7 @@ class HomeView(context: Context) : View(context) {
         for (i in 0..lastPane) {
             val away = i - p
             if (abs(away) >= 1f) continue
-            // The page the finger holds goes with it; Active Frames lie under, at 0.7 of the way.
+            // Pages follow the finger. The Active Frames layer below moves at 0.7 of the speed.
             val under = i == 0
             val x = away * W * if (under) .7f else 1f
             val alpha = if (under) 1 - abs(away) else 1f
@@ -767,7 +766,7 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    /** [fly]: how far a folder's icons are out of its place. */
+    /** [fly] is how far a folder's icons have moved out, from 0 to 1. */
     private fun grid(c: Canvas, list: List<App>, page: Int, now: Boolean, fly: Float = 1f) {
         val s = 1 - .2f * drawnIn(); var last = -1
         for (n in page * PER_PAGE until minOf(list.size, (page + 1) * PER_PAGE)) {
@@ -809,19 +808,19 @@ class HomeView(context: Context) : View(context) {
     }
     private val moved get() = SystemClock.uptimeMillis() - landedAt > 139
 
-    /** Home's foot while a folder opens or shuts: it fades, and rises again. */
+    /** The dock fades out and back while a folder opens or closes. */
     private fun homeFoot(c: Canvas) {
         val now = SystemClock.uptimeMillis()
         if (folder != null) { val seen = homeSeen(now); if (seen <= 0f) return; val keep = pane; pane = homePane; val f = fold; fold = null; c.saveLayerAlpha(0f, 0f, W, H, (255 * seen).toInt()); dock(c); c.restore(); fold = f; pane = keep }
         else { val k = 1 - part(now - shutAt, 130, 170); if (k < 1f) { c.save(); c.translate(0f, 108f * k * k); dock(c); c.restore() } }
     }
     private fun dock(c: Canvas) {
-        // After a landing the page marks come last.
+        // After an app closes, the page dots appear last.
         val marks = if (landingId < 0) 1f else ((SystemClock.uptimeMillis() - landedAt - 250) / 200f).coerceIn(0f, 1f)
         if (foot.draw(c, lastPane + 2, pane.roundToInt() + 1, HomeActivity.hub?.unread == true, marks, on == On.DOCK && SystemClock.uptimeMillis() >= goingAt, editing)) postInvalidateOnAnimation()
     }
 
-    // ---- touch: pages follow the finger, then settle in 250 ms
+    // ---- Touch: pages follow the finger, then settle in 250 ms
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var from = 0f; private var dragging = false; private var slipping = false; private var lastY = 0f
@@ -861,7 +860,7 @@ class HomeView(context: Context) : View(context) {
 
     private fun drop() { if (slipping) { slipping = false; slip.release(0f, System.nanoTime()); invalidate() } }
 
-    /** Frames scrolled down are drawn back by a finger that begins on the status bar, too. */
+    /** A drag starting on the status bar also scrolls the frames back. */
     val drawnBack = object : Drawn {
         private var last = Float.NaN
         override fun pull(y: Float) { if (last.isNaN()) { settle?.cancel(); on = On.NONE; slip.grab() } else slip.drag(y - last); last = y; invalidate() }
@@ -878,7 +877,7 @@ class HomeView(context: Context) : View(context) {
         }
     }
 
-    /** Milliseconds until home stands still. */
+    /** Milliseconds left in the slide animation. */
     fun sliding() = settle?.takeIf { it.isRunning }?.let { (it.duration - it.currentPlayTime).coerceAtLeast(0L).toFloat() } ?: 0f
 
     private fun tap(x: Float, y: Float) {
@@ -906,11 +905,11 @@ class HomeView(context: Context) : View(context) {
         AppLift.work.execute { tasks.open(f.taskId, null) }
     }
 
-    /** Home goes to the frames, and the app grows out of its own. */
+    /** Home moves to the Active Frames and the app opens out of its frame. */
     private fun open(a: App) {
         if (a.info == null) { openFolder(a); return }
         folder?.let { f -> settle?.cancel(); was = f; wasPane = pane; shutAt = SystemClock.uptimeMillis(); launched = true; fold = null; pane = 0f; homePane = 0f; stood = emptyMap() }
-        // With a mailbox here its letters are in the Hub, one step away.
+        // If a mailbox is set up, the mail app icon opens its mail in the Hub.
         if (a.info.componentName.className == dev.tenshell.mail.MailActivity::class.java.name && dev.tenshell.mail.Letters.of(context).boxes().isNotEmpty()) { HomeActivity.hub?.talk("mail", true); toHubNow(); return }
         val pkg = Own.id(a.info.componentName)
         var n = frames.indexOfFirst { it.packageName == pkg }

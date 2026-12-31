@@ -6,7 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 
-/** A window of the shell's own, over the apps and over Android's bar and lock screen. */
+/** A shell window above apps, Android's status bar and the lock screen. */
 class Overlay(context: Context, private val view: View, name: String, height: Int, private val touch: Boolean) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val params = WindowManager.LayoutParams(
@@ -20,7 +20,7 @@ class Overlay(context: Context, private val view: View, name: String, height: In
 
     init { windows.addView(view, params) }
 
-    /** Takes the keys too, or lets them go to the app. */
+    /** Whether the window takes key focus or leaves keys to the app. */
     var keys = false
         set(on) {
             if (field == on) return
@@ -30,13 +30,13 @@ class Overlay(context: Context, private val view: View, name: String, height: In
             if (on) view.requestFocus()
         }
 
-    /** Where it begins, and how far down it goes. */
+    /** The window's top position and height. */
     var top = 0
         set(y) { field = y; params.y = y; windows.updateViewLayout(view, params) }
     var tall = height
         set(h) { if (field != h) { field = h; params.height = h; windows.updateViewLayout(view, params) } }
 
-    /** The screen stays on, at this brightness if it is not negative. */
+    /** Keeps the screen on, at brightness [light] if it is not negative. */
     fun stay(on: Boolean, light: Float = -1f) {
         params.flags = if (on) params.flags or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else params.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON.inv()
         params.screenBrightness = light; windows.updateViewLayout(view, params)

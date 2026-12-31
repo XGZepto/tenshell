@@ -38,9 +38,8 @@ import dev.tenshell.ui.Look
 import kotlin.math.roundToInt
 
 /**
- * How windows move, by the navigator's own numbers: an app grows out of its Active Frame and shrinks
- * back into it, comes over the Hub as a card, and its pages push each other from the right.
- * A movement caught by the next one is taken over where it stands.
+ * Window animations, with the navigator's numbers. Apps grow from and shrink into Active Frames or
+ * slide over the Hub as cards, and pages slide in from the right. A new animation takes over a running one.
  */
 class Moves(private val context: Context, private val shell: IBinder) {
     private val main = Handler(Looper.getMainLooper())
@@ -71,7 +70,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
                     play(info, t) { try { done.onTransitionFinished(null, null) } catch (e: Exception) { Log.w(TAG, name, e) } }
                 }
             }
-            // Something new begins: what runs ends where it is, and the new one goes on from there.
+            // A new transition has started, so stop the running animation.
             override fun mergeAnimation(token: IBinder, info: TransitionInfo, t: SurfaceControl.Transaction, into: IBinder, done: IRemoteTransitionFinishedCallback) { on.post { (if (on === main) window else page)?.cut() } }
             override fun takeOverAnimation(token: IBinder, info: TransitionInfo, t: SurfaceControl.Transaction, done: IRemoteTransitionFinishedCallback, states: Array<WindowAnimationState>) {}
             override fun onTransitionConsumed(token: IBinder, aborted: Boolean) {}
@@ -79,12 +78,12 @@ class Moves(private val context: Context, private val shell: IBinder) {
         return Remote(RemoteTransition(stub, context.iApplicationThread, "TenShell $name").setFilter(filter))
     }
 
-    // Android keeps an app under the one it was opened from; on BlackBerry 10 home is under every app.
+    // Android keeps the opening app under the new one. On BlackBerry 10, home is under every app.
     private val order = object : TaskStackListener() {
         override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) {
-            // A call or an alarm that comes is not left under Quick Settings or the power menu.
+            // Close Quick Settings and the power menu, so they don't cover a new call or alarm.
             context.mainExecutor.execute { ShellService.sheet?.let { if (it.open) it.hide(0f) }; ShellService.power?.aside() }
-            // Nor does the asker for the password count: home would come between it and the app that waits below.
+            // Unlock is skipped too, or home would be placed between it and the app below.
             if (info.isApp() && !info.isCall() && !info.isNothing()) homeUnder(info.taskId)
         }
     }
@@ -117,7 +116,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         } catch (e: Exception) { Log.w(TAG, "transitions $id", e) } finally { out.recycle() }
     }
 
-    // ---- an app and its frame
+    // ---- App and Active Frame
 
     private fun open(info: TransitionInfo, start: SurfaceControl.Transaction, done: () -> Unit) {
         window?.cut()
@@ -145,24 +144,24 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val from = Pose.taken(id) ?: Pose.of(to)
         val foot = if (before == null) Foot(leash, home.frame(pkg)) else null
         val bar = ShellService.bar; bar?.leaving(before?.taskInfo?.let(::pkg).orEmpty()); var up = false
-        // Home first gets to its frames, then the app grows.
+        // Home scrolls to its Active Frames before the app grows.
         window = Move(main, GROW, start, wait = home.sliding(), step = grow@{ ms, x ->
             if (ms < 0f) { x.setAlpha(leash, 0f); return@grow }
             x.setAlpha(leash, 1f)
             val t = (ms / GROW).coerceAtMost(1f)
             val k = if (t < .5f) 4 * t * t * t else 1 - (2 - 2 * t) * (2 - 2 * t) * (2 - 2 * t) / 2
             from.towards(Pose.FULL, k).put(id, leash, x)
-            // Our bar is on the screen two frames after a window's own movement: its ink starts before the edge is there.
+            // The status bar draws two frames behind the window, so change its text colour early.
             if (ms > 70f && !up) { up = true; bar?.coming(pkg) }
             foot?.put(x, Pose.last!!.height, 1 - ms / 50f)
             if (before == null) home.leaving(ms)
         }) { seen(leash); foot?.close(); done(); home.rest(); main.postDelayed({ homeUnder(id) }, 50) }
     }
 
-    /** A call comes over what one does, and goes off it again: it has no frame to grow from. */
+    /** Fades a call screen in or out, because it has no Active Frame to grow from. */
     private fun fade(leash: SurfaceControl, start: SurfaceControl.Transaction, up: Boolean, done: () -> Unit) = Move(main, FADE, start, { ms, x -> (ms / FADE).coerceIn(0f, 1f).let { x.setAlpha(leash, if (up) it else 1 - it) } }) { if (up) seen(leash); done() }
 
-    /** Cut off before it was to be seen, a window would stay clear for good, and Android gives a clear window no keys. */
+    /** Makes the window visible if its animation was cut short. Android sends no keys to an invisible window. */
     private fun seen(leash: SurfaceControl) { if (leash.isValid) SurfaceControl.Transaction().use { it.setAlpha(leash, 1f).apply() } }
 
     private fun leave(info: TransitionInfo, start: SurfaceControl.Transaction, done: () -> Unit) {
@@ -171,7 +170,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val app = info.changes.firstOrNull { it.mode in OUT && it.taskInfo.isApp() }
         info.changes.firstOrNull { it.taskInfo?.activityType == WindowConfiguration.ACTIVITY_TYPE_HOME }?.let { start.show(it.leash).setAlpha(it.leash, 1f) }
         val leash = app?.leash
-        // What asked for the password, or stood in for home after a restart, is no app: home is simply there.
+        // Unlock and FallbackHome are not real apps, so show home without animation.
         if (leash == null || home == null || app.taskInfo.isNothing()) { leash?.let { start.setAlpha(it, 0f) }; start.show(main, done); return }
         if (app.taskInfo.isCall() && info.type == WindowManager.TRANSIT_CLOSE) { start.setLayer(leash, 10_000).show(leash); window = fade(leash, start, false) { done(); home.rest() }; return }
         val id = app.taskInfo!!.taskId
@@ -188,7 +187,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         }
         card = -1
         if (home.hubNext) {
-            // To a message in the Hub: the app goes off it to the right, as under a finger.
+            // Opening a message in the Hub slides the app off to the right.
             home.hubNext = false; home.showHub()
             window = Move(main, 268f, start, { t, x ->
                 val k = Swipe.outCubic(t / 268f)
@@ -210,7 +209,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         }, until = { picture || SystemClock.uptimeMillis() - began > 400 }) { home.rest(); done(); main.postDelayed({ foot.close(); ground?.let { g -> SurfaceControl.Transaction().use { it.remove(g).apply() } } }, 100) }
     }
 
-    /** The wallpaper under it all: home may not have drawn itself yet when keys follow each other fast. */
+    /** A wallpaper layer at the back, in case home has not drawn yet after fast key presses. */
     private fun ground(info: TransitionInfo, start: SurfaceControl.Transaction): SurfaceControl? {
         val picture = Look.wallpaper?.takeIf { it.config == Bitmap.Config.HARDWARE } ?: return null
         val sc = SurfaceControl.Builder().setName("wallpaper").setParent(info.getRoot(0).leash).setBLASTLayer().setCallsite("Moves").build()
@@ -219,7 +218,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         return sc
     }
 
-    // ---- pages inside an app
+    // ---- Pages inside an app
 
     private fun page(info: TransitionInfo, start: SurfaceControl.Transaction, done: () -> Unit) {
         page?.cut()
@@ -228,7 +227,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val top = if (back) went else came; val under = if (back) came else went
         for (c in info.changes) start.show(c.leash).setAlpha(c.leash, 1f).setPosition(c.leash, (c.endAbsBounds.left - info.offset(c).x).toFloat(), (c.endAbsBounds.top - info.offset(c).y).toFloat())
         if (top == null || top.hasFlags(TransitionInfo.FLAG_TRANSLUCENT) || under == null) {
-            // A dialog that is a page of its own: it comes and goes as dialogs do.
+            // A translucent or single page fades in and out like a dialog.
             val leash = top?.leash ?: under?.leash
             if (leash == null) { start.show(pages, done); return }
             start.setLayer(leash, 10_000)
@@ -255,24 +254,24 @@ class Moves(private val context: Context, private val shell: IBinder) {
     private fun ActivityManager.RunningTaskInfo?.isApp() = this != null && activityType == WindowConfiguration.ACTIVITY_TYPE_STANDARD
 
     companion object {
-        /** The app in front lies over the Hub. */
+        /** True when the app in front is a card over the Hub. */
         val overHub get() = card != -1 && HomeActivity.view?.atHub == true && !HomeActivity.inFront
         fun landed() { card = -1; HomeActivity.view?.rest() }
         private val IN = intArrayOf(WindowManager.TRANSIT_OPEN, WindowManager.TRANSIT_TO_FRONT)
         private val OUT = intArrayOf(WindowManager.TRANSIT_CLOSE, WindowManager.TRANSIT_TO_BACK)
         private val TYPES = IN + OUT
         private const val FADE = 150f
-        private const val GROW = 250f       // transition_bezierinout_250
+        private const val GROW = 250f       // ms
         private const val PUSH = 310f; private const val BACK = 260f
         private var window: Move? = null; private var page: Move? = null
-        private var card = -1               // the app that lies over the Hub as a card
+        private var card = -1               // Task id of the card over the Hub.
     }
 }
 
-/** The windows as Android hands them over, on the screen before anything else is said of them: ended sooner, Android puts a window away that is yet to come, and it is never seen again. */
+/** Applies Android's start transaction and waits for the commit. Finishing sooner can leave a window hidden. */
 private fun SurfaceControl.Transaction.show(on: Handler, then: () -> Unit) { addTransactionCommittedListener({ on.post(it) }) { then() }; apply() }
 
-/** One movement, stepped in its own milliseconds; its first step goes out with the windows themselves, and its time runs from when they are there. */
+/** One animation in milliseconds. The first step is applied with the start transaction, then timing begins. */
 private class Move(on: Handler, private val ms: Float, start: SurfaceControl.Transaction, private val step: (Float, SurfaceControl.Transaction) -> Unit, private val until: () -> Boolean = { true }, private val wait: Float = 0f, private val end: () -> Unit) : Choreographer.FrameCallback {
     private val clock = Choreographer.getInstance()
     private var t0 = 0L
@@ -295,7 +294,7 @@ private class Move(on: Handler, private val ms: Float, start: SurfaceControl.Tra
     fun cut() { if (!over) { over = true; if (there) end() } }
 }
 
-/** Where an app's window stands on its way between the whole screen and its frame. */
+/** The position and size of an app window between full screen and its Active Frame. */
 class Pose(val scale: Float, val x: Float, val y: Float, val top: Float, val height: Float) {
     fun towards(to: Pose, k: Float) = Pose(scale + (to.scale - scale) * k, x + (to.x - x) * k, y + (to.y - y) * k, top + (to.top - top) * k, height + (to.height - height) * k)
 
@@ -308,16 +307,16 @@ class Pose(val scale: Float, val x: Float, val y: Float, val top: Float, val hei
     companion object {
         fun centred(size: Float, side: Float) = (Swipe.SCREEN - size).let { Pose(size / Swipe.SCREEN, it / 2 + side, it / 2, 0f, Swipe.SCREEN) }
         val FULL = Pose(1f, 0f, 0f, 0f, 720f)
-        /** The app's own status bar band stays outside its frame. */
+        /** The app's status bar area is cropped out of its Active Frame. */
         fun of(r: RectF) = (r.width() / 720f).let { Pose(it, r.left, r.top, FrameLook.BAR, r.height() / it) }
         var last: Pose? = null
         private var task = -1; private var at = 0L
-        /** The place a movement was cut off at, just now. */
+        /** The last pose of task [id], if it was set within the last 200 ms. */
         fun taken(id: Int) = last?.takeIf { task == id && SystemClock.uptimeMillis() - at < 200 }
     }
 }
 
-/** The frame's name strip, riding on the foot of the window that moves. */
+/** The Active Frame's name strip, attached to the bottom of the moving window. */
 class Foot(leash: SurfaceControl, frame: dev.tenshell.home.Frame?) {
     private val high = (FrameLook.FOOT * 720f / FrameLook.WIDE).roundToInt()
     private val sc = SurfaceControl.Builder().setName("frame foot").setParent(leash).setBufferSize(720, high).setFormat(PixelFormat.TRANSLUCENT).setCallsite("Foot").build()

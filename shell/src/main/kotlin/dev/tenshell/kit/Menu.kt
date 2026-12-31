@@ -20,8 +20,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The panel from the right. For a held row it comes as a strip of icons under the finger, which pulls
- * their names out; let go beside them and it opens whole. MORE swaps it for the other one.
+ * The menu panel from the right. For a held row it first shows icons, and names appear under the finger.
+ * Lifting the finger off an item opens the full menu. MORE switches to the other menu.
  */
 class Menu(context: Context, private val pages: Pages?) : View(context) {
     private inner class Panel(val acts: List<Act>, val name: String?, val text: String) {
@@ -37,7 +37,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         val lowTop get() = moreTop - low.size * row
         val top get() = BAR + if (name != null) 88f else 0f
         fun rest() { scroll.end = max(0f, free.size * row - (lowTop - top)) }
-        /** The top of an entry; the free ones stand in the middle of their room, or on the foot where there is no heading. */
+        /** The top of an entry. Normal entries are centered under a heading, or sit at the bottom without one. */
         fun y(n: Int): Float {
             if (n >= free.size) return lowTop + (n - free.size) * row
             val room = max(0f, lowTop - top - free.size * row)
@@ -49,9 +49,9 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
 
     private var front: Panel? = null
     private var other: Panel? = null
-    private var gone: Panel? = null     // on its way out
+    private var gone: Panel? = null     // closing
     val up get() = front != null
-    private var held = false            // the finger that brought it is still down
+    private var held = false            // the finger that opened it is still down
     private var on = false; private var under = -1
     private var named = -1; private val pull = Glide { invalidate() }
     private var pressed = -1; private var pressedAt = 0L
@@ -66,7 +66,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
 
     fun open(acts: List<Act>, name: String? = null, more: Held? = null) = show(Panel(acts, name, ""), more?.let { Panel(it.acts, it.title, it.text) })
     fun open(of: Held, more: List<Act>) = show(Panel(of.acts, of.title, of.text), if (more.isEmpty()) null else Panel(more, null, ""))
-    /** Under a finger that stays down: [finger] and [let] follow. */
+    /** Opens under a held finger. Then call [finger] and [let]. */
     fun hold(of: Held, more: List<Act>) {
         open(of, more); val p = front!!
         held = true; on = false; under = -1; named = -1; pull.set(0f); p.wide.set(0f); p.shown.go(1f, 260f)
@@ -99,7 +99,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         p.lit = n; close(); a.run()
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         gone?.let { panel(c, it) }
@@ -153,7 +153,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         fill.color = rule; c.drawRect(0f, y + p.row - 2f, w, y + p.row, fill)
     }
 
-    /** What a finger rests on grows lighter after a tenth of a second. */
+    /** Highlights a touched entry after 100 ms. */
     private fun sheet(c: Canvas, n: Int, y: Float, w: Float, h: Float) {
         if (n != pressed || held) return
         val t = android.os.SystemClock.uptimeMillis() - pressedAt
@@ -171,7 +171,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         c.restore()
     }
 
-    // ---- the finger that brought it
+    // ---- Touch that opened the menu
 
     fun finger(x: Float, y: Float) {
         val p = front ?: return
@@ -192,7 +192,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         invalidate()
     }
 
-    // ---- fingers after it
+    // ---- Later touches
 
     private val speed = VelocityTracker.obtain()
     private var y0 = 0f; private var last = 0f; private var drags = false
@@ -221,7 +221,7 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         return true
     }
 
-    // ---- keys
+    // ---- Keys
 
     fun key(code: Int, e: KeyEvent): Boolean {
         val p = front ?: return false
@@ -257,5 +257,5 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
     private companion object { const val STRIP = 83f }
 }
 
-/** What is held or stood on, and what can be done with it. */
+/** The title, text and actions of a held or focused item. */
 class Held(val title: String, val text: String, val acts: List<Act>)

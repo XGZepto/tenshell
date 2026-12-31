@@ -16,7 +16,7 @@ import dev.tenshell.kit.Slide
 import dev.tenshell.ui.Look
 import kotlin.math.abs
 
-/** What stands over the foot of the screen while one types: the words, a letter's accents, Chinese, the Sym page. */
+/** The panel at the bottom of the screen while typing: word predictions, accents, Chinese or the Sym page. */
 class Board(context: Context, private val t: Typist) : View(context) {
     private enum class What { NONE, WORDS, ACCENTS, CHINESE, SYM }
     private class Skin(val ground: Int, val typed: Int, val rest: Int, val better: Int, val key: Int, val function: Int, val pressed: Int, val rule: Int, val sign: Int, val letter: Int, val accent: Int)
@@ -29,13 +29,13 @@ class Board(context: Context, private val t: Typist) : View(context) {
     private var signs = emptyList<String>(); private var sign = 0
     private var picks = emptyList<Pinyin.Pick>(); private var pick = 0
     private var page = 1; private var key: Char? = null
-    /** All the Chinese there is, in rows of five. */
+    /** True while the full list of Chinese choices is open, in rows of five. */
     var tray = false; private set
     private var trayAt = 0f
 
     val slide = Slide { invalidate(); moved() }
     var moved: () -> Unit = {}
-    /** The tray was opened or closed. */
+    /** Called when that list is opened or closed. */
     var grown: () -> Unit = {}
 
     private val fill = Paint(); private val word = Look.text(32f, Look.regular, 0, Paint.Align.CENTER); private val large = Look.text(38.4f, Look.regular, 0, Paint.Align.CENTER); private val small = Look.text(28.4f, Look.regular, 0)
@@ -43,7 +43,7 @@ class Board(context: Context, private val t: Typist) : View(context) {
 
     fun restyle() { skin = if (Look.colors(context).bright) bright else dark; invalidate() }
 
-    /** Takes over what there is to show; how tall that is. What was there last stays to be seen as it goes. */
+    /** Updates the content and returns its height. The old content stays visible while the panel slides away. */
     fun look(): Int {
         val now = when { t.page > 0 -> What.SYM; t.accents.isNotEmpty() -> What.ACCENTS; t.composing.isNotEmpty() && t.picks.isNotEmpty() -> What.CHINESE; t.words.isNotEmpty() -> What.WORDS; else -> What.NONE }
         if (now != What.CHINESE) { tray = false; trayAt = 0f }
@@ -78,7 +78,7 @@ class Board(context: Context, private val t: Typist) : View(context) {
             val x = n * 240f; val on = n == down || chosen && n == lit
             if (on) lit(c, x, 1f, 240f, ROW - 1f)
             word.color = if (on) -1 else if (n == lit && better) skin.better else if (s == typed) skin.typed else skin.rest
-            // A long word is drawn narrower before any of it is left out.
+            // A long word is narrowed before it is cut off.
             val wide = word.measureText(s); word.textScaleX = (224f / wide).coerceIn(.72f, 1f)
             c.drawText(TextUtils.ellipsize(s, word, 226f, TextUtils.TruncateAt.START).toString(), x + 120f, 61f, word); word.textScaleX = 1f
         }
@@ -126,9 +126,9 @@ class Board(context: Context, private val t: Typist) : View(context) {
     }
     private fun edge(i: Int) = if (i == 0) 0f else if (i == 10) W else 67f + (i - 1) * 73f
 
-    // ---- the finger
+    // ---- Touch
 
-    /** The cell under it. */
+    /** The pressed cell. */
     private var down = -1
         set(n) { if (field != n) { field = n; invalidate() } }
     private var y0 = 0f; private var from = 0f; private var rolling = false
@@ -178,14 +178,14 @@ class Board(context: Context, private val t: Typist) : View(context) {
     }
 }
 
-/** In the screen's top right corner, over the status bar, while Shift or Alt counts for the next letter, or for all of them; and the language, as it changes. */
+/** An indicator at the top right over the status bar. Shows Shift or Alt once or locked, and a new language. */
 class Mark(context: Context) : View(context) {
     var shift = Hold.OFF; var alt = Hold.OFF; var language = ""
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val name = Look.text(18f, Look.semibold, -1, Paint.Align.CENTER)
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { setShadowLayer(26f, 0f, 9f, 0x66000000) }
     private val square = android.graphics.RectF(0f, 0f, 40f, 40f)
     private val arrow = outline(30f, 27f); private val low = outline(25f, 22f)
-    /** An arrow's outline, three wide: its foot and the inside of it. */
+    /** A 3 px arrow outline, made of an outer and an inner shape. */
     private fun outline(foot: Float, inner: Float) = android.graphics.Path().apply {
         fillType = android.graphics.Path.FillType.EVEN_ODD
         moveTo(20.5f, 6.8f); lineTo(30.4f, 20f); lineTo(25f, 20f); lineTo(25f, foot); lineTo(16f, foot); lineTo(16f, 20f); lineTo(10.6f, 20f); close()

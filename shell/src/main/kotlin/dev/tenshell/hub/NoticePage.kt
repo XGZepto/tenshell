@@ -15,7 +15,7 @@ import dev.tenshell.kit.Type
 import dev.tenshell.ui.Look
 import java.util.Date
 
-/** What an app had to say, whole, with what it offers to do about it. */
+/** The full text of an app notification, with its actions. */
 class NoticePage(context: Context, private val n: StatusBarNotification, private val head: String, private val gone: () -> Unit) : ListPage(context) {
     override val name = AppTalk.label(context, n.packageName)
     override val searches get() = false

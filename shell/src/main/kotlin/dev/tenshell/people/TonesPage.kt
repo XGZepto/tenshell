@@ -15,7 +15,7 @@ import dev.tenshell.kit.Row
 import dev.tenshell.kit.Type
 import dev.tenshell.ui.Look
 
-/** The phone's ring tones. One pressed is heard and chosen. [now]: null the phone's own, "" none. */
+/** The phone's ring tones. Pressing one plays and selects it. [now] is null for the default, "" for none. */
 class TonesPage(context: Context, private var now: String?, private val got: (String?) -> Unit) : ListPage(context) {
     override val name = "Ring Tone"
     override val searches get() = false

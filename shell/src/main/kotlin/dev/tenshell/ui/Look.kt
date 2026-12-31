@@ -16,12 +16,12 @@ import dev.tenshell.R
 import java.io.File
 
 /**
- * Colours, type and pictures. A picture or typeface placed in [ORIGINALS] stands in for ours:
+ * Colors, fonts and images. An image or font placed in [ORIGINALS] replaces ours:
  * icons/NAME.png (white on clear), apps/PACKAGE.png, fonts/NAME.ttf, wallpaper.png.
  */
 object Look {
     const val ORIGINALS = "/system_ext/media/tenshell"
-    /** Android's font scale at BlackBerry's 8 points. */
+    /** Android's font scale that matches BlackBerry's 8 point size. */
     private const val NORMAL = 1.3f
     const val ACCENT = 0xFF0092CC.toInt()
     const val FOCUS = 0xFF087099.toInt()
@@ -33,12 +33,12 @@ object Look {
     lateinit var lightItalic: Typeface; private set
     lateinit var italic: Typeface; private set
     var wallpaper: Bitmap? = null; private set
-    /** The lock screen's time: BlackBerry has a typeface for it alone. */
+    /** The lock screen clock font, which BlackBerry uses only there. */
     lateinit var clock: TextPaint; private set
     private var narrow = false; private var tall = 1f
     private var ready = false
 
-    /** The phone's Font Size: 1 at BlackBerry's 8 points, 0.625 to 2.25 for its 5 to 18. */
+    /** The Font Size setting: 1 at BlackBerry's 8 points, 0.625 to 2.25 for its 5 to 18. */
     var scale = 1f; private set
 
     fun load(context: Context) {
@@ -59,7 +59,7 @@ object Look {
         tall = android.graphics.Rect().let { clock.getTextBounds("0", 0, 1, it); it.height() / 100f }
     }
 
-    /** A time whose figures are [high] px tall and begin at [x]; gives where they end. The colon stands in their middle. */
+    /** Draws a time with digits [high] px tall from [x] and returns the end x. The colon is centered. */
     fun time(c: Canvas, t: String, x: Float, base: Float, high: Float): Float {
         clock.textSize = high / tall
         val b = android.graphics.Rect(); clock.getTextBounds(t, 0, 1, b); var at = x - b.left
@@ -67,17 +67,17 @@ object Look {
         return at
     }
 
-    /** Type that follows the Font Size. */
+    /** A text paint that follows the Font Size. */
     fun words(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) = text(size * scale, face, color, align)
 
     fun text(size: Float, face: Typeface, color: Int, align: Paint.Align = Paint.Align.LEFT) =
         TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { textSize = size; typeface = face; this.color = color; textAlign = align; hinting = Paint.HINTING_OFF; isLinearText = true }
 
-    /** The line under a title: from the deep accent at the left to the accent. */
+    /** The line under a title, a gradient from dark accent to accent. */
     fun line(c: Canvas, y0: Float, y1: Float, wide: Float = 720f) = c.drawRect(0f, y0, wide, y1, under)
     private val under = Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 720f, 0f, FOCUS, ACCENT, android.graphics.Shader.TileMode.CLAMP) }
 
-    /** Android's own wallpaper is ours too: it is what shows before home stands, and behind some apps. */
+    /** Sets the Android wallpaper too. It shows before the home screen loads and behind some apps. */
     fun paper(context: Context) = Thread {
         val file = File("$ORIGINALS/wallpaper.png"); val now = file.lastModified(); val kept = context.getSharedPreferences("look", 0)
         if (kept.getLong("paper", -1) == now) return@Thread
@@ -96,7 +96,7 @@ object Look {
     private val ink = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val box = RectF()
 
-    /** An icon in a square of [size] about (x, y), in one colour. */
+    /** Draws a one color icon of [size] centered at (x, y). */
     fun icon(c: Canvas, of: String, x: Float, y: Float, size: Float, color: Int, alpha: Float = 1f) {
         val name = NEAR[of] ?: of
         val original = originals.getOrPut(name) { picture("icons/" + name.removeSuffix("-fill")) }
@@ -114,19 +114,19 @@ object Look {
         c.drawPath(path, ink); c.restore()
     }
 
-    /** An action's icon about (x, y), as large as BB10 has them on the Classic: its drawings at eight tenths. */
+    /** Draws an action icon at (x, y) at the BlackBerry 10 Classic size, 0.8 of the original image. */
     fun mark(c: Canvas, name: String, x: Float, y: Float, color: Int, alpha: Float = 1f) {
         val original = originals.getOrPut("mark/$name") { picture("marks/" + name.removeSuffix("-fill").removeSuffix("-bold")) } ?: return icon(c, name, x, y, 58f, color, alpha)
         ink.color = Color.BLACK; ink.alpha = (alpha * 255).toInt(); ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
         val w = original.width * .4f; val h = original.height * .4f; box.set(x - w, y - h, x + w, y + h); c.drawBitmap(original, null, box, ink); ink.colorFilter = null
     }
-    /** A switch's icon in Quick Settings, where BB10 has them at their full size. */
+    /** Draws a Quick Settings icon, full size as in BlackBerry 10. */
     fun tile(c: Canvas, name: String, x: Float, y: Float, color: Int, part: Float = 1f) {
         val original = originals.getOrPut("mark/$name") { picture("marks/$name") } ?: return icon(c, name, x, y, 64f * part, color)
         ink.color = Color.BLACK; ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
         val w = original.width * part / 2; box.set(x - w, y - w, x + w, y + w); c.drawBitmap(original, null, box, ink); ink.colorFilter = null
     }
-    /** The nearest of our own icons where BB10 has one of its own for the action. */
+    /** Our closest icon for each BlackBerry 10 action icon name. */
     private val NEAR = mapOf("corner-select" to "list-checks", "qs-settings" to "gear-fill", "qs-mobile" to "cell-tower", "qs-wifi" to "wifi-high", "qs-flashlight" to "lightbulb-fill", "qs-alarm" to "alarm-fill", "qs-notifications" to "bell-fill",
         "qs-bluetooth" to "bluetooth", "qs-saving" to "battery-vertical-full-fill", "qs-monitor" to "chart-line-up", "qs-brightness" to "sun-fill", "qs-airplane" to "airplane-tilt-fill", "qs-nfc" to "contactless-payment", "qs-hotspot" to "broadcast", "qs-location" to "map-pin-fill",
         "restore" to "arrow-counter-clockwise", "rearrange" to "arrows-down-up", "prior-read" to "envelope-open", "prior-unread" to "envelope-simple", "prior-delete" to "trash", "by-sender" to "magnifying-glass", "flag-off" to "flag", "rank-up" to "star", "rank-down" to "star-fill",
@@ -134,14 +134,14 @@ object Look {
         "bcc-add" to "user-plus", "bcc-remove" to "minus", "importance" to "exclamation-mark-bold", "previous" to "caret-up", "next" to "caret-down", "favourite-add" to "star", "favourite-remove" to "star-fill", "voicemail-add" to "voicemail",
         "clear" to "trash", "cancel" to "prohibit", "mail-accounts" to "at", "picture-add" to "image", "picture-remove" to "trash")
 
-    /** A shape that is only its alpha, in one colour. */
+    /** Draws an alpha mask bitmap in one color. */
     fun glyph(c: Canvas, b: Bitmap, x: Float, y: Float, size: Float, color: Int) {
         ink.color = Color.BLACK; ink.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
         box.set(x - size / 2, y - size / 2, x + size / 2, y + size / 2); c.drawBitmap(b, null, box, ink); ink.colorFilter = null
     }
 
     private val star = Paint(Paint.ANTI_ALIAS_FLAG)
-    /** BB10's red star: something new. */
+    /** The BlackBerry 10 red star for new items. */
     fun spark(c: Canvas, x: Float, y: Float, r: Float) {
         star.color = 0xFFE8302F.toInt(); c.drawCircle(x, y, r, star); star.color = Color.WHITE
         for (i in 0 until 5) { c.save(); c.rotate(i * 72f, x, y); c.drawRect(x - r * .1f, y - r * .67f, x + r * .1f, y, star); c.restore() }
@@ -156,7 +156,7 @@ object Look {
 
     class Colors(val surface: Int, val chrome: Int, val text: Int, val second: Int, val rule: Int, val bandRule: Int, val scroll: Int, val pressed: Int) { val bright get() = Color.blue(surface) > 128 }
     private val BRIGHT = Colors(-1, 0xFFF0F0F0.toInt(), 0xFF262626.toInt(), 0xFF646464.toInt(), 0xFFE6E6E6.toInt(), 0xFFCCCCCC.toInt(), 0x24000000, 0xFFDCEEF6.toInt())
-    /** A contact's page is a shade darker than a list. */
+    /** Colors for a contact page, slightly darker than a list in the light theme. */
     fun soft(c: Colors) = if (c.bright) Colors(0xFFFAFAFA.toInt(), c.chrome, c.text, c.second, 0xFFE1E1E1.toInt(), 0xFFC2C2C2.toInt(), c.scroll, c.pressed) else c
     private val DARK = Colors(0xFF000000.toInt(), 0xFF282828.toInt(), 0xFFFAFAFA.toInt(), 0xFF969696.toInt(), 0xFF262626.toInt(), 0xFF3C3C3C.toInt(), 0x24FFFFFF, 0xFF0B2A38.toInt())
 }

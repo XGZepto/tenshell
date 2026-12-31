@@ -14,7 +14,7 @@ import dev.tenshell.ui.Look
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** BB10's ring about the cursor: a press on either half steps a letter, a drag takes the cursor along, its foot has the menu. */
+/** BlackBerry 10 cursor ring. Tap a side to move one letter, drag to move the cursor, tap below for the menu. */
 class Ring(context: Context) : View(context) {
     private var field: Field? = null
     private val shown = Glide { invalidate() }; private val arrows = Glide { invalidate() }; private val x = Glide { invalidate() }
@@ -29,7 +29,7 @@ class Ring(context: Context) : View(context) {
         if (shown.to != 1f) { shown.go(1f, 120f, ease = Swipe::outQuad); arrows.set(0f); arrows.go(1f, 120f, 285) }
         linger()
     }
-    /** Gone at once: something is typed, or it was left alone. */
+    /** Hides the ring at once, for example on typing or after a timeout. */
     fun go() { if (shown.to == 0f) return; removeCallbacks(leave); field = null; shown.set(0f); arrows.set(0f); dragging = false; pressed = false }
     private fun linger() { removeCallbacks(leave); postDelayed(leave, 1700) }
 
@@ -39,12 +39,12 @@ class Ring(context: Context) : View(context) {
         val r = (if (pressed && !dragging) 93f else 82.5f + 14.5f * s) - 1.5f; val cx = x.at; val hot = dragging
         val layer = if (s < 1f) c.saveLayerAlpha(0f, 0f, 720f, 720f, (255 * s).toInt()) else c.save()
         val bright = Look.colors(context).bright
-        // In the dark the line is pale and glows a little outward.
+        // The dark theme has a light ring with a faint outer glow.
         if (!bright) { rim.shader = RadialGradient(cx, y, r + 14, intArrayOf(0, 0, 0x1EFFFFFF, 0), floatArrayOf(0f, r / (r + 14), (r + 4) / (r + 14), 1f), Shader.TileMode.CLAMP); c.drawCircle(cx, y, r + 14, rim) }
         rim.shader = RadialGradient(cx, y, r, if (bright) intArrayOf(0, 0x05000000, 0x1F000000) else intArrayOf(0, 0x05FFFFFF, 0x14FFFFFF), floatArrayOf(.55f, .8f, 1f), Shader.TileMode.CLAMP); c.drawCircle(cx, y, r, rim)
         fill.color = if (hot) Look.ACCENT else if (bright) 0xFF646464.toInt() else 0xFF5F5F5F.toInt(); path.rewind(); path.addRoundRect(cx - 29.5f, y + r - 1, cx + 29.5f, y + r + 37, floatArrayOf(0f, 0f, 0f, 0f, 17f, 17f, 17f, 17f), Path.Direction.CW); c.drawPath(path, fill)
         fill.color = Color.WHITE; for (i in 0..2) c.drawRect(cx - 11.5f, y + r + 9.5f + i * 6, cx + 11.5f, y + r + 12.5f + i * 6, fill)
-        // A pale line just inside the dark one.
+        // A light line inside the dark ring.
         if (bright) { line.strokeWidth = 2f; line.color = 0x99FFFFFF.toInt(); c.drawCircle(cx, y, r - 2.5f, line) }
         line.strokeWidth = if (hot) 5f else 3f; line.color = if (hot) Look.ACCENT else if (bright) 0xFF333333.toInt() else 0xFFE3E3E3.toInt(); c.drawCircle(cx, y, if (hot) r - 1 else r, line)
         if (side != 0) { line.strokeWidth = 8f; line.color = 0xA80092CC.toInt(); val i = r - 7.5f; c.drawArc(cx - i, y - i, cx + i, y + i, if (side > 0) -70f else 110f, 140f, false, line) }

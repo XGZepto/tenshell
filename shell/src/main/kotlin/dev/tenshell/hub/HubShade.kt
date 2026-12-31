@@ -10,13 +10,13 @@ import android.view.View
 import dev.tenshell.home.HomeActivity
 import dev.tenshell.system.Swipe
 
-/** The Hub's darkness, between it and home. */
+/** The dark layer between the Hub and the home screen. */
 class HubShade(context: Context) : View(context) {
     private var dim = 0f
     private var on = false; private var at = 0L
     private val fill = Paint(); private val shadow = Paint()
     fun dim(to: Float) { if (dim != to) { dim = to; invalidate() } }
-    /** While home is held off it the Hub stands in the shade: at its sides most, a little at its foot. */
+    /** Shades the Hub while the home screen is shifted aside, most at the sides and a little at the bottom. */
     fun shade(yes: Boolean) { if (on != yes) { on = yes; at = System.nanoTime() / 1_000_000; invalidate() } }
 
     override fun onDraw(c: Canvas) {

@@ -12,7 +12,7 @@ import android.telephony.PhoneNumberUtils
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
-/** Who has a number. */
+/** Finds the contact for a phone number. */
 object People {
     class One(val id: Long, val name: String, val face: Bitmap?, val dear: Boolean, val kind: String)
     private val known = ConcurrentHashMap<String, Any>()

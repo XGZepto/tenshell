@@ -1,5 +1,5 @@
 <resources>
-    <!-- Square cards, buttons rounded by 4 px, as in BlackBerry 10. -->
+    <!-- Square cards and buttons with 4 px corners, as in BlackBerry 10. -->
     <dimen name="abc_dialog_corner_radius_material">0dp</dimen>
     <dimen name="battery_hints_chip_corner_radius">0dp</dimen>
     <dimen name="battery_tips_card_corner_radius_normal">0dp</dimen>

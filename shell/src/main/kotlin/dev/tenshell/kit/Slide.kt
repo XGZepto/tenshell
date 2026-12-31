@@ -5,8 +5,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /**
- * The keyboard's own move: 250 ms, eased both ways as a sine. It is told when it began, not only how far to go, so
- * that the word bar in its window and the page over it in another are at the same place in every frame.
+ * The keyboard animation, 250 ms with sine easing. It takes a start time so that the word bar
+ * and the page, in different windows, are at the same position in every frame.
  */
 class Slide(private val moved: () -> Unit) : Choreographer.FrameCallback {
     var at = 0f; private set
@@ -17,7 +17,7 @@ class Slide(private val moved: () -> Unit) : Choreographer.FrameCallback {
     fun set(x: Float) { stop(); to = x; from = x; if (at != x) { at = x; moved() } }
     private fun stop() { moving = false; Choreographer.getInstance().removeFrameCallback(this) }
 
-    /** To [x], from where it will be at [start] (uptime, ms). */
+    /** Animates to [x], starting at [start] (uptime, ms). */
     fun go(x: Float, start: Long) {
         if (x == to) return
         from = place(start); to = x; since = start
@@ -33,9 +33,9 @@ class Slide(private val moved: () -> Unit) : Choreographer.FrameCallback {
 
     companion object {
         const val MS = 250f
-        /** From the keyboard to the field: how tall it will be, and when it begins to. And back, when a page lets go of it. */
+        /** Private IME command with the keyboard's height and animation start time. Also sent back when a page hides it. */
         const val BOARD = "dev.tenshell.board"
-        /** Enough for the word to reach the other window before the frame it is for. */
+        /** Lead time in ms so the other window gets the message before the first frame. */
         const val AHEAD = 14L
     }
 }

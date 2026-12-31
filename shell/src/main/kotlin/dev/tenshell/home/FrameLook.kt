@@ -10,10 +10,10 @@ import android.text.TextUtils
 import dev.tenshell.ui.Look
 import kotlin.math.roundToInt
 
-/** An Active Frame as the Classic draws it: its place, its picture, its name strip. */
+/** Size and drawing of an Active Frame on the Classic: picture and name strip. */
 object FrameLook {
     const val WIDE = 310f; const val HIGH = 255f; const val FOOT = 44f; const val PITCH = 273f
-    /** The status bar band of an app's picture, left out. */
+    /** Height of the status bar area cut off the app's picture. */
     const val BAR = 40f
     private const val INK = 0xFF262626.toInt()
 
@@ -37,7 +37,7 @@ object FrameLook {
             image.alpha = a(alpha); c.drawBitmap(b, src, box, image)
         } else {
             fill.color = Color.BLACK; fill.alpha = a(alpha); c.drawRect(box, fill)
-            // After a restart Android has no picture of it: its icon stands for it.
+            // Android has no picture of an app after a restart, so its icon is shown.
             f.icon?.takeIf { f.taskId >= 0 }?.let { i -> val x = box.centerX(); val y = box.centerY(); image.alpha = a(alpha); box.set(x - 45f, y - 45f, x + 45f, y + 45f); c.drawBitmap(i, null, box, image); box.set(r.left, r.top, r.right, r.bottom - FOOT) }
         }
         if (lit) { fill.color = Look.FOCUS; fill.alpha = a(alpha * .2f); c.drawRect(box, fill) }

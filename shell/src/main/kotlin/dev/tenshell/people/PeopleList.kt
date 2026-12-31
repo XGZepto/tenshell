@@ -14,7 +14,7 @@ import dev.tenshell.phone.Dial
 import dev.tenshell.phone.PhonePage
 import dev.tenshell.ui.Look
 
-/** People under their letters; letters typed look for them. */
+/** Contacts in alphabetical sections. Typing letters searches them. */
 abstract class PeopleList(context: Context) : ListPage(context) {
     protected val book = Book.of(context)
     override val empty get() = if (book.read) "No contacts" else ""
@@ -25,9 +25,9 @@ abstract class PeopleList(context: Context) : ListPage(context) {
     override fun searched(words: String) { changedWords(); list() }
     protected open fun changedWords() {}
 
-    /** Who is in this list at all. */
+    /** Filters which contacts are listed. */
     protected open fun who(p: Person) = true
-    /** Before the first letter. */
+    /** Rows before the first contact. */
     protected open fun head(): List<Row> = emptyList()
     protected abstract fun rowsOf(p: Person, hit: IntRange?): List<Row>
 
@@ -44,7 +44,7 @@ abstract class PeopleList(context: Context) : ListPage(context) {
         show(out)
     }
 
-    /** Any letter starts the search. */
+    /** Typing a letter or digit starts the search. */
     override fun letter(code: Int, e: KeyEvent): Boolean {
         val ch = e.unicodeChar.toChar()
         if (choosing || code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_SPACE || !ch.isLetterOrDigit()) return super.letter(code, e)
@@ -55,7 +55,7 @@ abstract class PeopleList(context: Context) : ListPage(context) {
     protected fun away(l: List<Person>) = pages.dialog.ask("Delete", if (l.size == 1) "Delete ${l[0].name}?" else "Delete ${l.size} contacts?", Act("Cancel") {}, Act("Delete") { for (p in l) fold("p${p.id}") {}; book.delete(l.map { it.id }) })
 }
 
-/** One contact to pick. */
+/** Picks one contact. */
 class ChoosePage(context: Context, override val name: String = "Choose Contact", private val fit: (Person) -> Boolean = { p -> p.numbers.any { it.speaks } }, private val new: (() -> Unit)? = null, private val stays: Boolean = false, private val got: (Person) -> Unit) : PeopleList(context) {
     init { foot.set { start = Foot.Start.BACK; onStart = { pages.back() }; main = Act("Search", "magnifying-glass") { search(true) } } }
     override fun who(p: Person) = fit(p)
@@ -63,7 +63,7 @@ class ChoosePage(context: Context, override val name: String = "Choose Contact",
     override fun rowsOf(p: Person, hit: IntRange?) = listOf(PersonRow(book, p, ticks = false, hit = hit, held = { emptyList() }) { if (!stays) pages.pop(); got(p) })
 }
 
-/** The Phone's own tab of them: a tap opens the row in place. */
+/** The Phone app's contacts tab. A tap expands the row. */
 class PeoplePane(context: Context) : PeopleList(context) {
     private val phone get() = host as PhonePage
     private val speed: (String) -> Unit = { phone.put(it) }

@@ -23,7 +23,7 @@ import dev.tenshell.system.ShellService
 import dev.tenshell.system.TAG
 import java.io.File
 
-/** What the apps announce. Messages among it are written down as conversations. */
+/** Listens to app notifications. Messages among them are saved as conversations. */
 class Notices : NotificationListenerService() {
     override fun onListenerConnected() { live = this; Desk.work.execute { try { activeNotifications?.forEach { note(it, true) } } catch (e: RuntimeException) { Log.w(TAG, "notices", e) }; news() } }
     override fun onListenerDisconnected() { live = null }
@@ -37,14 +37,14 @@ class Notices : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(n: StatusBarNotification, ranking: RankingMap, reason: Int) = Desk.work.execute {
-        // Read in the app: read here too. Taken away by us: known already.
+        // A notification dismissed in the app marks the conversation read. Our own dismissals already did.
         if (reason != REASON_LISTENER_CANCEL) talkOf(n)?.let { Store.of(this).fresh(it, 0) }
         news(); mainExecutor.execute { ShellService.preview?.gone(n.key) }
     }
 
     private fun news() { changed.toList().forEach { it() }; mainExecutor.execute { ShellService.cover?.notes(); ShellService.reminder?.look() } }
 
-    /** Writes a message down; true when it brought something new. */
+    /** Saves a message and returns true if it was new. */
     private fun note(n: StatusBarNotification, old: Boolean): Boolean {
         val id = talkOf(n) ?: return false
         val x = n.notification.extras; val store = Store.of(this); val mail = n.notification.category == Notification.CATEGORY_EMAIL
@@ -75,7 +75,7 @@ class Notices : NotificationListenerService() {
 
     private fun draw(i: Icon): Bitmap? = try { i.loadDrawable(this)?.let { d -> Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888).also { b -> d.setBounds(0, 0, 144, 144); d.draw(Canvas(b)) } } } catch (e: Exception) { null }
 
-    /** The app lets us see its picture only while the notification stands. */
+    /** The app's picture can only be read while the notification exists, so a copy is saved. */
     private fun keep(uri: Uri, id: String, time: Long): String? = try {
         val f = File(File(filesDir, "pictures").apply { mkdirs() }, "${id.hashCode()}-$time")
         if (!f.exists()) contentResolver.openInputStream(uri)?.use { i -> f.outputStream().use { i.copyTo(it) } }
@@ -87,22 +87,22 @@ class Notices : NotificationListenerService() {
         val changed = HashSet<() -> Unit>()
 
         private fun all(): List<StatusBarNotification> = try { live?.activeNotifications?.toList() } catch (e: RuntimeException) { null } ?: emptyList()
-        /** An app's word, not a heading over several or a sign that something runs. */
+        /** A real notification, not a group summary or an ongoing status. */
         fun plain(n: StatusBarNotification) = n.notification.channelId != Lamp.CHANNEL && !n.isOngoing && n.notification.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_FOREGROUND_SERVICE) == 0 && n.packageName != "com.android.systemui" && !dull(n)
-        /** Android's own notes about itself. */
+        /** Android's own system notices. */
         private fun dull(n: StatusBarNotification) = n.packageName == "android" && n.notification.category in setOf(null, Notification.CATEGORY_SYSTEM, Notification.CATEGORY_STATUS)
         fun active() = all().filter(::plain)
-        /** What goes on: a download, the way, a timer. */
+        /** Ongoing items, such as a download, navigation or a timer. */
         fun going() = all().filter { (it.isOngoing || it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && it.packageName != "android" && (it.packageName != "com.android.systemui" || "screen_record" in it.notification.channelId.orEmpty()) && it.packageName != "dev.tenshell" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && it.notification.category !in setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT) && !it.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && !isDue(it) }
-        /** An alarm that rings, an event that begins: these ask to be answered. */
+        /** A ringing alarm or a starting event, which needs a response. */
         fun isDue(n: StatusBarNotification) = n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && (n.packageName in clocks && importance(n) >= 4) || n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && when (n.notification.category) {
             Notification.CATEGORY_ALARM -> n.notification.fullScreenIntent != null || n.notification.actions.orEmpty().any { a -> a.title?.toString()?.lowercase()?.let { "dismiss" in it || "stop" in it } == true } && importance(n) >= 4
             Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT -> n.packageName !in clocks && !n.isOngoing && importance(n) >= 3
             else -> n.packageName in calendars && !n.isOngoing && importance(n) >= 3
         }
-        /** Not every calendar says that it speaks of an event. */
+        /** Not every calendar app marks its notifications as events. */
         private val calendars by lazy { live?.packageManager?.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
-        /** A clock also says that an alarm is near, or put off: that is for the Hub. */
+        /** Clock apps also announce upcoming and snoozed alarms. Those only go to the Hub. */
         private val clocks by lazy { live?.packageManager?.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
         fun due() = all().filter(::isDue)
         private fun importance(n: StatusBarNotification) = Ranking().let { r -> if (live?.currentRanking?.getRanking(n.key, r) == true) r.importance else 0 }
@@ -121,7 +121,7 @@ class Notices : NotificationListenerService() {
             return null
         }
 
-        /** The conversation a notification belongs to; none if it is no message. */
+        /** The conversation a notification belongs to, or null if it is not a message. */
         fun talkOf(n: StatusBarNotification): String? {
             val x = n.notification.extras; val c = n.notification.category
             if (!plain(n) || n.packageName == "dev.tenshell") return null
@@ -137,7 +137,7 @@ class Notices : NotificationListenerService() {
 
         fun forTalk(id: String) = active().filter { talkOf(it) == id }.maxByOrNull { it.postTime }
 
-        /** A code to type in somewhere else. */
+        /** A verification code that can be typed somewhere else. */
         fun codeIn(text: String): String? {
             if (!Regex("(?i)\\b(code|otp|pin|passcode|verification|verify|password|one[- ]time|2fa|token)\\b|验证码|驗證碼|代码|kod|c[oó]digo|codice").containsMatchIn(text)) return null
             return Regex("(?<![\\d+$€£.,/-])(\\d{3}[- ]\\d{3}|\\d{4,8}|[A-Z0-9]{2,}-[A-Z0-9]{4,8})(?![\\d%/]|[.,]\\d)").findAll(text).map { it.value }.firstOrNull { v -> v.any(Char::isDigit) }?.let { v -> if (v.matches(Regex("\\d{3}[- ]\\d{3}"))) v.filter(Char::isDigit) else v.substringAfter('-') }
@@ -147,7 +147,7 @@ class Notices : NotificationListenerService() {
 
         fun fire(c: Context, p: PendingIntent?, fill: Intent? = null): Boolean = try { p?.send(c, 0, fill, null, null, null, Go.plain()); p != null } catch (e: PendingIntent.CanceledException) { false }
 
-        /** The app's own buttons, but for the reply. */
+        /** The app's own notification actions, except reply. */
         fun acts(c: Context, n: StatusBarNotification): List<Act> = n.notification.actions.orEmpty().filter { it.remoteInputs.isNullOrEmpty() && !it.title.isNullOrBlank() }.map { a ->
             Act(a.title.toString(), iconFor(a)) { fire(c, a.actionIntent) }
         }

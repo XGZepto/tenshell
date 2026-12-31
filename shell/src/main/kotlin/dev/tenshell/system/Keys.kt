@@ -18,15 +18,14 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * The BlackBerry key opens the menu of the app in front; held, the assistant. Apps that know a menu
- * key get it; for the rest see [AppMenu]. In a process of its own: every key passes here,
- * and none may wait for home to draw.
+ * The BlackBerry key opens the app's menu, and holding it opens the assistant. Apps that handle the
+ * menu key get it, others use [AppMenu]. It runs in its own process so keys never wait for home.
  */
 class Keys : AccessibilityService() {
-    // Only an accessibility service may put the screen to sleep, or press the keys of Android's PIN pad.
+    // Only an accessibility service can lock the screen or press the keys of Android's PIN pad.
     private val asked = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { when (i.action) { LOCK -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN); Intent.ACTION_SCREEN_OFF, Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> menu.close(); PAD -> i.getParcelableExtra("to", android.os.Messenger::class.java)?.let { pad.look(it) }; else -> { band = i.getBooleanExtra("up", false); Log.i(TAG, "band $band") } } } }
     private val pad by lazy { PadKeys(this) }
-    /** A message stands over the app: the key goes to it. */
+    /** True while a shell overlay over the app takes the BlackBerry key. */
     private var band = false; private var mine = false
     override fun onServiceConnected() { pad; registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP); addAction(PAD); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS) }, RECEIVER_NOT_EXPORTED) }
     override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; pad.close(); menu.end(); return false }
@@ -34,13 +33,13 @@ class Keys : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val guard by lazy { getSystemService(KeyguardManager::class.java) }
     private val menu by lazy { AppMenu(this) }
-    /** Held: the assistant, as BlackBerry's mute key has it. Whichever Android has been given. */
+    /** Holding the key starts Android's default assistant, like BlackBerry's mute key. */
     private val hold = Runnable { if (!guard.isKeyguardLocked) { menu.close(); todo = null; Log.i(TAG, "assistant"); getSystemService(SearchManager::class.java).launchAssist(Bundle()) } }
     private var todo: (() -> Unit)? = null; private var taken = false; private var its = false
-    /** An app with Android's old bar was given the key first, and nothing came of it. */
+    /** For apps with an action bar, runs our menu action if the key opened no window. */
     private val late = Runnable { val t = todo; todo = null; if (windows.size <= stood) t?.invoke() }
     private var stood = 0
-    /** Keys that went down on our menu come up on it. */
+    /** Keys pressed down in our menu, so their release is consumed too. */
     private val down = HashSet<Int>()
 
     override fun onKeyEvent(e: KeyEvent): Boolean {
@@ -70,7 +69,7 @@ class Keys : AccessibilityService() {
         return taken
     }
 
-    /** The page in front, unless it knows the key itself: ours do. A dialog has no menu. */
+    /** The page in front, or null for our own apps, SystemUI and dialogs. */
     private fun app(): AccessibilityNodeInfo? {
         val root = rootInActiveWindow ?: return null
         if (root.packageName == packageName || root.packageName == "com.android.systemui") return null

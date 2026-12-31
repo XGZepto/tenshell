@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""look.py NAMES OUT: BlackBerry 10's blue and greys for every colour Android's palette has a name for.
+"""look.py NAMES OUT: writes the TenShell colours for the Android colour palette.
 
-NAMES is `aapt2 dump resources` of the phone's framework-res.apk. OUT is the values file of the overlay.
+NAMES is the output of `aapt2 dump resources` for framework-res.apk from the phone.
+OUT is the values file of the overlay.
 """
 import re, sys
 
@@ -16,7 +17,7 @@ RAMPS = {
 }
 RAMPS['accent3'] = RAMPS['accent1']; RAMPS['neutral2'] = RAMPS['neutral1']
 
-# Name: light, dark. The longest name that begins the colour's wins.
+# Each name gives the light and dark colors. The longest matching name prefix wins.
 ROLES = {
     'primary': (BLUE, BLUE), 'primary_dim': (DEEP, DEEP), 'primary_container': ('CCE9F5', DEEP), 'inverse_primary': (BLUE, BLUE),
     'primary_fixed': ('CCE9F5',) * 2, 'primary_fixed_dim': ('99D3EB',) * 2, 'on_primary_fixed': ('053A4E',) * 2, 'on_primary_fixed_variant': (DEEP,) * 2,
@@ -52,7 +53,7 @@ def colour(name):
     role = max((r for r in ROLES if n == r or n.startswith(r + '_')), key=len, default=None)
     return role and ROLES[role][dark]
 
-# What older apps still take by name.
+# Color names that older apps still use.
 OLD = {'material_deep_teal_200': BLUE, 'material_deep_teal_500': BLUE, 'accent_material_light': BLUE, 'accent_material_dark': BLUE}
 
 def main(names, out):
@@ -60,11 +61,11 @@ def main(names, out):
     lines, left = [], []
     for n in all_:
         c = OLD.get(n) or (colour(n[7:]) if n.startswith('system_') else None)
-        # The ones without light or dark point at those that have it.
+        # Names without a light or dark variant point to those that have one.
         if n.startswith('system_') and re.search(r'_(fixed\w*|disabled)$', n) and not re.search(r'_\d+$', n) and n + '_light' in all_: continue
         if c: lines.append(f'    <color name="{n}">#{c}</color>')
         elif n.startswith('system_'): left.append(n)
     open(out, 'w').write('<!-- Made by tools/look.py. -->\n<resources>\n' + '\n'.join(lines) + '\n</resources>\n')
-    print(len(lines), 'colours; left as they are:', ' '.join(left))
+    print(len(lines), 'colours written. Unchanged:', ' '.join(left))
 
 if __name__ == '__main__': main(*sys.argv[1:])

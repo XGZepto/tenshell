@@ -12,11 +12,11 @@ import dev.tenshell.kit.Glide
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 
-/** BB10's card that asks for a folder's name, white in both themes. */
+/** BlackBerry 10's folder name dialog, white in both themes. */
 class NameCard(context: Context) : FrameLayout(context) {
     var up = false; private set
     private var title = ""; private var yes = ""; private var done: (String?) -> Unit = {}
-    private var lit = -1; private var pressed = -1        // 0 Cancel, 1 the other, 2 the cross
+    private var lit = -1; private var pressed = -1        // 0 is Cancel, 1 is the confirm button, 2 is the clear cross.
     private val shown: Glide = Glide { show() }
     private fun show() { field.alpha = shown.at; invalidate() }
     private val field: Field = Field(context, "", 28f) { invalidate() }.apply {
@@ -33,7 +33,7 @@ class NameCard(context: Context) : FrameLayout(context) {
         addView(field, LayoutParams(500, 56).apply { leftMargin = 89; topMargin = TOP + 133 })
     }
 
-    /** [done] gets the name, or null when it was called off. */
+    /** [done] receives the name, or null if cancelled. */
     fun ask(title: String, yes: String, name: String, done: (String?) -> Unit) {
         this.title = title; this.yes = yes; this.done = done; up = true; lit = -1; pressed = -1; visibility = VISIBLE
         field.restyle(); field.setTextColor(0xFF323232.toInt()); field.fill(name); field.requestFocus()

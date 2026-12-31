@@ -48,10 +48,10 @@ import dev.tenshell.ui.Look
 import java.util.Date
 import kotlin.math.roundToInt
 
-/** Where the pages of people are opened from: they come over whatever page one is on, as cards. */
+/** Opens contact pages as cards over the current page. */
 object Cards {
     fun view(pages: Pages, id: Long) = pages.push(CardPage(pages.context, id))
-    /** A number or an address that is nobody's yet: whose it is, or a new contact. */
+    /** A number or address with no contact: add it to one or create one. */
     fun add(pages: Pages, number: String, name: String = "", mail: Boolean = false) {
         val new = Given(name = name, numbers = if (mail) emptyList() else listOf(number to Phone.TYPE_MOBILE), mails = if (mail) listOf(number to Email.TYPE_HOME) else emptyList())
         pages.push(ChoosePage(pages.context, "Add to Contact", { true }, new = { pages.swap(EditPage(pages.context, null, new)) }) { p -> pages.push(EditPage(pages.context, p.id, new)) })
@@ -64,7 +64,7 @@ object Cards {
     }
 }
 
-/** Someone's page: their picture, all there is to reach them by, and what went between you. */
+/** A contact's page with the picture, all contact details and recent activity. */
 class CardPage(context: Context, private var id: Long) : ListPage(context) {
     override val name get() = card?.name.orEmpty()
     override val searches get() = false
@@ -75,7 +75,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     private var face: Bitmap? = null; private var faceOf: Uri? = null
     private var tab = DETAILS
     private var tall = 0
-    /** How much of the picture shows: gone over the Activity, whole when it is pressed. */
+    /** The visible picture height. Hidden on the Activity tab and full when pressed. */
     private val photo = Glide(TALL) { show(rows) }
     override val top get() = BAR + photo.at + 90f
     private val again: () -> Unit = { load() }
@@ -103,7 +103,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     private fun links() = card?.let { pages.push(LinksPage(context, it.id)) }
     private fun dear() { val c = card ?: return; book.person(id)?.let { book.dear(it, !c.dear) }; card = Card(c.id, c.key, c.name, !c.dear, c.picture, c.ring, c.raws, c.facts); invalidate() }
 
-    // ---- what there is
+    // ---- Details
 
     private fun details(): List<Row> {
         val c = card ?: return emptyList(); val out = ArrayList<List<Row>>()
@@ -114,7 +114,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
         out += speaks.map { f -> DetailRow("text${f.id}", "chat-circle-text-fill", GOLD, People.nice(f.value), "Text ${f.kind}", held = copies(f)) { text(f.value) } }
         out += (n - speaks.toSet()).map { f -> DetailRow("fax${f.id}", "phone", 0, People.nice(f.value), f.kind, held = copies(f)) { Notices.copy(context, f.value); pages.toast.say("Copied") } }
         out += c.of(Email.CONTENT_ITEM_TYPE).distinctBy { it.value.lowercase() }.map { f -> DetailRow("mail${f.id}", "envelope-simple-fill", GOLD, f.value, "Email ${f.kind}", held = copies(f)) { mail(f.value) } }
-        // What other apps can do with them: a message or a call in theirs.
+        // Actions from other apps, such as messaging or calling in that app.
         val apps = c.facts.filter { it.mime.startsWith("vnd.android.cursor.item/vnd.") && !it.mime.contains("com.google.android.apps.tachyon") && it.v[3]?.isNotBlank() == true }.mapNotNull { f -> val i = Intent(Intent.ACTION_VIEW).setDataAndType(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, f.id), f.mime); context.packageManager.resolveActivity(i, 0)?.let { Triple(f, i, it.activityInfo.packageName) } }
         for ((app, l) in apps.groupBy { it.third }) out += l.map { (f, i) -> DetailRow("app${f.id}", "chats-fill", GOLD, f.v[3]!!, AppTalk.label(context, app), glyph = Glyphs.of(context, app)) { start(i) } }
         out += c.of(Im.CONTENT_ITEM_TYPE).map { f -> DetailRow("im${f.id}", "chats", 0, f.value, f.kind, held = copies(f)) { Notices.copy(context, f.value); pages.toast.say("Copied") } }
@@ -126,9 +126,9 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     }
     private fun next(d: java.time.LocalDate): Long { val now = java.time.LocalDate.now(); var x = try { d.withYear(now.year) } catch (e: Exception) { d }; if (x < now) x = x.plusYears(1); return x.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }
     private fun icon(f: Fact) = when (f.v[2]?.toIntOrNull()) { Phone.TYPE_WORK, Phone.TYPE_COMPANY_MAIN, Phone.TYPE_WORK_MOBILE -> "buildings-fill"; Phone.TYPE_HOME -> "house-fill"; Phone.TYPE_MOBILE -> "device-mobile"; else -> "phone-fill" }
-    /** The number one is called at first. */
+    /** Sets the default number. */
     private fun main(f: Fact, c: Card) = Act("Use as Default Number", "check", on = c.of(Phone.CONTENT_ITEM_TYPE).firstOrNull() !== f) { Desk.work.execute { context.contentResolver.update(android.content.ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, f.id), android.content.ContentValues().apply { put("is_super_primary", 1); put("is_primary", 1) }, null, null) } }
-    /** With the mailbox here, or whatever else writes letters. */
+    /** Writes mail with the app's mailbox, or with another mail app. */
     private fun mail(at: String) = Desk.work.execute { val own = dev.tenshell.mail.Letters.of(context).boxes().isNotEmpty(); post { if (own) pages.push(dev.tenshell.mail.WritePage(context, null, to = listOf(dev.tenshell.mail.Whose("", at)))) else start(Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", at, null))) } }
     private fun start(i: Intent) { try { context.startActivity(i, Go.plain()) } catch (e: Exception) { pages.toast.say("No app for this") } }
     private fun text(n: String) = Desk.work.execute { val t = SmsTalk.to(context, listOf(n)); post { pages.push(TalkPage(context, t)) } }
@@ -146,7 +146,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
         post { pages.menu.open(Held("Add to Group", name, l.map { g -> Act(g.name, if (id in g.members) "check" else "users", on = id !in g.members) { Desk.work.execute { Crowds.join(context, g.name, id) } } } + Act("New Group", "plus") { pages.push(GroupEdit(context, null, listOf(id))) }), emptyList()) }
     }
 
-    // ---- the picture and the two sides
+    // ---- Picture and tabs
 
     override fun bar(c: Canvas) {
         val h = BAR + photo.at; val bright = colors.bright; val k = card
@@ -157,7 +157,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
             if (f != null) Type.face(c, f, 0f, 0f, W, h) else Type.figure(c, 0f, (h - 720f) / 2 + 10f, 720f, bright, ground = if (bright) 0xFFD5D5D5.toInt() else 0xFF141414.toInt())
             if (at == On.HEAD && headAt == PHOTO) { fill.color = 0x80087099.toInt(); c.drawRect(0f, 0f, W, h, fill) }
             shade.shader = LinearGradient(0f, h - 228f, 0f, h, 0, 0xA8000000.toInt(), Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, h, shade)
-            // The clock is read on it.
+            // Darkens the top so the clock stays readable.
             shade.shader = LinearGradient(0f, 0f, 0f, 60f, 0x90000000.toInt(), 0, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, W, 60f, shade)
             if (k != null) {
                 val under = listOf(k.company, k.job).filter { it.isNotBlank() }
@@ -213,7 +213,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     }
     override fun back(): Boolean { if (photo.to > TALL) { photo.go(TALL, 300f); return true }; return super.back() }
 
-    /** One thing that went between you. */
+    /** One activity entry. */
     private inner class ActivityRow(private val p: Past) : Row(p.key, (98f * Type.k).roundToInt().toFloat()) {
         override fun open() { if (p.kept != null) Desk.work.execute { val t = AppTalk(context, p.kept); post { if (t.mail) t.letter() else pages.push(TalkPage(context, t)) } } else if (p.number != null && p.text) this@CardPage.text(p.number) else pages.push(CallPage(context, this@CardPage.name, p.number.orEmpty())) }
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
@@ -229,7 +229,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     private companion object { const val DETAILS = 0; const val ACTIVITY = 1; const val TALL = 150f; const val WIDE = 440f; const val PHOTO = 0; const val STAR = 1; const val SIDES = 2; const val GOLD = 0xFFF0C010.toInt() }
 }
 
-/** What went between you and someone: texts, calls, and what their apps told of. */
+/** Past activity with a person: texts, calls and app messages. */
 class Past(val key: String, val icon: String, val ink: Int, val words: String, val at: Long, val number: String? = null, val text: Boolean = false, val kept: Store.Kept? = null, val glyph: Bitmap? = null) {
     companion object {
         fun of(c: Context, card: Card): List<Past> {
@@ -243,7 +243,7 @@ class Past(val key: String, val icon: String, val ink: Int, val words: String, v
     }
 }
 
-/** A way to reach someone over what it is. */
+/** A contact method with its type shown under it. */
 class DetailRow(key: String, private val icon: String, private val ink: Int, override val name: String, override val about: String, private val glyph: Bitmap? = null, private val held: () -> List<Act> = { emptyList() }, private val go: () -> Unit) : Row(key, (87f * Type.k).roundToInt().toFloat()) {
     override fun open() = go()
     override fun acts() = held()
@@ -256,13 +256,13 @@ class DetailRow(key: String, private val icon: String, private val ink: Int, ove
     }
     companion object { val sub = Look.words(30f, Look.regular, 0) }
 }
-/** The grey between one kind and the next. */
+/** A grey gap between kinds of details. */
 class Between(key: String) : Row(key, 16f) {
     override val lights get() = false
     override val stays get() = false
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { l.paint.color = if (l.colors.bright) 0xFFD6D6D6.toInt() else 0xFF1E1E1E.toInt(); c.drawRect(0f, y, 720f, y + tall, l.paint) }
 }
-/** An address on its lines. */
+/** A postal address on several lines. */
 class PlaceRow(key: String, override val name: String, private val place: String, private val held: () -> List<Act>, private val lines: List<String> = place.split('\n').filter { it.isNotBlank() }, private val go: () -> Unit) : Row(key, ((64f + 40f * lines.size + 24f) * Type.k).roundToInt().toFloat()) {
     override val about get() = lines.joinToString(", ")
     override fun open() = go()
@@ -274,7 +274,7 @@ class PlaceRow(key: String, override val name: String, private val place: String
         for ((n, s) in lines.withIndex()) { val t = Look.short(s, DetailRow.sub, 600f); c.drawText(t, 0, t.length, 102f, y + (97f + 40f * n) * k, DetailRow.sub) }
     }
 }
-/** Words that run on. */
+/** A note that wraps over lines. */
 class NoteRow(key: String, override val name: String, private val words: String, private val laid: StaticLayout = StaticLayout.Builder.obtain(words, 0, words.length, ink, 688).setIncludePad(false).build(), private val held: () -> List<Act>) : Row(key, 64f * Type.k + laid.height + 14f) {
     override val about get() = words
     override fun acts() = held()
@@ -285,7 +285,7 @@ class NoteRow(key: String, override val name: String, private val words: String,
     private companion object { val ink = Look.words(30f, Look.regular, 0) }
 }
 
-/** The parts of someone from several places: taken apart, or one more put to them. */
+/** The linked accounts of a contact, to unlink them or link another. */
 class LinksPage(context: Context, private val id: Long) : ListPage(context) {
     override val name = "Links"
     override val searches get() = false

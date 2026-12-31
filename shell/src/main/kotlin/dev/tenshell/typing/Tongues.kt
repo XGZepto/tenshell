@@ -10,7 +10,10 @@ import dev.tenshell.kit.Glide
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 
-/** BB10's list of the languages, while Alt is held and Enter goes through them. White in both themes, as its dialogs. A tap takes one; beside them, none: [chosen] is told -1. */
+/**
+ * BlackBerry 10's language list, shown while Alt is held and Enter cycles. White in both themes. A tap
+ * picks one. A tap outside calls [chosen] with -1.
+ */
 class Tongues(context: Context, private val chosen: (Int) -> Unit) : View(context) {
     private var names = listOf<String>(); private var lit = 0
     private val shown: Glide = Glide { faded() }
@@ -23,7 +26,7 @@ class Tongues(context: Context, private val chosen: (Int) -> Unit) : View(contex
     fun show(names: List<String>, lit: Int) { this.names = names; this.lit = lit; if (shown.to != 1f) shown.go(1f, 200f, 50); invalidate() }
     fun leave() { if (shown.to != 0f) shown.go(0f, 170f, ease = Swipe::outQuad) }
 
-    /** From the moment it is asked for, not from when it is first seen. */
+    /** True as soon as the list is asked for, before it is visible. */
     val up get() = shown.to != 0f
 
     private fun row(e: MotionEvent): Int { val y = e.y - (720f - names.size * ROW) / 2; return if (e.x in 50f..670f && y >= 0 && y < names.size * ROW) (y / ROW).toInt() else -1 }

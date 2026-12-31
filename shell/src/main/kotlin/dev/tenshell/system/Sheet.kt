@@ -27,20 +27,20 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Quick Settings: comes down behind the finger, its last row first, and lies over the app or home. */
+/** Quick Settings. It slides down with the finger, bottom row first, over the app or home. */
 class Sheet(context: Context, private val status: Status) : View(context), Drawn {
     private val window: Overlay
-    /** Where the sheet's foot is, 0 to [FOOT]. */
+    /** The position of the sheet's bottom edge, 0 to [FOOT]. */
     private var foot = 0f
         set(v) { field = v; if (visibility != VISIBLE && v > 0f) visibility = VISIBLE; invalidate() }
     var open = false; private set
     private var page = 0f
     private var slide: ValueAnimator? = null
     private var turn: ValueAnimator? = null
-    private var lit = -1          // cell: tile * 2, + 1 for its name
+    private var lit = -1          // Focused cell, tile * 2, plus 1 for the name area.
     private var down = -1
 
-    /** Brightness is out: the rows under its button go down one, then the slider comes up between them. */
+    /** True when the brightness slider is open. Rows below move down and the slider appears in the gap. */
     private var dims = false
     private val rowsDown = Glide { invalidate() }
     private val shade = Glide { invalidate() }
@@ -65,19 +65,19 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
 
     fun close() { slide?.cancel(); window.close() }
 
-    // ---- the finger
+    // ---- Touch
 
     private var caught = 0f
-    /** The finger, on its way down from the top edge at [y]. Nothing shows for its first 100 px. */
+    /** Follows a finger pulling down from the top, at [y]. Nothing shows for the first 100 px. */
     override fun pull(y: Float) { slide?.cancel(); if (foot == 0f) fresh(); foot = (y - 100f).coerceIn(0f, FOOT) }
     private fun fresh() { page = 0f; lit = -1; dims = false; keyed = false; gripped = false; removeCallbacks(undim); rowsDown.set(0f); shade.set(0f) }
-    /** Any pull that brought it out opens it, unless the finger was going back; [v] in px a ms. */
+    /** Opens the sheet unless the finger was moving back up. [v] is in px/ms. */
     override fun letGo(v: Float) { if (foot > 0f && v > -0.3f) show(v) else hide(v) }
     fun toggle() { if (open) hide(0f) else { fresh(); show(0f) } }
 
     private fun show(v: Float) {
         open = true; window.keys = true; status.read()
-        // 0 for a slow pull, 1 for a flick.
+        // 0 is a slow pull and 1 is a flick.
         val quick = ((abs(v) - 0.5f) / 1.5f).coerceIn(0f, 1f)
         val from = foot; val past = FOOT + (0.02f + 0.02f * quick) * (FOOT - from)
         if (from >= FOOT) return
@@ -151,7 +151,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
         return true
     }
 
-    /** One pace, 1.8 px a ms, however far it has to go. */
+    /** Turns to page [p] at a constant 1.8 px/ms. */
     private fun turnTo(p: Int) {
         turn?.cancel()
         turn = ValueAnimator.ofFloat(page, p.toFloat()).apply {
@@ -177,12 +177,12 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
 
     private val hold = Runnable { val t = tiles.getOrNull(down / 2)?.takeIf { down >= 0 } ?: return@Runnable; down = -1; way = 4; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); t.page(); invalidate() }
 
-    // ---- brightness
+    // ---- Brightness
 
-    /** The row its button is in, while its page is the one shown. */
+    /** The row of the brightness button, or -1 if the slider is closed or on another page. */
     private fun dimRow(): Int { if (rowsDown.at == 0f && !dims) return -1; val n = tiles.indexOfFirst { it.id == "brightness" }; return if (n < 0 || n / PER != page.roundToInt()) -1 else n % PER / 2 }
     private fun sliderY(row: Int = dimRow()) = 100f + minOf(row + 1, 3) * 110f + 44f
-    /** How far a row has moved for the slider: those below it down, or from the last row all of them up. */
+    /** Row offset for the slider. Rows below move down, or all rows move up if the button is in the last row. */
     private fun room(row: Int, dimmer: Int) = 110f * rowsDown.at * if (dimmer == 3) -1 else if (row > dimmer) 1 else 0
     private fun knob() = KNOB0 + KNOBWAY * if (held >= 0f) held else status.brightness
 
@@ -199,7 +199,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
     }
     private fun dim(to: Float) { held = to; status.brightness = to; invalidate() }
 
-    // ---- the keys
+    // ---- Keys
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
@@ -224,7 +224,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
                     code == KeyEvent.KEYCODE_DPAD_DOWN -> if (lit + 4 <= minOf(last, first + PER * 2 - 1)) lit + 4 else if (page.roundToInt() + 1 < pages && lit + 4 >= first + PER * 2) { turnTo(page.roundToInt() + 1); minOf(last, lit + 4).let { if (tiles[it / 2].single) it / 2 * 2 else it } } else lit
                     else -> {
                         val step = if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
-                        // A tile that is one button takes one step.
+                        // A single-button tile counts as one step.
                         val one = tiles[lit / 2].single
                         var to = if (one) lit / 2 * 2 + if (step > 0) 2 else -1 else lit + step
                         val edge = if (step > 0) lit % 4 >= (if (one) 2 else 3) else lit % 4 == 0
@@ -242,7 +242,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
         return true
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         val k = (foot / FOOT).coerceIn(0f, 1f)

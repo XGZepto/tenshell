@@ -1,2 +1,2 @@
-<!-- What the trackpad is on. Whole pages get it as well, so it is a frame alone. -->
+<!-- The trackpad focus indicator. A frame only, because it also surrounds whole pages. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"><stroke android:width="4px" android:color="#0092CC" /></shape>

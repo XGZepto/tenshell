@@ -28,7 +28,7 @@ import dev.tenshell.texts.Files
 import dev.tenshell.ui.Look
 import java.io.File
 
-/** Files that go with messages. */
+/** Files attached to messages. */
 object Attached {
     fun of(c: Context, u: Uri): Bit {
         val type = c.contentResolver.getType(u) ?: "application/octet-stream"
@@ -46,7 +46,7 @@ object Attached {
         if (b.picture) { pages.push(PicturePage(c, b.at)); return }
         try { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(b.at, b.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), Go.plain()) } catch (e: Exception) { pages.toast.say("Nothing here opens this file") }
     }
-    /** Into the phone's own pictures, films or downloads. */
+    /** Saves the file to the phone's Pictures, Movies or Downloads folder. */
     fun save(pages: Pages, b: Bit) = Desk.work.execute {
         val c = pages.context
         val ok = try {
@@ -57,7 +57,7 @@ object Attached {
         } catch (e: Exception) { false }
         pages.post { pages.toast.say(if (ok) "Saved" else "Not saved") }
     }
-    /** One lent to us only for now is copied; what stays readable is not. */
+    /** Copies a file we only have temporary access to. Files with lasting access are not copied. */
     fun keep(c: Context, u: Uri): Uri? {
         if (u.authority == MediaStore.AUTHORITY || u.authority == "mms" || u.authority == "dev.tenshell.files") return u
         return try {
@@ -66,11 +66,11 @@ object Attached {
             c.contentResolver.openInputStream(u)!!.use { i -> f.outputStream().use { i.copyTo(it) } }; Files.uri(f)
         } catch (e: Exception) { null }
     }
-    /** A new file of ours that other apps may write or read. */
+    /** A new file in our own storage that other apps may write or read. */
     fun fresh(c: Context, name: String) = File(File(c.filesDir, "attached").apply { mkdirs() }, name)
 }
 
-/** BB10's "Attach": of which kind. */
+/** BlackBerry 10's "Attach" page, where you pick the kind of file. */
 class AttachPage(context: Context, private val from: Page, private val got: (Uri) -> Unit) : ListPage(context) {
     override val name = "Attach"
     override val searches get() = false
@@ -93,7 +93,7 @@ class AttachPage(context: Context, private val from: Page, private val got: (Uri
     }
 }
 
-/** The camera, for one picture that comes back here. */
+/** Opens the camera to take one picture and returns it. */
 object Shots {
     fun take(c: Context, got: (Uri) -> Unit) {
         val f = Attached.fresh(c, "Photo ${android.text.format.DateFormat.format("yyyy-MM-dd kk.mm.ss", System.currentTimeMillis())}.jpg"); f.createNewFile(); val u = Files.uri(f)
@@ -101,7 +101,7 @@ object Shots {
     }
 }
 
-/** The phone's pictures or films, four to a line under their month; the albums lie at the side. */
+/** The phone's pictures or videos, four per row under month headings, with albums at the side. */
 class PicturesPage(context: Context, private val film: Boolean, private val got: (Uri) -> Unit) : ListPage(context) {
     private class Shot(val id: Long, val at: Uri, val time: Long, val album: String, val long: Long)
     private var all = listOf<Shot>(); private var album: String? = null

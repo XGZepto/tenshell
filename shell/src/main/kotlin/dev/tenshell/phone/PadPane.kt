@@ -31,7 +31,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** The dial pad: what is typed on top, who has such a number under it, twelve keys, Call. The keyboard types here too. */
+/** The dial pad: the typed number, matching contacts, twelve keys and Call. The keyboard works here too. */
 class PadPane(context: Context) : Page(context) {
     private val phone get() = host as PhonePage
     private val typed = Typed()
@@ -43,7 +43,7 @@ class PadPane(context: Context) : Page(context) {
     private val drop = Glide { invalidate() }
     private val scroll = Scroll()
 
-    // Places: 0-11 the keys, then these; from MATCH on the people found.
+    // Positions 0-11 are the number keys, then the other buttons. MATCH onward are the matching contacts.
     private var pressed = -1; private var lit = -1; private var held = false
     private val washes = HashMap<Int, Glide>(); private val swells = HashMap<Int, Glide>()
 
@@ -58,7 +58,7 @@ class PadPane(context: Context) : Page(context) {
     private fun look() {
         hits = if (typed.empty) emptyList() else find(book.all, typed, People::nice)
         scroll.end = max(0f, minOf(hits.size, 20) * row - (FOOT - BAND)); scroll.to(0f)
-        // Letters that are no number can only be a name: who it may be is all there is to see.
+        // Letters can only be a name, so the matching contacts are opened.
         opened = if (typed.name && chosen.isEmpty()) hits.isNotEmpty() else opened && hits.isNotEmpty()
         if (lit >= MATCH) lit = if (hits.isEmpty()) -1 else MATCH
         invalidate()
@@ -68,7 +68,7 @@ class PadPane(context: Context) : Page(context) {
     private fun add(s: String) { chosen = ""; typed.add(s); check(); look() }
     private fun erase() { chosen = ""; typed.back(); look() }
     fun clear() { chosen = ""; typed.clear(); look() }
-    /** Codes that act by being written. */
+    /** Codes that run as soon as they are typed. */
     private fun check() {
         if (typed.number == "*#06#") { clear(); val l = Dial.imei(context); pages.dialog.ask("IMEI", l.joinToString("\n").ifEmpty { "None" }, Act("OK") {}) }
         else if (typed.number.startsWith("*#*#") && typed.number.endsWith("#*#*")) { val n = typed.number; clear(); Dial.call(context, n) }
@@ -77,11 +77,11 @@ class PadPane(context: Context) : Page(context) {
     private fun dial() {
         if (typed.name) { hits.firstOrNull()?.let(::choose); return }
         if (typed.number.isNotEmpty()) { Dial.call(context, typed.number); clear(); return }
-        // Nothing typed: the last number called, to look at first.
+        // With nothing typed, fill in the last number called.
         Desk.work.execute { val n = try { Calls.read(context, 200).firstOrNull { it.type == CallLog.Calls.OUTGOING_TYPE && it.number.isNotEmpty() }?.number } catch (e: Exception) { null }; if (n != null) post { fill(n) } }
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     private fun y(n: Int) = KEYS + (n / 3) * KEY
 
@@ -89,7 +89,7 @@ class PadPane(context: Context) : Page(context) {
         val bright = colors.bright; val ink = colors.text
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
         for (n in 0..11) key(c, n, ink)
-        // Call, and back over the last one.
+        // The Call and backspace buttons.
         fill.color = Dial.GREEN; c.drawRect(16f, CALL, 468f, CALL + 85f, fill); wash(c, CALLKEY, 16f, CALL, 468f, CALL + 85f)
         c.save(); val s = swell(CALLKEY); c.scale(s, s, 80f, CALL + 42f)
         Look.icon(c, "phone-fill", 79f, CALL + 39f, 60f, Color.WHITE); c.drawText("Call", 112f, CALL + 66f, call); c.restore()
@@ -115,7 +115,7 @@ class PadPane(context: Context) : Page(context) {
         val words = if (typed.name) typed.keyed else if (typed.number.isEmpty()) "Enter Number" else People.nice(typed.number)
         val p = if (some) number else slant
         p.color = if (on) Color.WHITE else if (bright) 0xFF9A9A9A.toInt() else 0xFF5C5C5C.toInt()
-        // A long number is smaller, then loses its beginning.
+        // A long number is drawn smaller, then cut at the start.
         val room = end - 18f - if (hits.isNotEmpty()) 84f else 18f; p.textSize = if (some) 50f else 47f
         val wide = p.measureText(words); if (wide > room) p.textSize = max(28f, p.textSize * room / wide)
         c.drawText(android.text.TextUtils.ellipsize(words, p, room, android.text.TextUtils.TruncateAt.START).toString(), 18f, 129f, p)
@@ -144,7 +144,7 @@ class PadPane(context: Context) : Page(context) {
         c.restore()
     }
 
-    /** Who it may be, come down over the keys. */
+    /** Matching contacts drop down over the keys. */
     private fun people(c: Canvas) {
         val tall = FOOT - BAND
         c.save(); c.clipRect(0f, BAND, W, BAND + tall * drop.at); fill.color = colors.surface; c.drawRect(0f, BAND, W, FOOT, fill)
@@ -168,7 +168,7 @@ class PadPane(context: Context) : Page(context) {
     private fun down(n: Int) { if (n in 0..BACK) { washes.getOrPut(n) { Glide { invalidate() } }.go(1f, 150f, ease = Glide::outQuart); swells.getOrPut(n) { Glide { invalidate() } }.go(1f, 300f) }; invalidate() }
     private fun up(n: Int) { washes[n]?.go(0f, 333f, wait = 50, ease = { it * it * it }); swells[n]?.go(0f, 300f); invalidate() }
 
-    // ---- the finger
+    // ---- Touch
 
     private var at0 = 0L; private var y0 = 0f; private var last = 0f; private var moved = false
     private val speed = android.view.VelocityTracker.obtain()
@@ -187,7 +187,7 @@ class PadPane(context: Context) : Page(context) {
             MotionEvent.ACTION_DOWN -> {
                 speed.clear(); speed.addMovement(e); at0 = SystemClock.uptimeMillis(); y0 = e.y; last = e.y; moved = false; held = false; lit = -1; scroll.grab()
                 pressed = placeOf(e.x, e.y); down(pressed); sound(pressed)
-                // A digit is there as the key goes down.
+                // A digit is added as soon as its key is pressed.
                 if (pressed in 0..11) add(DIGITS[pressed].toString()) else if (pressed == BACK) erase()
                 postDelayed(hold, 500)
             }
@@ -228,7 +228,7 @@ class PadPane(context: Context) : Page(context) {
         try { (tone ?: ToneGenerator(AudioManager.STREAM_DTMF, 80).also { tone = it }).startTone(TONES[n], 120) } catch (e: RuntimeException) {}
     }
 
-    // ---- keys and trackpad
+    // ---- Keys and trackpad
 
     private fun paste() = context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty().filter { it in "0123456789+*#" }
     override fun acts(): List<Act> {
@@ -239,7 +239,7 @@ class PadPane(context: Context) : Page(context) {
     }
     override fun back(): Boolean { if (opened && !typed.name) opened = false else if (!typed.empty) clear() else return false; return true }
 
-    /** A key of the keyboard: a digit, or a letter that has one printed on it, or only a letter. */
+    /** True for a digit, or for any letter. */
     fun takes(e: KeyEvent) = !e.isCtrlPressed && (e.getUnicodeChar(0).toChar().isLetter() || e.unicodeChar.toChar().let { !it.isLetter() && it in "0123456789*#+" })
     fun typed(e: KeyEvent): Boolean {
         if (!takes(e)) return false
@@ -271,7 +271,7 @@ class PadPane(context: Context) : Page(context) {
         val n = lit
         lit = when {
             opened -> { val m = n - MATCH; when { n < MATCH -> if (down) MATCH else n; down -> MATCH + minOf(minOf(hits.size, 20) - 1, m + 1); left || right -> n; m > 0 -> n - 1; else -> FIELD } }
-            // From the field down one is among who was found.
+            // Moving down from the number field goes to the matching contacts.
             n < 0 -> if (hits.isNotEmpty() && down) { opened = true; MATCH } else if (down) 0 else if (left || right) 4 else FIELD
             n in 0..11 -> if (left) if (n % 3 > 0) n - 1 else n else if (right) if (n % 3 < 2) n + 1 else n else if (down) if (n < 9) n + 3 else if (n == 11) BACK else CALLKEY else if (n > 2) n - 3 else if (n == 2 && !typed.name) ADD else FIELD
             n == CALLKEY -> if (right) BACK else if (down) { foot.enter(); -1 } else if (left) n else 9

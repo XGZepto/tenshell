@@ -1,5 +1,5 @@
 <resources>
-    <!-- The dark theme's blue stays BlackBerry's own, its ground black, its bars the dark grey of the title bar. -->
+    <!-- The dark theme keeps BlackBerry's blue, with a black background and dark grey bars like the title bar. -->
     <color name="accent_device_default_dark">#0092CC</color>
     <color name="background_device_default_dark">#000000</color>
     <color name="background_material_dark">#000000</color>

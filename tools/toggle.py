@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""toggle.py ROOT: BlackBerry 10's switch and slider as drawables, for Android's own (look) and for those of Settings (sizes).
+"""toggle.py ROOT: writes the switch and slider drawables for the look and sizes overlays.
 
-The switch is a pill of 96 x 56 px, its knob 44 px with a ring on it while off and a bar while on; the slider a line of
-4 px with a knob of 40 px. All sizes and colours were read off the Classic's screen.
+The switch is 96 x 56 px with a 44 px knob. The knob shows a ring when off and a bar when on.
+The slider is a 4 px line with a 40 px knob. Sizes and colours match the BlackBerry Classic.
 """
 import sys, pathlib
 NS = 'xmlns:android="http://schemas.android.com/apk/res/android"'
@@ -24,7 +24,7 @@ for m in ('look', 'sizes'):
 
 r = 'look/src/main/res'
 put(f'{r}/drawable/toggle_on.xml', shade('FF', 'FF').replace('#FF000000', '#007FB2', 1).replace('#FF000000', '#0092CC', 1)); put(f'{r}/drawable/toggle_off.xml', pic(96, 56, fill(PILL, '@color/toggle_off')))
-# The box pads the knob by 8 and the knob counts as 40 wide, so that it stands 6 px from either end and travels 40.
+# The 8 px padding and a knob width of 40 put the knob 6 px from each end, with 40 px of travel.
 put(f'{r}/drawable/switch_track_material.xml', f'<layer-list {NS} android:paddingMode="stack" android:paddingLeft="8px" android:paddingRight="8px">\n    <item><selector android:exitFadeDuration="250">\n        <item android:state_checked="true" android:drawable="@drawable/toggle_on" />\n        <item android:drawable="@drawable/toggle_off" />\n    </selector></item>\n</layer-list>')
 put(f'{r}/drawable/knob_on.xml', pic(44, 56, fill(disc(22, 28, 22), '#FFFFFF'), fill(bar(22, 28), '#087099'))); put(f'{r}/drawable/knob_off.xml', pic(44, 56, fill(disc(22, 28, 22), '#FFFFFF'), ring(22, 28) % '#989898'))
 put(f'{r}/drawable/switch_thumb_material_anim.xml', f'<layer-list {NS}>\n    <item android:left="-2px" android:right="-2px"><selector>\n        <item android:state_checked="true" android:drawable="@drawable/knob_on" />\n        <item android:drawable="@drawable/knob_off" />\n    </selector></item>\n</layer-list>')

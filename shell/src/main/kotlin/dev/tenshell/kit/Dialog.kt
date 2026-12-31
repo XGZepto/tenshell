@@ -14,7 +14,7 @@ import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 import kotlin.math.max
 
-/** BB10's card with a question, white in both themes. */
+/** BlackBerry 10 question dialog, white in both themes. */
 class Dialog(context: Context) : View(context) {
     private var title = ""; private var text: StaticLayout? = null
     private var acts = listOf<Act>(); private var lit = -1; private var pressed = -1
@@ -26,7 +26,7 @@ class Dialog(context: Context) : View(context) {
     private val body = Look.text(32f, Look.regular, 0xFF646464.toInt())
     private val button = Look.text(32f, Look.semibold, 0, Paint.Align.CENTER)
 
-    /** The last one is what is meant to be pressed. */
+    /** The last button is focused at first. With three buttons, the second one is. */
     fun ask(title: String, words: String, vararg acts: Act) {
         this.title = title; this.acts = acts.toList(); lit = if (acts.size == 3) 1 else acts.size - 1; pressed = -1
         text = if (words.isEmpty()) null else StaticLayout.Builder.obtain(words, 0, words.length, body, 570).setLineSpacing(0f, 1.05f).build()
@@ -35,7 +35,7 @@ class Dialog(context: Context) : View(context) {
     fun dismiss() { if (!up) return; up = false; shown.go(0f, 170f, ease = Swipe::outQuad) }
 
     private val tall get() = (text?.let { 95f + it.height + 34f } ?: 110f)
-    /** Three stand as BB10 has them: two side by side, and the way back under them. */
+    /** With three buttons, two are side by side and the third is below, as in BlackBerry 10. */
     private val rows get() = if (acts.size <= 2) 1 else acts.size - 1
     private val top get() = max(BAR_GAP, (720f - tall - rows * 82f) / 2 - 17f)
 
@@ -89,7 +89,7 @@ class Dialog(context: Context) : View(context) {
     private companion object { const val BAR_GAP = 64f }
 }
 
-/** A word in passing, in the middle of the screen. */
+/** A short message that disappears on its own. */
 class Toast(context: Context) : View(context) {
     private val p: TextPaint = Look.text(32f, Look.regular, Color.WHITE)
     private val name = Look.text(32f, Look.semibold, Look.ACCENT, Paint.Align.CENTER)
@@ -105,13 +105,13 @@ class Toast(context: Context) : View(context) {
         val t = StaticLayout.Builder.obtain(words, 0, words.length, p, 560).setAlignment(Layout.Alignment.ALIGN_CENTER).setMaxLines(3).build()
         text = t; shown.go(1f, 250f, ease = Swipe::outQuad); removeCallbacks(out); postDelayed(out, if (t.lineCount > 2) 3700 else 2800)
     }
-    /** Something done that can still be taken back; [last] comes when it no longer can. */
+    /** A message with an undo button. [last] runs when it closes without the button being pressed. */
     fun offer(words: String, a: Act, last: () -> Unit) {
         leave(); act = a; done = last; wide = name.measureText(a.name) + 48f
         text = StaticLayout.Builder.obtain(words, 0, words.length, p, 500).build()
         shown.go(1f, 250f, ease = Swipe::outQuad); removeCallbacks(out); postDelayed(out, 4000)
     }
-    /** At once, as the page goes. */
+    /** Closes the message now, for example when its page closes. */
     fun end() { removeCallbacks(out); leave() }
 
     override fun onDraw(c: Canvas) {

@@ -19,24 +19,23 @@ import android.view.View
 import dev.tenshell.ui.Look
 
 /**
- * BlackBerry's password page, and for a PIN the same with a number pad in the manner of its dial
- * pad, each figure beside the key that types it. What is typed is handed to Android's own pad,
- * which stays under it and does the asking; nothing is kept here.
+ * BlackBerry's password page. For a PIN it adds a number pad like the dial pad, showing the key for
+ * each digit. Input goes to Android's pad underneath, which checks it. The input is not stored.
  */
 class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit, private val emergency: () -> Unit) : View(context) {
-    /** How much of the page is there: 0 is the padlock on the dark wallpaper that the finger uncovers. */
+    /** Page opening progress. At 0 only the padlock on the dark wallpaper is shown. */
     var page = 0f
         set(v) { field = v; invalidate() }
 
-    /** Each key as it is and as it is with Alt: a PIN takes the figures without it. */
+    /** Each typed key, plain and with Alt. A PIN uses the digit without needing Alt. */
     private val typed = ArrayList<Pair<Char, Char>>()
     private var seen = false; private var last = 0L; private var lit = 0L; private var waiting = false
     private var shift = false; private var alt = false
-    /** The red band's words. */
+    /** The message in the red bar. */
     private var wrong: String? = null
     private var at = FIELD; private var pressed = -1; private var rolling = false
     private val figures get() = pad.kind != Pad.WORDS
-    /** The key that gives each figure, from the keyboard itself; a figure with a key of its own needs none. */
+    /** The letter key that types each digit, read from the keyboard layout. */
     private val hints = arrayOfNulls<String>(10)
     private var hinted = false
     private fun hint(map: KeyCharacterMap) {
@@ -48,18 +47,18 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
     }
     init { for (id in InputDevice.getDeviceIds()) InputDevice.getDevice(id)?.let { if (it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC && !it.isVirtual) hint(it.keyCharacterMap) } }
 
-    /** Twice refused in a row: the PIN may have another length by now, no longer a slip of the finger. */
+    /** Wrong six digit entries in a row. After two, six digits no longer send automatically. */
     private var slips = 0
-    /** The length of the PIN that opened it last, if it was six: then the sixth figure sends by itself, as with Android's own. */
+    /** Stores if the last correct PIN had six digits. Then the sixth digit sends it, as on Android. */
     private val kept = context.createDeviceProtectedStorageContext().getSharedPreferences("lock", 0)
     private var sent = 0
-    /** It was the right one. */
+    /** Called after the correct PIN or password. */
     fun done() { slips = 0; if (figures && sent > 0) kept.edit().putBoolean("six", sent == 6).apply(); sent = 0; typed.clear() }
     private var struck = -1; private var struckAt = 0L
 
     fun fresh() { pad.fresh(); typed.clear(); seen = false; wrong = null; waiting = false; at = FIELD; rolling = false; shift = false; alt = false; lit = System.currentTimeMillis(); invalidate() }
 
-    /** Android's word after the pad was asked. */
+    /** Callbacks for Android's answer from the PIN pad. */
     fun refused(word: String) { if (sent == 6 && ++slips >= 2) kept.edit().putBoolean("six", false).apply(); sent = 0; typed.clear(); waiting = false; wrong = word; lit = System.currentTimeMillis(); invalidate() }
     fun told(word: String?) { if (word != null || waiting.not() && wrong != null && typed.isEmpty()) { wrong = word ?: wrong; invalidate() } }
 
@@ -69,9 +68,9 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         pad.enter(typed.map { if (figures) it.second else it.first }.toCharArray()); typed.clear(); invalidate()
     }
 
-    // ---- keys
+    // ---- Keys
 
-    /** A key that types a figure, while a PIN is asked for: it opens the page from the clock and is the first one. */
+    /** True for a digit key during PIN entry. It opens the page from the lock screen and counts as input. */
     fun figure(code: Int, e: KeyEvent): Boolean = figures && e.repeatCount == 0 && !e.isAltPressed && e.isPrintingKey &&
         (e.keyCharacterMap.getNumber(code).isDigit() || e.keyCharacterMap.get(code, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON).toChar().isDigit())
 
@@ -93,7 +92,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
                 }
             }
             else -> {
-                // A key held a little long is one figure, not three.
+                // Ignore key repeat, so a long press types only once.
                 if (e.repeatCount > 0) return true
                 val map = e.keyCharacterMap; val meta = e.metaState
                 fun of(m: Int) = map.get(code, m).let { if (it and KeyCharacterMap.COMBINING_ACCENT != 0) 0 else it }
@@ -115,7 +114,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         typed += own to number; last = System.currentTimeMillis(); lit = last
         if (figures && pad.kind == Pad.FIGURES && typed.size == 6 && kept.getBoolean("six", false)) send()
     }
-    /** By the trackpad over the pad: three by four, the lowest row without its left. */
+    /** Moves trackpad focus over the 3 by 4 pad, which has no bottom left key. */
     private fun step(code: Int): Int {
         val n = at - ONE
         return when (code) {
@@ -125,7 +124,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
             else -> if (at == EYE) FIELD else if (at == OK) CANCEL else if (n >= 0 && n % 3 > 0 && n != 10) at - 1 else at
         }
     }
-    /** Each figure as it is typed, as on Android's own pad; silent where the phone's touch sounds are off. */
+    /** Plays the key click, as on Android's pad. It is silent if touch sounds are off. */
     private fun click() = playSoundEffect(SoundEffectConstants.CLICK)
     private fun erase() { click(); typed.removeLastOrNull(); last = 0; invalidate() }
     private val empty = Runnable { typed.clear(); invalidate() }
@@ -152,7 +151,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
             else -> -1
         }
         when (e.actionMasked) {
-            // A figure counts as the finger comes down, as on the dial pad.
+            // Digits register on touch down, as on the dial pad.
             MotionEvent.ACTION_DOWN -> { pressed = on; rolling = false; if (on >= ONE) { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); press(on); if (on == ONE + 11) postDelayed(empty, 500) } }
             MotionEvent.ACTION_MOVE -> if (on != pressed) { pressed = -1; removeCallbacks(empty) }
             MotionEvent.ACTION_UP -> { val p = pressed; pressed = -1; removeCallbacks(empty); if (p == on && p < ONE) press(p) }
@@ -161,7 +160,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         invalidate(); return true
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
@@ -178,7 +177,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         fill.shader = null; fill.color = Color.BLACK; fill.alpha = 117; box.set(0f, 0f, 720f, 720f)
         Look.wallpaper?.let { c.drawBitmap(it, null, box, fill) }
     }
-    /** What lies behind the words. */
+    /** Draws the page background. */
     fun ground(c: Canvas) { floor(c); c.drawRect(box, shade) }
 
     override fun onDraw(c: Canvas) {
@@ -190,14 +189,14 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
         if (rolls && at == HELP || pressed == HELP) { fill.color = Look.FOCUS; c.drawRect(524f, 46f, 712f, 94f, fill) }
         Look.icon(c, "phone-fill", 551f, 69.5f, 34f, 0xFFE60000.toInt()); c.drawText("Emergency", 701f, 78f, help)
         val w = wrong; var y = if (figures) BOX else 321f
-        // Over the pad there is no room for both: what was wrong stands in the title's place.
+        // With the number pad, the error message replaces the title.
         if (!figures || w == null) c.drawText(if (pad.kind == Pad.SIM) "Enter SIM card PIN" else if (figures) "Enter PIN" else "Enter device password", 40f, if (figures) 147f else 285f, title)
         if (w != null && figures) { fill.color = 0xFFFF0000.toInt(); c.drawRect(39f, 106f, 681f, 157f, fill); c.drawText(Look.short(w, band, 624f).toString(), 47f, 142f, band) }
         else if (w != null) { fill.color = 0xFFFF0000.toInt(); c.drawRect(39f, 321f, 681f, 372f, fill); c.drawText(Look.short(w, band, 624f).toString(), 47f, 357f, band); y = 380f }
         fill.color = 0xFF202020.toInt(); c.drawRect(39f, y, 681f, y + 56f, fill)
         line.strokeWidth = 2f; line.color = 0xFF009DDC.toInt()
         if (rolls && at == FIELD) c.drawRect(40f, y + 1f, 680f, y + 55f, line)
-        // The last key stands for a moment, the rest are dots.
+        // The last character shows briefly and the others show as dots.
         var x = 56f; val fresh = now - last < 1000
         for ((n, k) in typed.withIndex()) {
             if (x > 610f) break
@@ -250,6 +249,6 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
     }
 
     private companion object { const val FIELD = 0; const val EYE = 1; const val CANCEL = 2; const val OK = 3; const val HELP = 4
-        /** The pad's twelve, and its places. */
+        /** The first of the 12 pad keys, and the pad layout. */
         const val ONE = 10; const val BOX = 172f; const val GRID = 242f; const val ROW = 90f; const val CELL = 214f }
 }

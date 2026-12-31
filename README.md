@@ -1,79 +1,117 @@
 # TenShell
 
-A BlackBerry 10 style shell for the Zinwa Q25 on LineageOS 24 (Android 17): the lock screen, home with Active
-Frames, the Hub, Peek, quick settings, the status bar, the keyboard, and Phone, Messages, Contacts and Email.
+TenShell is an Android shell in the style of BlackBerry 10. It runs on the Zinwa Q25 with LineageOS 24 (Android 17).
 
-It is written from scratch in Kotlin, after how BlackBerry 10 looks and moves. **There are no BlackBerry files in this repository.** It comes with free
-icons and type, and works without anything from BlackBerry. If you have your own copy of the BlackBerry 10
-software, a script can put its icons, typeface and wallpapers on your phone; see [Original assets](#original-assets).
+It replaces these parts of Android:
 
-This is a hobby project, not connected with or endorsed by BlackBerry, Zinwa or LineageOS. BlackBerry is a
-trademark of BlackBerry Limited.
+- Lock screen, status bar, quick settings, volume and power menus
+- Home screen, with Active Frames, app pages and folders
+- Hub, with Peek and message previews
+- Keyboard, with word prediction in five languages
+- Phone, Messages, Contacts and Email
 
-## What you need
+TenShell is written in Kotlin and contains no BlackBerry files. It uses free icons and fonts. You can add the original
+BlackBerry icons, font and wallpapers from your own copy of BlackBerry 10. See [Original BlackBerry assets](#original-blackberry-assets).
 
-- A Zinwa Q25 with an unlocked bootloader, running the `Q25` build of LineageOS 24, **userdebug**, with USB
-  debugging and rooted debugging on (Settings > System > Developer options). It has only been tried on this phone:
-  sizes are fixed for its 720 x 720 screen, and the install script changes files on the system partitions.
-- Linux with `adb`, JDK 21 or later and the Android SDK, platform 37 (put `sdk.dir=…` in `local.properties`).
-- `python3` with `fonttools`.
+This is a hobby project. It is not affiliated with BlackBerry, Zinwa or LineageOS. BlackBerry is a trademark of
+BlackBerry Limited.
 
-The script replaces the home app, dialler, SMS app, keyboard, system typeface and screen density. Use it on a phone
-you are ready to set up again.
+## Requirements
 
-## Build and install
+Phone:
 
-The shell is compiled against the phone's own framework, which is not in the repository. With the phone plugged in,
-this takes it from there; it needs [dex2jar](https://github.com/pxb1988/dex2jar/releases) 2.4, unpacked:
+- Zinwa Q25 with an unlocked bootloader. Other phones are not supported.
+- LineageOS 24, `Q25` userdebug build.
+- USB debugging and rooted debugging turned on in Developer options.
 
-```sh
-ADB=$(command -v adb) sh tools/stubs.sh ~/Downloads/dex-tools-v2.4
-```
+Computer:
 
-Then:
+- Linux with `adb`
+- JDK 21 or later
+- Android SDK Platform 37, with `sdk.dir` set in `local.properties`
+- Python 3 with `fonttools`
+- [dex2jar 2.4](https://github.com/pxb1988/dex2jar/releases)
 
-```sh
-./gradlew assembleRelease
-ADB=$(command -v adb) sh tools/install.sh
-```
+The installer changes system files. It also replaces the default home, phone, SMS and keyboard apps. Back up your phone
+first.
 
-The phone restarts once. Afterwards `tools/install.sh quick` replaces only the app, without a restart, and
-`tools/install.sh undo` brings Android's own home and typeface back. A LineageOS update removes the shell: run the
-install script again. `tools/letters.py` optionally fixes Android's uneven letter spacing at this density; it patches
-`libhwui.so` on the phone and keeps the old file beside it.
+## Install
 
-## Original assets
+1. Connect the phone with USB.
 
-BlackBerry's icons, Slate typeface and wallpapers belong to BlackBerry. They are not here, please do not add them or
-ask for them in issues, and do not share a phone image or package that has them. The importer reads files from a copy
-of BlackBerry 10 that **you** have, on your computer, and puts them on your own phone.
+2. Create the framework library for the build. This step copies the Android framework from your phone.
 
-See [originals/README.md](originals/README.md).
+   ```sh
+   sh tools/stubs.sh ~/Downloads/dex-tools-v2.4
+   ```
 
-## Keys
+3. Build the apps.
 
-| Key | What it does |
+   ```sh
+   ./gradlew assembleRelease
+   ```
+
+4. Install them. The phone restarts once.
+
+   ```sh
+   sh tools/install.sh
+   ```
+
+A LineageOS update removes TenShell. Run `tools/install.sh` again after each update.
+
+| Command | Result |
 | --- | --- |
-| BlackBerry key | The menu of the app in front; held, the assistant |
-| End | Hangs up, or goes home |
-| Alt + Enter | Next language; hold Alt to choose from the list |
-| Sym | Signs; again for the second page, then four pages of emoji. The letter on each cell types it |
-| A letter, held | Its capital, then its accents |
+| `tools/install.sh quick` | Updates the main app without a restart |
+| `tools/install.sh undo` | Removes TenShell and restores the Android apps |
+| `tools/letters.py` | Optional. Improves letter spacing in all apps |
 
-Hold an icon on home to move the icons about: carry it where it should go, to another page by its edge. The bin deletes
-the app, the "i" on the one you held opens its App Info. By the trackpad: hold the click, move, click to put it down;
-the BlackBerry key has the menu.
+## Original BlackBerry assets
 
-On the PIN page the letter keys type the figures printed on them.
+BlackBerry icons, fonts and wallpapers are copyrighted. This repository does not include them. Please do not upload them
+here or ask for them in issues.
 
-## Known limits
+The import script reads them from a BlackBerry 10 autoloader on your computer and copies them to your phone. See
+[originals/README.md](originals/README.md) for instructions.
 
-- SIM, calls, texts, headsets and Google mail sign-in have had little or no testing on a real network and account.
-- Signing in to Gmail with the phone's Google account may be refused by Google for a build it does not know; an app
-  password works in its place.
-- Android's own PIN pad still does the checking, underneath the shell's page.
+## Keyboard shortcuts
 
-## Licences of what is included
+| Key | Action |
+| --- | --- |
+| BlackBerry key | Opens the menu |
+| BlackBerry key, held | Opens the assistant |
+| End | Ends a call or goes to the home screen |
+| Alt + Enter | Switches the input language |
+| Sym | Opens symbols. Press again for more symbols and emoji |
+| Letter key, held | Types a capital letter or an accent |
 
-Source Sans 3 (SIL Open Font License 1.1), Phosphor Icons (MIT), Android Mail (EPL 2.0). The word lists are described
-in [NOTICE](shell/src/main/assets/words/NOTICE), and the texts are in [licenses](licenses).
+To type an emoji, press Sym three times. Then press the letter shown next to the emoji.
+
+You can type a numeric PIN with the letter keys that have numbers on them.
+
+## Home screen
+
+Hold an icon for one second to edit the home screen.
+
+| Action | Result |
+| --- | --- |
+| Drag an icon | Moves it. Hold it at the screen edge to change pages |
+| Hold an icon over another icon | Creates a folder |
+| Tap the bin | Uninstalls the app |
+| Tap the "i" | Opens App Info |
+| Tap an empty area | Stops editing |
+
+With the trackpad, hold the click on an icon to pick it up. Click again to place it. Press the BlackBerry key for more
+options.
+
+## Limitations
+
+- Phone calls, text messages and headsets need more testing.
+- Google may block email sign-in with the phone's Google account. Use an app password instead.
+- The screen layout only supports 720 x 720 pixels.
+
+## Third-party licences
+
+- [Source Sans 3](licenses/Source-Sans-3.md): SIL Open Font License 1.1
+- [Phosphor Icons](licenses/Phosphor.txt): MIT License
+- Android Mail (Eclipse Angus): Eclipse Public License 2.0
+- Word lists: see [NOTICE](shell/src/main/assets/words/NOTICE)

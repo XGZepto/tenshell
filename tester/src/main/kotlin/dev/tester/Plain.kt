@@ -7,7 +7,10 @@ import android.app.TimePickerDialog
 import android.os.Bundle
 import android.widget.*
 
-/** Android's own widgets with no look of their own, to see what the overlay makes of them. `-e show dialog|list|menu|toast|snack|date|time|progress`. */
+/**
+ * Plain Android widgets for testing the overlays. `-e show
+ * dialog|list|menu|toast|snack|date|time|progress`.
+ */
 class Plain : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); title = "Plain"

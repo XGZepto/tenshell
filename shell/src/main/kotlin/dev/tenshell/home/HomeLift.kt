@@ -5,7 +5,7 @@ import dev.tenshell.system.Lift
 import dev.tenshell.system.ShellService
 import dev.tenshell.system.Swipe
 
-/** The swipe up on home: its pages grow small under the finger, and on the Hub home shows its edge. */
+/** Swipe up on home: the pages shrink under the finger. From the Hub, home's edge appears. */
 class HomeLift(private val home: HomeView, private val done: () -> Unit) : Lift {
     private val hub = home.atHub
     private var lift = 0f

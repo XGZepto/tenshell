@@ -34,18 +34,18 @@ import dev.tenshell.system.Go
 import java.util.Calendar
 import java.util.Date
 
-/** The Hub: one list of all that came in, by day. */
+/** The Hub: one list of everything received, grouped by day. */
 class HubPage(context: Context) : ListPage(context), Erases {
     private val items = HubItems(context) { if (shelf != null) load(); list() }
     private var view = "hub"
     override val name get() = when (view) { "hub" -> "BlackBerry Hub"; "dear" -> "Priority Hub"; "notes" -> "Notifications"; "text" -> "Text Messages"; "call" -> "Calls"; else -> shelf?.let(Tree::title) ?: box?.label ?: AppTalk.label(context, view) }
     override val entry get() = if (searching) null else view
     private val box get() = items.boxes.firstOrNull { "box${it.first.id}" == view }?.first
-    /** A folder of a mailbox other than its inbox, and what lies in it. */
+    /** The open mail folder, if it is not the inbox, and its contents. */
     private var shelf: Shelved? = null; private var inShelf = listOf<HubItem>()
     private var files = false
     private var quick = false
-    private val gone = HashSet<String>()       // deleted, but it can still be taken back
+    private val gone = HashSet<String>()       // Deleted items that can still be restored.
     private val filters = LinkedHashSet<String>()
 
     val unread get() = items.all.any { it.unread }
@@ -69,7 +69,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
     override val cornerOn get() = quick
     override val empty get() = if (searching) "No matches" else if (files || view != "hub") "No entries in this view" else "Nothing here yet"
 
-    // ---- the list
+    // ---- The list
 
     private val now get() = if (shelf != null) inShelf.filter { it.key !in gone && (!files || it.files) } else items.all.filter { it.key !in gone && seen(it) }
     private val every get() = if (shelf != null) (inShelf + items.all).distinctBy { it.key } else items.all
@@ -77,7 +77,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     private fun list() {
         val q = words.lowercase()
-        // What was found by the words inside it.
+        // Items found by searching their full text.
         val inside = more.mapTo(HashSet()) { it.key }
         val all = if (!searching) now else (items.all + more.filter { m -> items.all.none { it.key == m.key } }).sortedByDescending { it.time }.filter { it.key !in gone && (q.isEmpty() || it.key in inside || it.title.lowercase().contains(q) || it.text.lowercase().contains(q) || it.numbers.any { n -> n.contains(q) } || it in more) && filters.all { f -> passes(f, it) } }
         val out = ArrayList<Row>(); var day = ""
@@ -103,7 +103,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
     }
 
     override fun searched(words: String) { if (!searching) filters.clear(); more = emptyList(); list(); removeCallbacks(far); if (words.length > 1 && items.boxes.isNotEmpty()) postDelayed(far, 300) }
-    /** Letters that are not in the Hub: from their folders here, then from the servers. */
+    /** Emails that are not in the Hub, searched on the phone and then on the servers. */
     private var more = listOf<HubItem>()
     private val far = Runnable {
         val w = words; fun add(l: List<Letter>) = Desk.work.execute { val x = HubItems.letters(context, l); post { if (searching && words == w && x.isNotEmpty()) { more = (more + x).distinctBy { it.key }; list() } } }
@@ -130,7 +130,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
     }
     private fun go(to: String) { view = to; shelf = null; files = false; scroll.to(0f); selectNone(); list() }
 
-    // ---- the folders under the title
+    // ---- Folder list under the title
 
     private val tree = Tree(context) { at = On.HEAD; headAt = 0; pages.requestFocus(); invalidate() }
     init { put(tree, 0, TOP.toInt(), W.toInt(), DROP.toInt()); tree.visibility = INVISIBLE; tree.end = { }; items.soon() }
@@ -154,7 +154,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     override fun back(): Boolean = super.back() || if (files) { files = false; list(); true } else if (shelf != null) { go(view); true } else if (view != "hub") { go("hub"); true } else false
 
-    /** Shows a conversation at once, as when it was opened from outside. */
+    /** Opens a conversation directly, for example from a notification. */
     fun talk(key: String, now: Boolean) {
         if (pages.deep) pages.drop(this); if (unfolded) unfold()
         if (key == "mail") { Desk.work.execute { Letters.of(context).boxes().let { l -> post { go(l.singleOrNull()?.let { "box${it.id}" } ?: "hub") } } }; return }
@@ -168,7 +168,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
     private fun letter(id: Long, now: Boolean) = Desk.work.execute { val l = Letters.of(context).letter(id); post { if (l != null) letter(l, now) } }
     private fun letter(l: Letter, now: Boolean = false) = ThreadPage.open(pages, l, now) { this.now.filter { it.kind == Kind.LETTER && it.key.startsWith("mail${it.letters[0].id}") }.map { it.letters[0] } }
 
-    // ---- what can be done
+    // ---- Actions
 
     private fun open(i: HubItem) {
         when (i.kind) {
@@ -195,7 +195,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
         }
         if (i.kind == Kind.TALK || i.kind == Kind.MAIL) add(Act("Open in ${AppTalk.label(context, i.whose)}", "arrow-square-out", "O") { i.talk(context)!!.title() })
         (i.note ?: Notices.forTalk(i.key))?.let { addAll(Notices.acts(context, it).filter { a -> a.icon != "envelope-open" && a.icon != "trash" }) }
-        // One's own, not sent yet: nothing of what is done with one that came.
+        // An unsent draft or outgoing email does not get the actions for received mail.
         val own = i.kind == Kind.LETTER && i.letters.size == 1 && i.letters[0].let { it.out || it.role == Role.DRAFTS }
         if (own && i.letters[0].trouble.isNotEmpty()) add(Act("Send Again", "resend") { Desk.work.execute { Post.again(i.letters[0]) } })
         if (!own) add(if (i.unread) Act("Mark Read", "envelope-open", "K") { read(listOf(i), true) } else Act("Mark Unread", "envelope-simple", "K") { read(listOf(i), false) })
@@ -239,7 +239,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     override fun erase(key: String) = delete(every.filter { it.key == key })
 
-    /** They fold away at once, and are gone for good when they can no longer be brought back. */
+    /** Hides the items at once and deletes them for good when the undo time ends. */
     private fun delete(l: List<HubItem>) {
         if (l.isEmpty()) return
         val keys = l.map { it.key }
@@ -259,7 +259,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
         return super.letter(code, e)
     }
 
-    // ---- to the left is home
+    // ---- Swipe left to home
 
     override fun aside(dx: Float): Boolean { HomeActivity.view?.pull(dx) ?: return false; return true }
     override fun asideEnd(vx: Float) { HomeActivity.view?.letGo(vx) }

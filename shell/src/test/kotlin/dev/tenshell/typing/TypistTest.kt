@@ -62,6 +62,6 @@ class TypistTest {
     @Test fun chinese() { start(); t.language = "zh"; type("nihao"); assertEquals("nihao", made); tap(KEYCODE_DPAD_RIGHT); type(" "); assertEquals("你", "$field"); assertEquals("hao", made); type(" "); assertEquals("你好", "$field"); assertEquals("", made) }
     @Test fun emoji() { start(); repeat(3) { tap(KEYCODE_ALT_RIGHT) }; type("q"); assertEquals("😀", "$field"); assertEquals(0, t.page); repeat(5) { tap(KEYCODE_ALT_RIGHT) }; type("z"); assertEquals("😀❤️", "$field") }
     @Test fun languageByAltAndEnter() { start(); key(KEYCODE_ALT_LEFT, true); tap(KEYCODE_ENTER, KEYCODE_ENTER); key(KEYCODE_ALT_LEFT, false); assertEquals(2, tongue); assertEquals(Hold.OFF, t.alt) }
-    /** The field goes while Alt is down: letting go afterwards ends nothing in the next one. */
+    /** The field closes while Alt is held. Releasing Alt then does nothing in the next field. */
     @Test fun languageLeftBehind() { start(); key(KEYCODE_ALT_LEFT, true); tap(KEYCODE_ENTER); start(); key(KEYCODE_ALT_LEFT, false); assertEquals(1, tongue); assertEquals(0, ended); assertEquals(Hold.OFF, t.alt) }
 }

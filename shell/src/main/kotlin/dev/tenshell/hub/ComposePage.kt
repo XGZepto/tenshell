@@ -20,7 +20,7 @@ import dev.tenshell.people.Cards
 import dev.tenshell.people.ChoosePage
 import dev.tenshell.system.Go
 
-/** What to write with. */
+/** A list of what you can write. */
 class ComposePage(context: Context) : ListPage(context) {
     override val name = "Compose"
     override val searches get() = false
@@ -41,7 +41,7 @@ class ComposePage(context: Context) : ListPage(context) {
     override fun letter(code: Int, e: KeyEvent): Boolean { if (code == KeyEvent.KEYCODE_M) { pages.push(ToPage(context)); return true }; if (code == KeyEvent.KEYCODE_E) { rows.firstOrNull { it.key.startsWith("box") || it.key == "mail" }?.open(); return true }; return super.letter(code, e) }
 }
 
-/** BB10's new message: to whom, and the panel to write it in. Several are one conversation, or each has their own. */
+/** BlackBerry 10's new message page. Several recipients share one conversation, or each gets their own. */
 class ToPage(context: Context, private val body: String = "", private val files: List<Uri> = emptyList(), private val first: List<String> = emptyList()) : FormPage(context), Composer.Out {
     override val name = "New Message"
     override val accept = "Send"
@@ -81,14 +81,14 @@ class ToPage(context: Context, private val body: String = "", private val files:
     override fun beneath(): Boolean { if (solo != null) return false; say.enter(); return true }
     override fun key(code: Int, e: KeyEvent): Boolean {
         if (say.inside) return say.key(code, e)
-        // Typed while something else is stood on: it is the message.
+        // Typing with no field focused writes the message.
         if (solo == null && !to.type.isFocused && e.unicodeChar >= 32) { rest(); say.enter(); return say.field.dispatchKeyEvent(e) }
         return super.key(code, e)
     }
     override fun restyle() { super.restyle(); say.restyle() }
     override fun acts() = listOf(Act("Attach", "paperclip") { pages.push(AttachPage(context, this) { say.add(it) }) }, Act("Send", "paper-plane-right", on = ready) { save() }, Act("Cancel", "cancel") { cancel() })
 
-    // ---- whom
+    // ---- Recipients
 
     private fun mate(t: String): Mate {
         val good = t.count(Char::isDigit) > 2 && t.none(Char::isLetter); val one = if (good) People.of(context, t) else null
@@ -113,7 +113,7 @@ class ToPage(context: Context, private val body: String = "", private val files:
         if (l.size == 1) to.add(mate(l[0].number)) else post { pages.menu.open(l.map { n -> Act("${n.kind}  ${People.nice(n.number)}", "phone") { to.add(mate(n.number)) } }) }
     })
 
-    // ---- sent, or kept
+    // ---- Send or save
 
     override fun save() {
         to.settle(); if (!ready) { invalidate(); return }

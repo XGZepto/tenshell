@@ -8,11 +8,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 
-/** Nothing to see: asks Android to unlock, which brings up its PIN pad when there is one, then opens what was tapped. */
+/** An invisible activity that asks Android to unlock, showing its PIN pad if set, then opens what was tapped. */
 class Unlock : Activity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        // It is carried off the screen as any app is: not a line of it may be seen.
+        // Fully transparent, so it is never visible during animations.
         window.attributes = window.attributes.apply { alpha = 0f }
         getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() {

@@ -19,16 +19,16 @@ import dev.tenshell.ui.Look
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** From Android's Settings or the held Settings switch. */
+/** Opened from Android's Settings or by holding the Settings switch. */
 class TilesActivity : AppActivity() { override fun first(): Page = TilesPage(this).also { it.done = ::finish } }
 
-/** Which switches stand in Quick Settings, and in what order. */
+/** Chooses the switches shown in Quick Settings and their order. */
 class TilesPage(context: Context) : ListPage(context) {
     override val name = "Quick Settings"
     var done: () -> Unit = {}
     private var ids = Tiles.list(context).map { it.id }
     private var arranging = false
-    /** The row in hand, where its top is from its own place, and those that make room for it. */
+    /** The row being moved, its offset, and the animations of rows making room. */
     private var hand: String? = null
     private var offset = 0f
     private var from = 0f; private var y1 = 0f; private var slid0 = 0f
@@ -72,7 +72,7 @@ class TilesPage(context: Context) : ListPage(context) {
 
     override fun shift(key: String) = aside[key]?.at ?: 0f
 
-    /** The row in hand lies over the rest. */
+    /** Draws the moving row above the others. */
     override fun over(c: Canvas) {
         val k = hand ?: return; val r = rows.firstOrNull { it.key == k } as? Switch ?: return
         c.save(); c.clipRect(0f, top, W, foots)
@@ -85,7 +85,7 @@ class TilesPage(context: Context) : ListPage(context) {
     }
     private fun place(k: String) = top + ids.indexOf(k) * step - scroll.at
 
-    // ---- by the finger, from the three lines
+    // ---- Dragging by the handle
 
     private var dragging1 = false
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -107,7 +107,7 @@ class TilesPage(context: Context) : ListPage(context) {
         while (true) { val d = want - place(k); if (abs(d) <= step / 2f || !swap(k, if (d > 0) 1 else -1)) break }
         offset = want - place(k); invalidate()
     }
-    /** At the list's ends it goes on under the held row. */
+    /** Scrolls the list while the held row is at its top or bottom. */
     private fun creep() {
         val by = if (y1 < top + step / 2) -6f else if (y1 > foots - step / 2) 6f else return
         val to = (scroll.at + by).coerceIn(0f, scroll.end); if (to == scroll.at) return
@@ -121,7 +121,7 @@ class TilesPage(context: Context) : ListPage(context) {
     }
     private fun drop() { fresh = hand; hand = null; dragging1 = false; offset = 0f; if (at != On.LIST) { rise.set(0f); rise.go(1f, 250f, ease = Glide::straight) } else rise.set(1f); invalidate() }
 
-    // ---- by the trackpad: a click takes it, up and down move it, a click puts it down
+    // ---- Trackpad: click to pick up, up and down to move, click to drop
 
     override fun key(code: Int, e: KeyEvent): Boolean {
         val k = hand

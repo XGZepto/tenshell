@@ -10,12 +10,12 @@ import android.graphics.Shader
 import android.view.KeyEvent
 import dev.tenshell.ui.Look
 
-/** Someone to write to: a number or an address, and whose it is. */
+/** A recipient with a number or address and a name. */
 class Mate(val at: String, val name: String, val kind: String = "", val face: Bitmap? = null, val good: Boolean = true)
 
 /**
- * BB10's row of whom to write to. Its name stands small over what is in it; each one is a plate, three to a line;
- * what is typed is looked up below, over the whole page. A plate pressed shows its address, and a cross.
+ * BlackBerry 10 recipient field with a small label and recipient chips, three per line. Typing shows
+ * matches over the whole page. Pressing a chip shows its address and a remove button.
  */
 class Whom(
     context: Context, private val label: String, private val deep: Float, private val find: (String, (List<Mate>) -> Unit) -> Unit, private val make: (String) -> Mate,
@@ -33,7 +33,7 @@ class Whom(
     fun add(m: Mate) { if (list.none { it.at == m.at }) list += m; type.fill(""); found = emptyList(); open = null; over(); form.stand(type); changed() }
     fun put(l: List<Mate>) { list.clear(); list += l; float.set(if (l.isEmpty()) 0f else 1f) }
     private fun away(m: Mate) { list.remove(m); open = null; form.arrange(); form.stand(type); changed() }
-    /** What is still being typed counts too. */
+    /** Adds any text still being typed as a recipient. */
     fun settle() { if (words.isNotEmpty()) { val m = make(words); if (list.none { it.at == m.at }) list += m; type.fill(""); found = emptyList(); over(); changed() } }
 
     private fun over() { form.solo = if (typing) this else null; form.arrange(); lift() }
@@ -46,13 +46,13 @@ class Whom(
     override fun enter(f: Field): Boolean {
         if (!typing) return false
         val w = words; val m = found.firstOrNull() ?: make(w); add(m)
-        // Faster than the names were found: it becomes who was meant as soon as they are.
+        // Enter came before the search results, so look up again and replace the entry.
         if (!m.good) find(w) { l -> val n = list.indexOf(m); val who = l.firstOrNull(); if (n >= 0 && who != null) { if (list.any { it.at == who.at }) list.removeAt(n) else list[n] = who; form.arrange(); changed() } }
         return true
     }
     override fun turned(f: Field, has: Boolean) { if (has) open = null else if (!f.text.isBlank() && !form.lights(this to 0) && found.indices.none { form.lights(this to it) }) f.post { if (!f.isFocused && found.indices.none { form.lights(this to it) }) settle() }; f.post { over() } }
 
-    // Where the next one goes.
+    // The position of the input field.
     private val cell get() = if (typing) 0 else list.size
     private val lines get() = if (typing) 1 else maxOf(1, (if (type.isFocused) list.size else list.size - 1) / 3 + 1)
     private val base get() = if (typing) 91f else deep + 60f * (lines - 1)
@@ -74,7 +74,7 @@ class Whom(
         else { open?.let { m -> out += Stop(0f, 720f, base, base + ROW, key = this to "card") { held(m).firstOrNull()?.run?.invoke() } }; out += Stop(0f, 655f, 0f, base, key = this to "row", finger = true) { form.stand(type) } }
         return out.filter { it.x1 > it.x0 }
     }
-    /** A full line that is not written in has no room for it, as on a BlackBerry. */
+    /** No plus button on a full line without focus, as on a BlackBerry. */
     private val adds get() = !typing && (type.isFocused || list.isEmpty() || list.size % 3 != 0)
     private val plusAt get() = if (lines == 1) deep / 2 else base - 32f
     private fun copy(m: Mate) { form.context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText(null, m.at)) }
@@ -86,7 +86,7 @@ class Whom(
 
     override fun draw(c: Canvas, y: Float) {
         val p = form.paint; val bright = form.colors.bright; val wash = if (bright) 0xFFE4ECEF.toInt() else 0xFF18262C.toInt()
-        // Its name: in the row's middle while it is empty, small over it after that.
+        // The label is centered in an empty row, else small at the top.
         val t = float.at; val s = 37.5f - 13.5f * t
         name.textSize = s; name.color = if (bright) 0xFF555555.toInt() else 0xFFA0A0A0.toInt(); c.drawText(label, 16f, y + 54f - 26f * t, name)
         if (typing) {
@@ -121,7 +121,7 @@ class Whom(
         }
         val m = open
         if (m == null) { p.color = form.colors.bandRule; c.drawRect(0f, y + base - 2f, 720f, y + base, p); return }
-        // The one pressed: where it writes to.
+        // Details of the pressed recipient.
         val top = y + base; val lit = form.lights(this to "card")
         p.color = if (lit) Look.FOCUS else wash; c.drawRect(0f, top, 720f, top + 89f, p); p.color = if (bright) 0xFFA5AAAD.toInt() else 0xFF3C4A50.toInt(); c.drawRect(0f, top + 89f, 720f, top + ROW, p)
         val soft = if (lit) Color.WHITE else if (bright) 0xFF4C4C4C.toInt() else 0xFFBDBDBD.toInt()
@@ -138,7 +138,7 @@ class Whom(
     }
 }
 
-/** A square to tick, and what that means. */
+/** A checkbox with a label. */
 class Tick(private val words: String, start: Boolean, private val turned: (Boolean) -> Unit) : Part() {
     var on = start; private set
     override val tall = 88f

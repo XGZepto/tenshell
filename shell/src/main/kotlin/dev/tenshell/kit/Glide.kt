@@ -7,7 +7,7 @@ import dev.tenshell.system.Swipe
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/** One number on its way somewhere; caught at any point. */
+/** An animated number that can be stopped or redirected at any time. */
 class Glide(var at: Float = 0f, private val moved: () -> Unit) {
     private var run: ValueAnimator? = null
     val moving get() = run != null
@@ -33,7 +33,7 @@ class Glide(var at: Float = 0f, private val moved: () -> Unit) {
     }
 
     companion object {
-        /** BB10's time for a way of so many px on the Classic. */
+        /** BlackBerry 10 animation time in ms for a distance in px on the Classic. */
         fun ms(px: Float) = (30f * sqrt(abs(px) / 9f)).coerceIn(150f, 700f)
         fun outQuart(t: Float): Float { val r = 1 - t; return 1 - r * r * r * r }
         fun straight(t: Float) = t

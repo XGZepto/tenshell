@@ -212,7 +212,7 @@
                 <data android:scheme="tel" />
                 <data android:scheme="mailto" />
             </intent-filter>
-            <!-- Before Android's own chooser, which ranks 101. -->
+            <!-- A higher priority than Android's chooser, which has 101. -->
             <intent-filter android:priority="102">
                 <action android:name="android.intent.action.PICK" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -307,7 +307,7 @@
             android:taskAffinity="dev.tenshell.unlock"
             android:theme="@style/Clear" />
 
-        <!-- Bound by SystemUI, before the first unlock too. -->
+        <!-- Bound by SystemUI, also before the first unlock. -->
         <service
             android:name=".system.ShellService"
             android:directBootAware="true"

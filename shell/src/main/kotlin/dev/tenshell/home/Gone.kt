@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 
-/** An app deleted. Android asks first: only the store it came from may do without. */
+/** Uninstalls an app. Android asks first unless we are the store it came from. */
 object Gone {
     fun delete(c: Context, pkg: String, failed: () -> Unit) {
         val name = "dev.tenshell.GONE.$pkg"

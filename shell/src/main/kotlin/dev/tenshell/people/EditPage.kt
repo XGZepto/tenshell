@@ -44,12 +44,12 @@ import dev.tenshell.kit.Words
 import dev.tenshell.ui.Look
 import java.time.LocalDate
 
-/** What a new contact starts with. */
+/** The initial values of a new contact. */
 data class Given(val name: String = "", val company: String = "", val job: String = "", val numbers: List<Pair<String, Int>> = emptyList(), val mails: List<Pair<String, Int>> = emptyList(), val place: String = "", val note: String = "", val web: String = "", val days: List<Pair<LocalDate, Int>> = emptyList(), val picture: Bitmap? = null) {
     val first get() = name.trim().substringBeforeLast(' ', name.trim()); val last get() = name.trim().substringAfterLast(' ', "")
 }
 
-/** BB10's sheet for a contact: new, or one there is. */
+/** BlackBerry 10's page to create or edit a contact. */
 class EditPage(context: Context, private val id: Long?, private val given: Given = Given(), private val done: (Long) -> Unit = {}) : FormPage(context) {
     override val name get() = if (id == null) "New Contact" else "Edit Contact"
     private var card: Card? = null
@@ -59,7 +59,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     override val ready get() = up && if (id == null) first.text.isNotBlank() || last.text.isNotBlank() || company.text.isNotBlank() || slots.any { it.value.isNotEmpty() } else changed
     override val changed get() = up && now() != before
 
-    /** One value: a line or a day, and what it is of. */
+    /** One field, with a text line or a date, and its type. */
     private inner class Slot(val sort: Sort, val fact: Fact?, val part: Part, val kinds: List<Pair<String, Int>>, val own: String?) {
         val line get() = part as? Line
         val type get() = line?.let { kinds.getOrNull(it.kind)?.second } ?: if (part is Day) kinds[0].second else 0
@@ -78,7 +78,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     init { foot.set { middle = Act("Add Field", "textbox") { fields() }; dots = true; onDots = { pages.menu() } } }
 
     private fun field(hint: String, kind: Int, base: Int = InputType.TYPE_CLASS_TEXT) = Field(context, hint, 32.1f) { if (up) { redo() } }.apply { inputType = base or kind; imeOptions = imeOptions or EditorInfo.IME_ACTION_NEXT }
-    /** A line that was empty has its cross now, or none any more. */
+    /** Lays the page out again when a line gains or loses its clear button. */
     private var marks = 0
     private fun redo() { val n = slots.count { it.line?.written == true }; if (n != marks) { marks = n; arrange() }; invalidate() }
 
@@ -128,7 +128,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
             val t = type ?: Event.TYPE_BIRTHDAY; val words = fact?.kind?.ifEmpty { null } ?: if (t == Event.TYPE_ANNIVERSARY) "Anniversary" else "Birthday"
             return Slot(s, fact, Day(words, Card.day(value)) { gone(it) }, listOf(words to t), own).also { slots += it }
         }
-        // A kind of one's own keeps its name.
+        // A custom type keeps its name.
         val listed = kinds(s); val k = if (at == null && type != null && listed.none { it.second == type }) listed + ((fact?.kind?.ifEmpty { null } ?: own ?: "Other") to type) else listed
         val n = at ?: k.indexOfFirst { it.second == (type ?: if (value.isEmpty() && more == null) free(s) else k[0].second) }.coerceAtLeast(0)
         val f = when (s) {
@@ -150,7 +150,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         slots.filter { it.sort == s.sort }.let { it.getOrNull(n.coerceAtMost(it.size - 1)) }?.let { stand(it.line?.field ?: it.part) }
     }
 
-    /** All of it in BB10's order. */
+    /** Lays out all fields in BlackBerry 10's order. */
     private fun lay() {
         parts.clear()
         if (id == null) { parts += Gap(20f); parts += Button("Save to: ${places[place].label}", "address-book", left = true) { where() }; parts += Gap(28f) }
@@ -167,7 +167,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         l.forEachIndexed { n, x -> if (n > 0 && s != Sort.NAME && s != Sort.DAY) parts += Gap(8f); parts += x.part }
     }
 
-    // ---- what can be added
+    // ---- Adding fields
 
     private fun fields() = pages.push(FieldsPage(context) { word ->
         val s = when (word) { "Name Details" -> Sort.NAME; "Company Details" -> Sort.JOB; "Phone Number", "Fax", "Pager" -> Sort.PHONE; "Email Address" -> Sort.MAIL; "Instant Messaging" -> Sort.CHAT; "Postal Address" -> Sort.PLACE; "Website" -> Sort.WEB; "Notes" -> Sort.NOTE; else -> Sort.DAY }
@@ -179,12 +179,12 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     private fun where() = pages.menu.open(Held("Save to", "", places.mapIndexed { n, p -> Act(p.label, if (n == place) "check" else "address-book") { place = n; lay() } }), emptyList())
     override fun shut(): Boolean { val o = parts.firstOrNull { it is Line && it.open || it is Day && it.open } ?: return false; (o as? Line)?.close(); (o as? Day)?.close(); return true }
 
-    // ---- their ring tone
+    // ---- Ring tone
 
     private fun toneName(): String? = ring?.let { r -> if (r.isEmpty()) "None" else try { android.media.RingtoneManager.getRingtone(context, Uri.parse(r))?.getTitle(context) } catch (e: Exception) { null } }
     private fun tone() = pages.push(TonesPage(context, ring) { ring = it; lay() })
 
-    // ---- their picture
+    // ---- Picture
 
     private inner class Face : Part() {
         override val tall = 200f
@@ -208,7 +208,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         post { if (f != null) { photo = f; newPhoto = true; noPhoto = false; invalidate() } else pages.toast.say("Can't open this picture") }
     } })
 
-    // ---- kept
+    // ---- Saving
 
     private fun now() = listOf(first.text, last.text, company.text, ring, newPhoto, noPhoto).joinToString("\u0001") + slots.filter { it.value.isNotEmpty() }.joinToString("\u0001") { "${it.sort}${it.type}${it.value}" }
 
@@ -249,7 +249,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
                 Sort.PLACE -> k.value.split('\n').let { l -> PLACE.withIndex().associate { (n, d) -> "data$d" to l.getOrNull(n)?.ifEmpty { null } } + mapOf("data1" to null, "data2" to "${k.type}", "data3" to k.own) }
                 else -> mapOf("data1" to k.value, "data2" to "${k.type}", "data3" to k.own.takeIf { k.type == 0 })
             }
-            // A day without its year stays so while nobody turned it.
+            // A date without a year stays that way unless the user changed it.
             if (k.sort == Sort.DAY && k.fact != null && Card.day(k.fact.value).toString() == k.value) continue
             if (k.fact != null && k.sort != Sort.PLACE && v.all { (n, x) -> x == k.fact.v[n.drop(4).toInt()] }) continue
             put(k.sort.mime, k.fact, v)
@@ -273,10 +273,10 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
     }
 }
 
-/** An activity that asks another app for something. */
+/** A page that starts another app for a result. */
 interface Asks { fun ask(i: Intent, got: (Intent) -> Unit) }
 
-/** What else can be written of someone. */
+/** The list of other fields that can be added. */
 class FieldsPage(context: Context, private val got: (String) -> Unit) : ListPage(context) {
     override val name = "Add Field"
     override val searches get() = false

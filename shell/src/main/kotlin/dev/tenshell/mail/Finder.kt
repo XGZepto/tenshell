@@ -16,7 +16,10 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.SSLSocket
 
-/** Where a mailbox's servers are. [user]: how one signs in. [sure]: said by its provider, not guessed. [page]: where it gives out app passwords. */
+/**
+ * A mailbox's server settings. [user] is the login name. [sure] means the provider gave them. [page]
+ * is where app passwords are made.
+ */
 class Found(val incoming: Place, val outgoing: Place, val user: String, val sure: Boolean = true, val page: String? = null, val closed: Boolean = false)
 
 object Finder {
@@ -43,7 +46,10 @@ object Finder {
     }
     fun page(at: String) = known(at.substringAfter('@').lowercase(), at)?.page
 
-    /** Asks the provider, Thunderbird's list, and the domain itself; then tries the usual names. Not for the main thread. */
+    /**
+     * Asks the provider, Thunderbird's list and the domain, then tries common server names. Not for the
+     * main thread.
+     */
     fun find(at: String): Found? {
         val d = at.substringAfter('@').lowercase()
         known(d, at)?.let { return it }
@@ -72,7 +78,7 @@ object Finder {
         }
     } catch (e: Exception) { false }
 
-    /** The way mail programs are told: only the domain is said, never the address. */
+    /** The autoconfig request that mail apps use. Only the domain is sent, never the address. */
     private fun ask(url: String, at: String): Found? = try {
         val c = URL(url).openConnection() as HttpURLConnection; c.connectTimeout = 6000; c.readTimeout = 6000; c.setRequestProperty("User-Agent", "Mail")
         try { if (c.responseCode == 200) read(c.inputStream, at) else null } finally { c.disconnect() }
@@ -94,7 +100,7 @@ object Finder {
         return if (a != null && b != null) Found(a, b, user) else null
     }
 
-    /** What the name service says of [d]: names and ports, the best first. */
+    /** Looks up [d] in DNS and returns server names and ports, best first. */
     private fun names(d: String, type: Int): List<Pair<String, Int>> = try {
         val done = CompletableFuture<ByteArray>()
         DnsResolver.getInstance().rawQuery(null, d, DnsResolver.CLASS_IN, type, DnsResolver.FLAG_EMPTY, { it.run() }, CancellationSignal(), object : DnsResolver.Callback<ByteArray> {

@@ -36,14 +36,14 @@ import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.util.Log
 
-/** What the bar and the switches show, kept fresh; [changed] is called on the main thread. */
+/** Phone state for the status bar and switches. [changed] is called on the main thread. */
 @SuppressLint("MissingPermission")
 class Status(private val context: Context, private val changed: () -> Unit) {
     var level = 100; private set
     var charging = false; private set
     var wifi = false; private set
     var wifiName: String? = null; private set
-    /** 0 to 4 while joined to a network, else -1. */
+    /** 0 to 4 while connected to a network, else -1. */
     var wifiBars = -1; private set
     var sim = false; private set
     var bars = 0; private set
@@ -63,7 +63,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     var torch = false; private set
     var nfc = false; private set
     var hasNfc = false; private set
-    /** An app is using the camera or the microphone. */
+    /** How many of camera and microphone are in use. */
     var watched = 0; private set
 
     private val main = Handler(Looper.getMainLooper())
@@ -175,7 +175,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         changed()
     }
 
-    // ---- switches: what is shown changes when the phone says it has
+    // ---- Switches, shown state updates when the phone reports the change
 
     private fun set(what: String, act: () -> Unit) = AppLift.work.execute { safely(what, act); main.postDelayed({ read() }, 150) }
 
@@ -193,7 +193,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         })
     }
 
-    /** The phone's own broadcast for this is not ours to send, so each radio is told by itself; Bluetooth follows the setting. */
+    /** We can't send the airplane mode broadcast, so switch each radio directly. Bluetooth follows the setting. */
     fun toggleAirplane() = set("airplane") {
         val on = !airplane; val r = context.contentResolver
         Settings.Global.putInt(r, Settings.Global.AIRPLANE_MODE_ON, if (on) 1 else 0)
@@ -208,7 +208,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
 
     val profile get() = when { quiet -> "All Alerts Off"; ringer == AudioManager.RINGER_MODE_VIBRATE -> "Vibrate Only"; ringer == AudioManager.RINGER_MODE_SILENT -> "Silent"; else -> "Normal" }
 
-    /** Normal, Vibrate Only, All Alerts Off, and round again. */
+    /** Cycles through Normal, Vibrate Only and All Alerts Off. */
     fun nextProfile() {
         val was = profile
         set("profile") {
@@ -220,7 +220,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         }
     }
 
-    /** As quiet ends Android puts the ringer back to what it was before, a moment later: ours has to stay the last word. */
+    /** Android restores the old ringer mode shortly after quiet ends, so keep setting normal until it stays. */
     private fun loud() {
         var still = 0
         for (i in 0 until 40) {
@@ -229,7 +229,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         }
     }
 
-    /** 0 to 1 as the eye takes it: the light itself goes up slowly at first, by Android's own curve. */
+    /** Perceived brightness, 0 to 1, converted with Android's own curve. */
     var brightness: Float
         get() = eye((Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) - 1) / 254f)
         set(v) { val first = wanted == null; wanted = v; if (first) AppLift.work.execute { val w = wanted; wanted = null; if (w != null) safely("brightness") {
@@ -239,13 +239,13 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         } } }
     @Volatile private var wanted: Float? = null
 
-    /** Calls the public classes leave out. */
+    /** Calls hidden methods by name. */
     private fun ask(on: Any, what: String): Any? = on.javaClass.getMethod(what).invoke(on)
 
     private inline fun safely(what: String, act: () -> Unit) { try { act() } catch (e: Exception) { Log.w(TAG, "status $what: $e") } }
 
     companion object {
-        /** From the slider to the light and back: a square at the dark end, an exponential above. */
+        /** Converts between slider and light level, using a square curve when dark and exponential above. */
         fun light(v: Float) = (if (v <= .5f) (v / .5f) * (v / .5f) else kotlin.math.exp((v - .55991073f) / .17883277f) + .28466892f) / 12f
         fun eye(l: Float): Float { val x = l * 12f; return (if (x <= 1f) kotlin.math.sqrt(x) * .5f else .17883277f * kotlin.math.ln(x - .28466892f) + .55991073f).coerceIn(0f, 1f) }
     }

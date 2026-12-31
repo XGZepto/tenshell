@@ -11,10 +11,10 @@ import android.view.MotionEvent
 import android.view.SurfaceControl
 import android.view.VelocityTracker
 
-/** What a finger draws down out of the status bar: Quick Settings, or the bedside clock over the lock. */
+/** Something pulled down from the status bar, either Quick Settings or the bedside clock. */
 interface Drawn { fun pull(y: Float); fun letGo(speed: Float) }
 
-/** Watches the status bar for a finger coming down out of it. */
+/** Watches for a swipe down from the status bar. */
 class TopEdge(private val inside: () -> Drawn? = { null }, private val what: () -> Drawn?) {
     private var drawn: Drawn? = null
     private val monitor = InputManagerGlobal.getInstance().monitorGestureInput("tenshell-top", Display.DEFAULT_DISPLAY)
@@ -37,7 +37,7 @@ class TopEdge(private val inside: () -> Drawn? = { null }, private val what: () 
             MotionEvent.ACTION_MOVE -> {
                 if (!taken && y - y0 > 16f) {
                     taken = true; monitor.pilferPointers()
-                    // What scrolls below comes first, unless the finger came in over the screen's edge: then its first touch is on it, or it moves so fast that it was outside one look before.
+                    // Scrolled content gets the swipe first, unless it came in from beyond the screen edge.
                     speed.computeCurrentVelocity(1)
                     if (y0 > EDGE && y0 > speed.yVelocity * LOOK) inside()?.let { drawn = it }
                 }
@@ -50,5 +50,5 @@ class TopEdge(private val inside: () -> Drawn? = { null }, private val what: () 
         }
     }
 
-    private companion object { const val EDGE = 10f; /** Two looks of the glass, ms. */ const val LOOK = 16f }
+    private companion object { const val EDGE = 10f; /** The time between touch samples, in ms. */ const val LOOK = 16f }
 }

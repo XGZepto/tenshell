@@ -15,10 +15,10 @@ import dev.tenshell.kit.Tabbed
 import dev.tenshell.people.PeoplePane
 import dev.tenshell.people.Person
 
-/** Phone. */
+/** The Phone app. */
 class PhoneActivity : AppActivity() {
     private lateinit var page: PhonePage
-    /** While a call is up the Phone is that call, unless one more is to be made. */
+    /** During a call, opening Phone shows the call screen unless another call is being added. */
     override fun onResume() { super.onResume(); if (Lines.front != null && !Lines.adding) Lines.show(this) }
     override fun onStop() { super.onStop(); Lines.adding = false }
     override fun first() = PhonePage(this).also { page = it }
@@ -38,7 +38,7 @@ class PhonePage(context: Context) : Tabbed(context, listOf(CallsPane(context), P
     private val calls get() = panes[CALLS] as CallsPane
     private val pad get() = panes[PAD] as PadPane
 
-    /** The calls are being looked at. */
+    /** True while the call list is visible. */
     val front get() = (context as? Attaches)?.seen == true && open == CALLS
     fun missed(n: Int) = fresh(CALLS, n)
     fun dial(number: String) { turn(PAD); pad.fill(number) }
@@ -46,14 +46,14 @@ class PhonePage(context: Context) : Tabbed(context, listOf(CallsPane(context), P
     fun put(number: String) = calls.put(number)
     fun speed(n: Int) = calls.tileAt(n)
 
-    /** Someone's number: the only one, or the one picked from a list. */
+    /** Uses a contact's only number, or asks which one. */
     fun number(p: Person, go: (String) -> Unit) {
         val l = p.numbers.filter { it.speaks }
         if (l.size == 1) go(l[0].number) else if (l.isNotEmpty()) pages.menu.open(Held(p.name, "", l.map { n -> Act("${n.kind}  ${People.nice(n.number)}", "phone") { go(n.number) } }), emptyList())
     }
 
     override fun key(code: Int, e: KeyEvent): Boolean {
-        // The green key: what is lit, or the dial pad's number.
+        // The Call key presses the selected item, or calls the dial pad number.
         if (code == KeyEvent.KEYCODE_CALL && open != PAD) { if (e.repeatCount == 0) (pane as? dev.tenshell.kit.ListPage)?.press(); return true }
         return super.key(code, e)
     }

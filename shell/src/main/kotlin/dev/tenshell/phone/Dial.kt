@@ -8,14 +8,14 @@ import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import dev.tenshell.system.Go
 
-/** Calling. */
+/** Placing calls. */
 object Dial {
     const val GREEN = 0xFF779933.toInt(); const val RED = 0xFFFF3333.toInt()
 
     fun call(c: Context, number: String) {
         val n = number.trim(); if (n.isEmpty()) return
         val phone = c.getSystemService(TelephonyManager::class.java)
-        // The phone's own codes, as *#*#4636#*#*; the rest goes to the network, *100# too.
+        // Secret codes such as *#*#4636#*#* run on the phone. Others, such as *100#, go to the network.
         Regex("""\*#\*#(\d+)#\*#\*""").matchEntire(n)?.let { try { phone.sendDialerSpecialCode(it.groupValues[1]) } catch (e: Exception) {}; return }
         try { c.getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", n, null), Bundle()) } catch (e: Exception) { android.util.Log.w("tenshell", "call", e) }
     }
@@ -29,7 +29,7 @@ object Dial {
     fun text(c: Context, number: String) { try { c.startActivity(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).setPackage(c.packageName), Go.plain()) } catch (e: Exception) {} }
 }
 
-/** The tiles along the top of Calls: voicemail first, then who was put there. */
+/** The speed dial tiles on the Calls page, voicemail first. */
 class Speed(c: Context) {
     private val kept = c.getSharedPreferences("phone", Context.MODE_PRIVATE)
     var all: List<String> = kept.getString("speed", VOICEMAIL)!!.split('\n').filter { it.isNotEmpty() }; private set

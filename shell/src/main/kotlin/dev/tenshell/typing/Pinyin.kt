@@ -2,7 +2,7 @@ package dev.tenshell.typing
 
 import java.nio.ByteBuffer
 
-/** Chinese from the letters of its sounds: split into syllables, the last perhaps half typed, and the words those spell. */
+/** Chinese input from pinyin. Splits the letters into syllables, the last maybe incomplete, and finds words. */
 class Pinyin(data: ByteBuffer) {
     class Pick(val text: String, val letters: Int)
     private val p = Packed(data); private val size = p.size(0) / 4 - 1

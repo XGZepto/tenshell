@@ -20,14 +20,14 @@ private const val CONTROLLER = "com.android.wm.shell.recents.IRecentsAnimationCo
 
 private const val FIRST = IBinder.FIRST_CALL_TRANSACTION
 
-/** What SystemUI calls on us. Every call is oneway; the ones we have no use for are let pass. */
+/** Calls from SystemUI. All are one-way and unused ones are ignored. */
 abstract class LauncherProxy : Binder() {
     init { attachInterface(null, LAUNCHER_PROXY) }
 
     abstract fun connected(recents: RecentTasks?, transitions: IBinder?)
-    /** The lock is shown, lies under another window, or asks for the PIN. */
+    /** Reports if the lock is shown, covered by another window, or asking for the PIN. */
     abstract fun lock(showing: Boolean, covered: Boolean, pin: Boolean)
-    /** Android's power menu has come up: the power or End key is held. */
+    /** Android's power menu opened because the power or End key is held. */
     abstract fun powerMenu(shown: Boolean)
     abstract fun recentsKey()
 
@@ -41,7 +41,7 @@ abstract class LauncherProxy : Binder() {
                 connected(params?.getBinder(RECENT_TASKS)?.let(::RecentTasks), params?.getBinder("com.android.wm.shell.shared.IShellTransitions"))
             }
             16 -> { val f = data.readLong(); if (data.readInt() == 0) { powerMenu(f and (1L shl 15) != 0L); lock(f and (1L shl 6) != 0L || f and (1L shl 9) != 0L, f and (1L shl 9) != 0L, f and (1L shl 3) != 0L) } }
-            // SystemUI waits for this answer before it binds again.
+            // SystemUI waits for this reply before it binds again.
             35 -> data.readStrongBinder()?.let { answer(it) }
         }
         return true
@@ -57,7 +57,7 @@ abstract class LauncherProxy : Binder() {
     }
 }
 
-/** The window manager's hand-over of the app in front, as a surface we may move. */
+/** Asks the window manager for the front app as a surface we can move. */
 class RecentTasks(private val binder: IBinder) {
     fun take(context: Context, home: Intent, eventTime: Long, runner: Runner) {
         val options = ActivityOptions.makeBasic().apply {
@@ -75,7 +75,7 @@ class RecentTasks(private val binder: IBinder) {
             out.writeTypedObject(pending, 0)
             out.writeTypedObject(home, 0)
             out.writeTypedObject(options.toBundle(), 0)
-            out.writeTypedObject<Bundle>(null, 0) // no window container change
+            out.writeTypedObject<Bundle>(null, 0) // No window container transaction.
             out.writeStrongBinder(context.iApplicationThread.asBinder())
             out.writeStrongBinder(runner)
             binder.transact(FIRST + 5, out, null, IBinder.FLAG_ONEWAY)
@@ -104,10 +104,10 @@ abstract class Runner : Binder() {
 }
 
 class Controller(private val binder: IBinder) {
-    /** Blocks until the window manager has it: not for the main thread. */
+    /** Blocks until the window manager responds, so don't call it on the main thread. */
     fun finish(toHome: Boolean) = call(1) {
         it.writeInt(if (toHome) 1 else 0)
-        it.writeInt(if (toHome) 1 else 0) // the app hears it was left, as with the home key
+        it.writeInt(if (toHome) 1 else 0) // Sends the app the user-leave hint, like the Home key.
         it.writeStrongBinder(null)
     }
 

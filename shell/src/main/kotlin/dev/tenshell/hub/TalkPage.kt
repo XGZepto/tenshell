@@ -26,7 +26,7 @@ import java.util.Date
 import kotlin.math.max
 import kotlin.math.min
 
-/** BB10's conversation: ours at the left, theirs at the right by their picture, what follows on in one card; the field over the bar. */
+/** BlackBerry 10's conversation page: our messages on the left, theirs on the right, grouped into cards. */
 class TalkPage(context: Context, var talk: Talk, private val start: String = "", private val with: List<Uri> = emptyList()) : ListPage(context), Composer.Out {
     override val name get() = talk.name
     override val searches get() = false
@@ -37,7 +37,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
     private val say = Composer(context, "Enter a message", talk.app == null, this)
     private val watch: () -> Unit = { load() }
     private var first = true; private var begun = false
-    /** Asked for again from the network, and not here yet. */
+    /** Messages being downloaded again that have not arrived yet. */
     private val coming = HashSet<Long>()
 
     private val who = Look.text(35.6f, Look.regular, 0, Paint.Align.CENTER)
@@ -46,7 +46,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
 
     private val canSay: Boolean get() = say.visibility == View.VISIBLE
     private val low get() = FOOT - lift - if (canSay) say.height else 0
-    /** From the foot up: the panel, the chips. */
+    /** The bottom of the list, above the compose panel and suggested replies. */
     override val foots get() = low - if (hints.isEmpty() || !canSay) 0 else 72
 
     init { put(say, 0, 0, W.toInt(), LayoutParams.WRAP_CONTENT) }
@@ -68,7 +68,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
             val again = coming.any { it in gone }; if (again) { coming -= gone.toSet(); pages.toast.say("Not downloaded") }
             val new = l.size > lines.size; val before = lines; lines = l; hints = h; chips = emptyList()
             coming.retainAll(l.filter { it.waits }.map { it.id }.toSet())
-            // What was new when one came stays marked until one goes.
+            // New messages stay marked until the page is left.
             fresh += l.filter { it.fresh }.map { it.id }
             say.visibility = if (able) View.VISIBLE else View.GONE; buttons()
             val down = first || new || scroll.at >= scroll.end - 4
@@ -88,7 +88,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
     }
     private fun attach() = pages.push(AttachPage(context, this) { say.add(it) })
 
-    // ---- the panel
+    // ---- Compose panel
 
     private var none = true
     override fun written() { keep(); if (say.why != null) say.why = null; if (say.empty != none) { none = say.empty; buttons() } }
@@ -108,9 +108,9 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
         }
     }
 
-    // ---- what was said
+    // ---- Messages
 
-    /** Messages of one side that follow each other within five minutes stand in one card. */
+    /** Messages from one sender within five minutes share a card. */
     private fun joins(a: Line, b: Line) = a.mine == b.mine && a.who == b.who && b.time - a.time < 5 * 60_000L && a.state != State.FAILED && b.state != State.FAILED && DateFormat.format("D y", a.time) == DateFormat.format("D y", b.time)
 
     private fun rows(l: List<Line>): List<Row> {
@@ -132,7 +132,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
         companion object { val middle = Look.text(23.7f, Look.regular, 0, Paint.Align.CENTER) }
     }
 
-    /** A piece of a card: words, or something that came with them. [up], [down]: more of the card over it, under it. */
+    /** One part of a card, text or an attachment. [up] and [down] mean the card continues above or below. */
     private inner class Said(val m: Line, val bit: Bit?, n: Int, val up: Boolean, val down: Boolean) : Row("line ${m.id} $n", tallOf(m, bit, up, down)) {
         override val own get() = true
         override val name get() = bit?.name ?: m.text
@@ -220,7 +220,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
         postDelayed({ if (coming.remove(m.id)) show(rows(lines)) }, 60_000)
     }
 
-    /** The first address, number or page named in it. */
+    /** Opens the first link, email address or phone number in the text. */
     private fun follow(t: String) {
         val s = android.text.SpannableString(t)
         if (!Linkify.addLinks(s, Linkify.WEB_URLS or Linkify.EMAIL_ADDRESSES or Linkify.PHONE_NUMBERS)) return
@@ -230,14 +230,14 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
     private fun ask(m: Line) = pages.dialog.ask("Not Sent", "Send this message again?", Act("Cancel") {}, Act("Send") { again(m) })
     private fun again(m: Line) = Desk.work.execute { talk.again(m); post { load() } }
 
-    // ---- drawing round it
+    // ---- Header and footer drawing
 
     override fun bar(c: Canvas) {
-        // The ground of the conversation is its own.
+        // The conversation header has its own background.
         head(c, HEAD)
         if (at == On.HEAD) { fill.color = Look.FOCUS; c.drawRect(0f, BAR, W, HEAD - 4f, fill) }
         who.color = if (at == On.HEAD) Color.WHITE else colors.text
-        // A long name is written smaller before it is cut.
+        // A long name is drawn smaller before it is shortened.
         who.textSize = 35.6f; val w = who.measureText(talk.name); if (w > 480f) who.textSize = max(20f, 35.6f * 480f / w)
         val t = Look.short(talk.name, who, 482f)
         c.drawText(t, 0, t.length, W / 2, if (talk.sub.isEmpty()) 95f else 78f, who)
@@ -252,7 +252,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
 
     private var chips = listOf<Pair<Float, Float>>()
     private var chipAt = -1
-    /** What one might answer. */
+    /** Suggested replies. */
     private fun answers(c: Canvas) {
         if (hints.isEmpty()) return
         val cy = low - 64f; var x = 18f; val at = ArrayList<Pair<Float, Float>>()
@@ -277,7 +277,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
     }
     override fun lets(x: Float, y: Float) = !(canSay && y > low && y < FOOT - lift)
 
-    // ---- keys: what is typed goes into the field
+    // ---- Keys, typing goes into the text field
 
     override fun toFoot() { chipAt = -1; if (hints.isNotEmpty() && canSay && at != On.NONE) { at = On.NONE; chipAt = 0; pages.requestFocus() } else if (canSay) { at = On.NONE; say.enter() } else super.toFoot(); invalidate() }
     override fun toHead() { at = On.HEAD; invalidate() }
@@ -310,7 +310,7 @@ class TalkPage(context: Context, var talk: Talk, private val start: String = "",
     }
 }
 
-/** Who is in a conversation. */
+/** The participants of a conversation. */
 class PeoplePage(context: Context, private val numbers: List<String>) : ListPage(context) {
     override val name = "Participants"
     override val searches get() = false
@@ -326,5 +326,5 @@ class PeoplePage(context: Context, private val numbers: List<String>) : ListPage
     }
 }
 
-/** The activity a page stands in: whether it is looked at. */
+/** An activity that hosts pages. [seen] is true while it is visible. */
 interface Attaches { val seen: Boolean }

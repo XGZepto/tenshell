@@ -38,8 +38,8 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * One letter, as BB10 shows it: who wrote it stands at the top; under that, moving as one, whom it went to,
- * its files, its subject and what it says. [near]: the letters of the list it was opened from.
+ * One message as BlackBerry 10 shows it. The sender stays at the top. Recipients, attachments, subject
+ * and text scroll together. [near] is the list it was opened from.
  */
 class LetterPage(context: Context, private var l: Letter, private val near: () -> List<Letter> = { emptyList() }) : Page(context) {
     private var body: Body? = null
@@ -50,19 +50,19 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private var shown = false
     private val scroll = Scroll()
 
-    // ---- what stands over the text
+    // ---- Header above the message text
 
-    /** A place in it for a finger and the trackpad. */
+    /** A touch and trackpad target in the header. */
     private inner class Spot(val key: String, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val held: (() -> Held)? = null, val run: () -> Unit)
     private inner class Part(val tall: Float, val spots: List<Spot> = emptyList(), val draw: (Canvas, Float) -> Unit)
     private var parts = listOf<Part>()
     private val head get() = parts.sumOf { it.tall.toDouble() }.toFloat()
     private var spots = listOf<Spot>()
 
-    private var open = false           // whom it went to
-    private var unfolded = false       // several files
+    private var open = false           // recipients shown
+    private var unfolded = false       // attachment list expanded
     private val steps = HashMap<Long, Float>()
-    private var rest = false           // files beyond the fourth
+    private var rest = false           // attachments after the fourth shown
 
     private val name = Look.text(31.7f, Look.semibold, 0); private val date = Look.text(27.7f, Look.light, 0, Paint.Align.RIGHT)
     private val small = Look.text(27.7f, Look.regular, 0); private val tiny = Look.text(23.7f, Look.regular, 0); private val medium = Look.text(31.7f, Look.regular, 0)
@@ -134,9 +134,9 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     }
     private fun size(k: Kept) = android.text.format.Formatter.formatShortFileSize(context, k.file?.length() ?: k.piece.size)
 
-    // ---- come and gone
+    // ---- Opening and closing
 
-    /** The text, cut where the page's own bars stand. */
+    /** The message text, clipped at the page's fixed bars. */
     private val sheet = object : FrameLayout(context) {
         override fun onSizeChanged(w: Int, h: Int, a: Int, b: Int) { clipBounds = android.graphics.Rect(0, 0, w, h) }
         override fun onInterceptTouchEvent(e: MotionEvent) = watch(e)
@@ -170,7 +170,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
         why = null; Post.read(l) { b, no -> if (closed) return@read; body = b; why = no; if (b != null) show(b); lay(); invalidate() }
         if (!l.seen) Desk.work.execute { Post.seen(listOf(l), true) }
     }
-    /** Its marks may have changed meanwhile. */
+    /** The message's flags may have changed. */
     private fun reload() = Desk.work.execute { val n = Letters.of(context).letter(l.id); post { if (n != null) { l = n; bar(); lay(); invalidate() } } }
     private var wants = false
     private val blocked get() = !wants && body?.html?.let(Mime::reaches) == true
@@ -178,7 +178,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
         val at = b.pieces.filter { it.piece.cid != null }.associate { k -> k.piece.cid!! to { k.file ?: wait(k) } }
         web.load(b.html, b.text, at, wants, colors.bright)
     }
-    /** A picture in the text is brought while the text already stands. Called away from the main thread. */
+    /** Downloads an inline picture while the text is already shown. Not called on the main thread. */
     private fun wait(k: Kept): File? { val done = java.util.concurrent.CountDownLatch(1); var f: File? = null; Post.fetch(l, k, {}) { f = it; done.countDown() }; done.await(40, java.util.concurrent.TimeUnit.SECONDS); return f }
     private fun outside() { wants = true; if (on == On.TOP) spots.firstOrNull { it.key == "subject" }?.let { lit = it.key }; body?.let(::show); lay(); invalidate() }
 
@@ -193,7 +193,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     }
     private fun many(mine: String) = Answer.all(l, mine).let { it.first.size + it.second.size > 1 }
 
-    // ---- drawn
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill)
@@ -207,7 +207,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
             else if (SystemClock.uptimeMillis() - born > 250) { busy(c, W / 2, y + 120f); postInvalidateOnAnimation() } else postInvalidateDelayed(120)
         }
         c.restore()
-        // Who wrote it, over all that moves.
+        // The sender stays fixed above the scrolling content.
         fill.color = if (on == On.HEAD) Look.FOCUS else colors.surface; c.drawRect(0f, 0f, W, BAR, fill.apply { if (on == On.HEAD) color = colors.surface }); fill.color = if (on == On.HEAD) Look.FOCUS else colors.surface; c.drawRect(0f, BAR, W, HEAD - 2f, fill)
         if (presses("head")) { fill.color = if (colors.bright) 0x1A000000 else 0x26FFFFFF; c.drawRect(0f, BAR, W, HEAD - 2f, fill) }
         fill.color = if (colors.bright) 0xFFE1E1E1.toInt() else colors.rule; c.drawRect(0f, HEAD - 2f, W, HEAD, fill)
@@ -215,7 +215,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
         val white = on == On.HEAD; val whole = "${DateFormat.getMediumDateFormat(context).format(Date(l.time))} ${DateFormat.format(DateFormat.getBestDateTimePattern(resources.configuration.locales[0], if (DateFormat.is24HourFormat(context)) "Hms" else "hms"), Date(l.time))}"
         date.color = if (white) 0xD0FFFFFF.toInt() else colors.second; val who = l.who.called.let { if (l.out || l.role == Role.DRAFTS || l.role == Role.SENT) "To: " + (l.to.firstOrNull()?.called ?: "") + if (l.to.size + l.cc.size > 1) " + ${l.to.size + l.cc.size - 1}" else "" else it }
         name.color = if (white) Color.WHITE else colors.text
-        // A long name stands over the date, a short one beside it.
+        // A long name goes above the date. A short name goes beside it.
         val d = if (open && !l.out) l.who.at else whole; val room = 612f - date.measureText(d) - 16f
         if (name.measureText(who) <= room) { c.drawText(who, 90f, 137f, name); c.drawText(d, 700f, 137f, date) }
         else { val s = Look.short(who, name, 610f); c.drawText(s, 0, s.length, 90f, 97f, name); val t = Look.short(d, date, 610f); c.drawText(t, 0, t.length, 700f, 137f, date) }
@@ -223,11 +223,11 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private val born = SystemClock.uptimeMillis()
     private fun busy(c: Canvas, x: Float, y: Float) { val t = SystemClock.uptimeMillis() % 1000 / 1000f; fill.style = Paint.Style.STROKE; fill.strokeWidth = 7f; fill.color = colors.bandRule; c.drawCircle(x, y, 40f, fill); fill.color = Look.ACCENT; c.drawArc(x - 40f, y - 40f, x + 40f, y + 40f, t * 360f, 90f, false, fill); fill.style = Paint.Style.FILL }
 
-    /** The bar at the foot goes while one reads on, and comes back on the way up. */
+    /** The bottom bar hides while scrolling down and returns when scrolling up. */
     private val hide: Glide = Glide { foot.translationY = 96f * hide.at - lift }
     private fun bars(there: Boolean) { val to = if (there) 0f else 1f; if (hide.to != to) hide.go(to, 200f) }
 
-    // ---- the finger
+    // ---- Touch
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var last = 0f; private var drags = false; private var not = false; private var menus = false
@@ -279,7 +279,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private fun details() { open = !open; lay(); if (open) scroll.to(0f); invalidate() }
     override fun lets(x: Float, y: Float) = !web.canScrollHorizontally(-1) || y < HEAD + head - scroll.at
 
-    // ---- trackpad and keys
+    // ---- Trackpad and keys
 
     private enum class On { NONE, HEAD, TOP, BODY, FOOT }
     private var on = On.NONE; private var lit = ""
@@ -302,7 +302,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
             On.HEAD -> {}
         }
     }
-    /** Through the text: to the next link that can be seen, else a few lines on. */
+    /** Moves through the text to the next visible link, or else scrolls a few lines. */
     private fun body(way: Int) {
         val was = links.getOrNull(link); on = On.BODY; val a = scroll.at - head; val b = a + low
         val next = if (way > 0) links.indices.firstOrNull { links[it].y0 > (was?.takeIf { w -> w.y1 > a }?.y0 ?: (a - 1f)) + 4f && links[it].y1 <= b } else links.indices.lastOrNull { links[it].y0 < (was?.takeIf { w -> w.y0 < b }?.y0 ?: (b + 1f)) - 4f && links[it].y0 >= max(0f, a) }
@@ -331,7 +331,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private fun side(way: Int) { val s = spots.firstOrNull { it.key == lit } ?: return; spots.filter { it.y0 == s.y0 && (it.x0 - s.x0) * way > 0 }.minByOrNull { abs(it.x0 - s.x0) }?.let(::stand) }
     override fun litActs(): Held? = if (on == On.TOP) spots.firstOrNull { it.key == lit }?.held?.invoke() else if (on == On.BODY) links.getOrNull(link)?.let { k -> Held(k.at.removePrefix("mailto:"), "", listOf(Act("Open", "arrow-square-out", "O") { go(k.at) }, Act("Copy", "copy", "C") { copy(k.at.removePrefix("mailto:")) }, Act("Share", "share-network") { start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, k.at), null)) })) } else null
 
-    // ---- what can be done
+    // ---- Actions
 
     override fun acts(): List<Act> = buildList {
         if (l.out || l.role == Role.DRAFTS) { add(Act("Edit", "pencil-simple", "R") { edit() }); if (l.out && l.trouble.isNotEmpty()) add(Act("Send Again", "resend") { again() }) }
@@ -356,7 +356,7 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
     private fun again() { act { Post.again(it) }; pages.pop() }
     private fun turn(way: Int) { val n = near(); val at = n.indexOfFirst { it.id == l.id }; val to = n.getOrNull(at + way); if (at < 0 || to == null) pages.toast.say(if (way > 0) "No next message" else "No previous message") else pages.swap(LetterPage(context, to, near)) }
     private fun delete() = away("Deleted") { Post.delete(listOf(l)) }
-    /** Gone from here at once; from its list, folded away, a moment after. */
+    /** Leaves the page at once and removes the message from the list shortly after, with an animation. */
     private fun away(said: String, run: () -> Unit) { val p = pages.beneath; pages.pop(); if (said == "Deleted" && p is Erases) p.postDelayed({ p.erase("mail${l.id}") }, 280) else { Desk.work.execute { run() }; pages.toast.say(said) } }
 
     private fun go(u: String) { if (u.startsWith("mailto:")) pages.push(WritePage.mailto(context, box?.id, Uri.parse(u))) else start(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addCategory(Intent.CATEGORY_BROWSABLE)) }
@@ -375,5 +375,5 @@ class LetterPage(context: Context, private var l: Letter, private val near: () -
 
     companion object { const val HEAD = 160f; const val RED = 0xFFEC5050.toInt() }
 }
-/** A list whose rows can be taken away from the page over it. */
+/** A list whose rows can be removed by the page opened over it. */
 interface Erases

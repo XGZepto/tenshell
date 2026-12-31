@@ -15,19 +15,19 @@ import com.android.internal.view.menu.MenuBuilder
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 
-/** BB10's card over a selection: cut, copy, paste, all of it, share; pictures only, their names while pressed. */
+/** BlackBerry 10 selection toolbar with cut, copy, paste, select all and share. A name shows on press or focus. */
 class EditBar(context: Context, private val pages: Pages) : View(context) {
     private var items = emptyList<Int>(); private var run: (Int) -> Unit = {}
     private val about = Rect()
     var up = false; private set
-    /** The cell the trackpad stands on; -1 while the arrows are still the text's. */
+    /** The button the trackpad has focused. -1 while the arrow keys still move in the text. */
     var lit = -1; private set
     private var down = -1; private val dark = Glide { invalidate() }; private var darkOn = -1; private val tip = Glide { invalidate() }
     private val shown = Glide { invalidate() }
     private val card = Paint(Paint.ANTI_ALIAS_FLAG).apply { setShadowLayer(10f, 0f, 3f, 0x66000000) }
     private val fill = Paint(); private val name = Look.text(19f, Look.regular, Color.WHITE, Paint.Align.CENTER)
 
-    /** [about]: the text it is for, in the window. */
+    /** [about]: the bounds of the selected text in the window. */
     fun open(items: List<Int>, about: Rect, lit: Int = -1, run: (Int) -> Unit) {
         val them = ORDER.filter { it in items }; if (them.isEmpty()) { close(); return }
         this.items = them; this.run = run; this.about.set(about); this.lit = lit.coerceAtMost(them.size - 1); down = -1
@@ -38,7 +38,7 @@ class EditBar(context: Context, private val pages: Pages) : View(context) {
 
     private val wide get() = items.size * 81f - 1
     private val left get() = (about.exactCenterX() - wide / 2).coerceIn(7f, 720f - 7f - wide)
-    /** Over the text where there is room, or under its handles, or in the middle of it. */
+    /** Above the text if there is room, else below the handles, else over its middle. */
     private val top get() = if (about.top - GAP - CELL >= Page.BAR + 3) about.top - GAP - CELL else if (about.bottom + UNDER + CELL <= 720f - pages.top.lift - 3) about.bottom + UNDER else ((about.top.coerceAtLeast(40) + about.bottom.coerceAtMost(720)) / 2f - CELL / 2)
 
     override fun onDraw(c: Canvas) {
@@ -76,7 +76,7 @@ class EditBar(context: Context, private val pages: Pages) : View(context) {
     }
     private fun go(n: Int) { val id = items.getOrNull(n) ?: return; run(id) }
 
-    /** The trackpad's click takes it into the card. */
+    /** A trackpad click moves focus into the toolbar. */
     fun enter() { if (up && lit < 0) { lit = 0; invalidate() } }
     fun key(code: Int, e: KeyEvent): Boolean {
         if (!up || lit < 0) return false
@@ -90,7 +90,7 @@ class EditBar(context: Context, private val pages: Pages) : View(context) {
         invalidate(); return true
     }
 
-    /** Android's own selecting, of a field or a letter, with this card in the place of its toolbar. */
+    /** Android's text selection mode, with this toolbar in place of Android's. */
     inner class Mode(private val from: View, private val back: ActionMode.Callback) : ActionMode() {
         private val menu = MenuBuilder(context); private val place = Rect(); private val at = IntArray(2); private var over = false
         private val again = Runnable { if (!over) show() }

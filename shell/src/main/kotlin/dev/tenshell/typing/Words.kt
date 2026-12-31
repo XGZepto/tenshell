@@ -3,20 +3,20 @@ package dev.tenshell.typing
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** The parts of a file of tools/words.py, read where they lie. */
+/** Reads the sections of a file made by tools/words.py, directly from the buffer. */
 class Packed(data: ByteBuffer) {
     private val all: ByteBuffer = data.duplicate().order(ByteOrder.LITTLE_ENDIAN)
     private val at = IntArray(all.getInt(0)) { all.getInt(4 + 4 * it) }
     fun int(part: Int, n: Int) = all.getInt(at[part] + 4 * n)
     fun byte(part: Int, n: Int) = all.get(at[part] + n).toInt() and 255
     fun size(part: Int) = at[part + 1] - at[part]
-    /** The nth of a run of words, where each begins being in the part before. */
+    /** Word [n] of a list. The previous section holds the start offsets. */
     fun word(part: Int, n: Int): String {
         val from = int(part - 1, n); val b = ByteArray(int(part - 1, n + 1) - from)
         for (i in b.indices) b[i] = all.get(at[part] + from + i)
         return String(b, Charsets.UTF_8)
     }
-    /** Its letters into [out]; how many. Two bytes at most each, which is all a folded word has. */
+    /** Decodes the word's letters from UTF-8 into [out] and returns the count. */
     fun letters(part: Int, n: Int, out: CharArray): Int {
         var i = at[part] + int(part - 1, n); val end = at[part] + int(part - 1, n + 1); var k = 0
         while (i < end && k < out.size) {
@@ -27,7 +27,7 @@ class Packed(data: ByteBuffer) {
         }
         return k
     }
-    /** Where [key] stands among them against the nth: as its bytes sort; 0 too when the nth only begins with it and [begins]. */
+    /** Compares word [n] with [key] by bytes. With [begins], a word that starts with [key] returns 0. */
     fun compare(part: Int, n: Int, key: ByteArray, begins: Boolean): Int {
         val from = at[part] + int(part - 1, n); val len = at[part] + int(part - 1, n + 1) - from
         for (i in key.indices) {
@@ -39,7 +39,7 @@ class Packed(data: ByteBuffer) {
     }
 }
 
-/** The form words are matched in: small, without accents, apostrophes or hyphens; "dont" finds "don't". */
+/** The form used for matching: lowercase, without accents, apostrophes or hyphens. "dont" finds "don't". */
 object Fold {
     private val table = HashMap<Char, Char>().apply {
         for ((to, them) in mapOf('a' to "àáâãäåāăą", 'c' to "çćčĉ", 'd' to "ďđð", 'e' to "èéêëēėęě", 'g' to "ğģ", 'i' to "ìíîïīįı", 'k' to "ķ", 'l' to "łľļĺ", 'n' to "ñńňņ",
@@ -48,7 +48,7 @@ object Fold {
     fun fold(word: String) = buildString(word.length) { for (c in word) { val s = c.lowercaseChar(); if (s !in "'’-.") when (s) { 'ß' -> append("ss"); 'œ' -> append("oe"); 'æ' -> append("ae"); else -> append(table[s] ?: s) } } }
 }
 
-/** A language's words, how common each is, and what tends to follow it. */
+/** A language's words, their frequencies and likely next words. */
 class Lexicon(data: ByteBuffer) {
     private val p = Packed(data)
     val size = p.size(4).let { p.size(0) / 4 - 1 }
@@ -68,11 +68,11 @@ class Lexicon(data: ByteBuffer) {
         while (a < b) { val m = (a + b) / 2; val c = p.compare(1, m, key, begins); if (c < 0 || over && c == 0) a = m + 1 else b = m }
         return a
     }
-    /** The words whose folded form begins so, or is it. */
+    /** The words whose folded form starts with [folded]. */
     fun prefix(folded: String): IntRange { val k = folded.toByteArray(); return edge(k, true, false) until edge(k, true, true) }
     fun find(folded: String): IntRange { val k = folded.toByteArray(); return edge(k, false, false) until edge(k, false, true) }
 
-    /** [word] as it has it: its own entry, or the commonest one it folds to; -1. */
+    /** The ID of [word] as spelled, or of the most common word with the same folded form, or -1. */
     fun lookup(word: String): Int {
         val ids = find(Fold.fold(word)); if (ids.isEmpty()) return -1
         var like = -1
@@ -84,6 +84,6 @@ class Lexicon(data: ByteBuffer) {
         val r = runs[first.code shl 8 or letters] ?: return
         for (i in r[0] until r[0] + r[1]) each(p.int(7, i))
     }
-    /** What usually follows, the likeliest first. */
+    /** The likely next words, best first. */
     fun next(id: Int) = IntArray(p.int(9, id + 1) - p.int(9, id)).also { for (i in it.indices) it[i] = p.int(10, p.int(9, id) + i) }
 }

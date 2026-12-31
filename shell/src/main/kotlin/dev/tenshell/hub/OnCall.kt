@@ -13,7 +13,7 @@ import dev.tenshell.phone.Dial
 import dev.tenshell.phone.Lines
 import dev.tenshell.ui.Look
 
-/** The call that is up: first in the Hub, and the way back to it. */
+/** The current call, shown first in the Hub. Opening it returns to the call. */
 class OnCall(private val context: Context) : Row("oncall", 88f * Type.k) {
     private val who = Lines.front?.let { Lines.who(it).title } ?: "Call"
     override val name get() = who

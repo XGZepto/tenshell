@@ -26,7 +26,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Date
 import kotlin.math.roundToInt
 
-/** The details of calls: who it was, a text to them, each call under its day. [ids] are the ones asked for; without, all with this number. */
+/** Call details: the contact, a text button and each call by day. Shows [ids], or else all calls with [number]. */
 class CallPage(context: Context, override val name: String, private val number: String, private val ids: List<Long>? = null) : ListPage(context) {
     override val searches get() = false
     override val top get() = 132f

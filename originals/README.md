@@ -1,19 +1,17 @@
-# BlackBerry 10's own icons, typeface and wallpapers
+# Original BlackBerry assets
 
-The shell looks for BlackBerry's drawings in `/system_ext/media/tenshell` on the phone and uses its own, free ones
-where there are none. `originals.sh` fills that folder from a copy of BlackBerry 10 that you have.
+This script copies the original BlackBerry 10 icons, font and wallpapers from your own BlackBerry 10 software to your
+phone. TenShell uses its own free assets when an original is missing.
 
-There is nothing of BlackBerry's in this repository: only the names of the files and where they lie in the system.
-The files belong to BlackBerry Limited. Whether you may use your copy this way depends on where you live and on the
-licence it came with. Keep what the script makes to yourself: do not upload it, and do not put it in a phone image.
+This repository contains only file names. It does not contain BlackBerry files. The files belong to BlackBerry Limited,
+so check that you are allowed to use your copy. Do not share the extracted files or a phone image that contains them.
 
-## You need
+## Requirements
 
-- A BlackBerry 10 **autoloader** (the `.exe` that installs the system over USB) for the BlackBerry Classic, version
-  10.3.3. It is only read, never run. This is tried with 10.3.3.3216; other versions and phones may lack some files,
-  and those keep our own icons. We do not provide or link to one.
-- The shell installed on the phone, with USB debugging and rooted debugging on.
-- Python 3 with three packages:
+- A BlackBerry Classic autoloader (`.exe`) with BlackBerry 10.3.3. The script is tested with version 10.3.3.3216. It
+  reads the file and does not run it. This project does not provide autoloaders.
+- A phone with TenShell installed, USB debugging and rooted debugging.
+- Python 3 with `numpy`, `pillow` and `fonttools`:
 
   ```sh
   python3 -m venv ~/.venvs/tenshell
@@ -23,29 +21,39 @@ licence it came with. Keep what the script makes to yourself: do not upload it, 
   ~/.venvs/tenshell/bin/pip install numpy pillow fonttools
   ```
 
-## Put them on
+## Import
 
-With the phone plugged in, from the top of the repository:
+1. Connect the phone with USB.
 
-```sh
-PYTHON=~/.venvs/tenshell/bin/python sh originals/originals.sh ~/Downloads/YourAutoloader.exe
-```
+2. Run the script from the main folder of this repository.
 
-It takes a few seconds and ends with a line that counts what went over. Home restarts by itself. The keyboard and
-other apps pick the typeface up after `tools/install.sh`, which also gives it to the rest of Android.
+   ```sh
+   PYTHON=~/.venvs/tenshell/bin/python sh originals/originals.sh ~/Downloads/YourAutoloader.exe
+   ```
 
-| | |
+3. Run the installer to use the BlackBerry font in all apps. The phone restarts.
+
+   ```sh
+   sh tools/install.sh
+   ```
+
+Run steps 2 and 3 again after a LineageOS update.
+
+## Other commands
+
+| Command | Result |
 | --- | --- |
-| `originals.sh` | Puts them on again, from what was taken before |
-| `originals.sh wallpaper Vivid` | Another wallpaper: `Dark`, `Vivid` or `Work` |
-| `originals.sh undo` | Takes them off the phone |
+| `originals.sh` | Copies the extracted files to the phone again |
+| `originals.sh wallpaper Vivid` | Changes the wallpaper to `Dark`, `Vivid` or `Work` |
+| `originals.sh undo` | Removes the original assets from the phone |
 
-A LineageOS update removes them: run `tools/install.sh`, then `originals.sh`, once more.
+The extracted files are stored in `~/.cache/tenshell-originals` on your computer. You can delete this folder at any time.
 
-What was taken stays on your computer in `~/.cache/tenshell-originals`. Delete that folder and it is gone.
+## Files
 
-## How it works
-
-`image.py` finds the two partitions inside the autoloader and reads files out of them. `list.txt` says which file
-stands for which of our icons. `build.py` puts each at the size and place of the icon it replaces, and gives Slate
-the names and line heights of Source Sans, so no page moves.
+| File | Purpose |
+| --- | --- |
+| `originals.sh` | Runs the import and copies files to the phone |
+| `image.py` | Reads files from the autoloader |
+| `build.py` | Resizes icons and adjusts the font for TenShell |
+| `list.txt` | Lists the BlackBerry file for each icon |

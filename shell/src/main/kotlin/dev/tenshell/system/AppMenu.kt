@@ -15,8 +15,8 @@ import dev.tenshell.kit.Menu
 import dev.tenshell.ui.Look
 
 /**
- * What the BlackBerry key brings in an app that is not ours: its own menu where it has one, by
- * whatever name; else BlackBerry's, with what can be done on the page in front.
+ * The BlackBerry key menu for apps that are not ours. It opens the app's own menu if there is one.
+ * Otherwise it shows a BlackBerry menu with the actions on the current page.
  */
 internal class AppMenu(private val service: AccessibilityService) {
     private val main = Handler(Looper.getMainLooper())
@@ -34,7 +34,7 @@ internal class AppMenu(private val service: AccessibilityService) {
     val up get() = window != null && menu.up
 
     fun close() { if (up) menu.close() }
-    /** Another app stands in front. */
+    /** Closes the menu when another app comes to the front. */
     fun front(who: CharSequence?) { if (up && who != null && who != of && who != context.packageName) close() }
     fun end() { window?.close(); window = null }
 
@@ -42,7 +42,7 @@ internal class AppMenu(private val service: AccessibilityService) {
 
     private class Found(val node: AccessibilityNodeInfo, val label: String, val id: String)
 
-    /** What the key will do on this page; nothing if there is nothing to be done. */
+    /** Returns what the key should do on this page, or null if there is nothing to do. */
     fun plan(root: AccessibilityNodeInfo): (() -> Unit)? {
         val from = SystemClock.uptimeMillis()
         root.findAccessibilityNodeInfosByText(more).firstOrNull { it.contentDescription?.toString().equals(more, true) && it.isVisibleToUser && it.isEnabled }
@@ -61,7 +61,7 @@ internal class AppMenu(private val service: AccessibilityService) {
     private fun press(n: AccessibilityNodeInfo, name: String) { Log.i(TAG, "menu: $name ${n.performAction(AccessibilityNodeInfo.ACTION_CLICK)}") }
     private val more by lazy { android.content.res.Resources.getSystem().run { getIdentifier("action_menu_overflow_description", "string", "android").let { if (it != 0) getString(it) else "More options" } } }
 
-    /** What can be pressed outside of lists and web pages: those are the page's contents, not its actions. */
+    /** Collects clickable items. Lists and web pages are skipped, because they are content and not actions. */
     private fun walk(n: AccessibilityNodeInfo, into: MutableList<Found>, deep: Int) {
         if (deep > 40 || !n.isVisibleToUser || n.isEditable) return
         val kind = n.className?.toString().orEmpty()
@@ -90,7 +90,7 @@ internal class AppMenu(private val service: AccessibilityService) {
         ).map { Regex("\\b(${it.first})", RegexOption.IGNORE_CASE) to it.second }
         fun icon(name: String, id: String) = ICONS.firstOrNull { it.first.containsMatchIn(name) }?.second ?: ICONS.firstOrNull { it.first.containsMatchIn(words(id)) }?.second ?: ""
 
-        /** settingsImageView, open_list_button: Settings, Open list. */
+        /** Makes a label from a view id. settingsImageView gives Settings and open_list_button gives Open list. */
         fun words(id: String) = id.replace(Regex("([a-z])([A-Z])"), "$1 $2").replace('_', ' ').split(' ').dropLastWhile { it.lowercase() in PARTS }.joinToString(" ").lowercase().replaceFirstChar(Char::uppercase)
         private val PARTS = setOf("button", "view", "image", "material", "fragment", "icon", "card", "fab", "item", "layout", "container", "floating", "action")
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes ui/Icons.kt from the Phosphor icons (MIT): icons.py PHOSPHOR_ASSETS OUT"""
+"""icons.py PHOSPHOR_ASSETS OUT: writes ui/Icons.kt from the Phosphor icons (MIT License)."""
 import re, sys
 src, out = sys.argv[1:]
 want = """envelope envelope-open bell phone phone-incoming phone-outgoing phone-x chat-circle-text list
@@ -20,13 +20,13 @@ for name in want:
     for style in ("regular", "fill"):
         f = f"{src}/{style}/{name}{'' if style == 'regular' else '-fill'}.svg"
         try: svg = open(f).read()
-        except OSError: print("no", f); continue
+        except OSError: print("Missing icon:", f); continue
         d = " ".join(re.findall(r'<path d="([^"]+)"', svg))
         rows.append(f'        "{name}{"-fill" if style == "fill" else ""}" to "{d}",')
 for name in bold:
     d = " ".join(re.findall(r'<path d="([^"]+)"', open(f"{src}/bold/{name}-bold.svg").read()))
     rows.append(f'        "{name}-bold" to "{d}",')
-# Ours: a keypad's twelve keys, the last row's outer two hollow; a call out and one in.
+# Our own dial pad icon with the outer keys of the last row hollow, and icons for outgoing and incoming calls.
 def cell(r, c):
     x, y = 21 + 75 * c, 12 + 59 * r
     return f"M{x},{y}h64v48h-64Z" + (f"M{x + 11},{y + 11}v26h42v-26Z" if r == 3 and c != 1 else "")

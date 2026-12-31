@@ -15,7 +15,7 @@ import dev.tenshell.kit.Pages
 import dev.tenshell.kit.Row
 import java.util.Date
 
-/** The letters of one conversation, the newest first. */
+/** The messages of one conversation, newest first. */
 class ThreadPage(context: Context, private val one: Letter) : ListPage(context), Erases {
     override val name = one.titled.replace(Regex("(?i)^((re|fw|fwd|aw|wg|sv):\\s*)+"), "").ifEmpty { "No Subject" }
     override val empty get() = "No messages"
@@ -62,7 +62,7 @@ class ThreadPage(context: Context, private val one: Letter) : ListPage(context),
     }
 
     companion object {
-        /** A letter to be read; one that is not sent yet is taken up again. */
+        /** Opens a message. One that is not sent yet opens in the editor. */
         fun open(pages: Pages, l: Letter, now: Boolean = false, near: () -> List<Letter>) { if (l.role == Role.DRAFTS || l.out && l.trouble.isEmpty()) answer(pages, l, 0) else pages.push(LetterPage(pages.context, l, near), now) }
         fun answer(pages: Pages, l: Letter, how: Int) = Post.read(l) { b, no -> if (b == null) pages.toast.say(no ?: "Not here yet") else pages.push(WritePage(pages.context, l.box, l, b, how)) }
     }

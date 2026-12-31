@@ -1,17 +1,17 @@
 package dev.tenshell.people
 
-/** What was typed against names and numbers. */
+/** Matches typed text against names and numbers. */
 object Match {
     fun digits(s: String) = s.filter { it in '0'..'9' }
 
-    /** The last nine digits tell a number, whatever its country's prefix. */
+    /** Numbers match on their last nine digits, so the country code does not matter. */
     fun same(a: String, b: String): Boolean {
         val x = digits(a); val y = digits(b)
         if (x.isEmpty() || y.isEmpty()) return false
         return if (x.length < 9 || y.length < 9) x == y else x.takeLast(9) == y.takeLast(9)
     }
 
-    /** The key of a dial pad a letter is on. */
+    /** The dial pad key for a letter. */
     fun key(c: Char): Char = when (val l = plain(c)) {
         in 'a'..'c' -> '2'; in 'd'..'f' -> '3'; in 'g'..'i' -> '4'; in 'j'..'l' -> '5'; in 'm'..'o' -> '6'; in 'p'..'s' -> '7'; in 't'..'v' -> '8'; in 'w'..'z' -> '9'
         in '0'..'9' -> l; else -> ' '
@@ -20,17 +20,17 @@ object Match {
 
     private fun words(name: String): List<Int> = name.indices.filter { it == 0 && name[0].isLetterOrDigit() || it > 0 && name[it].isLetterOrDigit() && !name[it - 1].isLetterOrDigit() }
 
-    /** Where in the name a word begins with these letters. */
+    /** The range in the name where a word starts with these letters. */
     fun letters(name: String, typed: String): IntRange? {
         if (typed.isEmpty()) return null
         return words(name).firstOrNull { w -> w + typed.length <= name.length && typed.indices.all { plain(name[w + it]) == plain(typed[it]) } }?.let { it until it + typed.length }
     }
-    /** Where a word of the name is on these keys. */
+    /** The range in the name where a word matches these dial pad keys. */
     fun keys(name: String, typed: String): IntRange? {
         if (typed.isEmpty()) return null
         return words(name).firstOrNull { w -> w + typed.length <= name.length && typed.indices.all { key(name[w + it]) == typed[it] } }?.let { it until it + typed.length }
     }
-    /** Where in a written number these digits stand, past its spaces and dashes. */
+    /** The range in a formatted number that matches these digits, ignoring spaces and dashes. */
     fun number(shown: String, typed: String): IntRange? {
         if (typed.isEmpty()) return null
         val at = shown.indices.filter { shown[it] in '0'..'9' }
@@ -39,21 +39,21 @@ object Match {
     }
 }
 
-/** What is typed on the dial pad: digits, and the keyboard's letters, which are digits too until one is not. */
+/** Dial pad input: digits and keyboard letters. Letters count as digits until one has no digit. */
 class Typed {
-    /** The number so far. */
+    /** The number typed so far. */
     var number = ""; private set
-    /** The keys as letters, since the number was last changed another way. */
+    /** The keys typed as letters since the number was last changed another way. */
     var keyed = ""; private set
     private var base = ""
     private val digitOf = HashMap<Int, Char?>()
 
-    /** Letters that are no number: a name. */
+    /** True if the letters can't be a number, so they are a name. */
     val name get() = keyed.indices.any { digitOf[it] == null }
     val letters get() = if (keyed.any(Char::isLetter)) keyed else ""
     val empty get() = number.isEmpty() && keyed.isEmpty()
 
-    /** A key of the keyboard: its letter, and the digit printed on it if it has one. */
+    /** A keyboard key with its letter and its printed digit, if any. */
     fun key(c: Char, digit: Char?) {
         if (keyed.isEmpty()) base = number
         digitOf[keyed.length] = if (c.isDigit() || c in "+*#") c else digit
@@ -68,10 +68,10 @@ class Typed {
     fun clear() { keyed = ""; number = "" }
 }
 
-/** One number found, with what of it was typed. */
+/** A found number and the matched ranges. */
 class Hit(val who: Person, val number: Number, val inName: IntRange?, val inNumber: IntRange?)
 
-/** Letters look for names; digits for numbers and for names on those keys. */
+/** Letters search names. Digits search numbers and names on those dial pad keys. */
 fun find(all: List<Person>, t: Typed, show: (String) -> String, most: Int = 21): List<Hit> {
     val d = if (t.name) "" else Match.digits(t.number); val l = t.letters
     val named = ArrayList<Hit>(); val rest = ArrayList<Hit>()

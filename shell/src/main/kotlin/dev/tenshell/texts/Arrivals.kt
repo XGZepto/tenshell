@@ -22,7 +22,7 @@ import dev.tenshell.kit.Desk
 import dev.tenshell.system.TAG
 import java.io.File
 
-/** A text has come: it is ours to write down. */
+/** Saves a received text message. */
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val parts = Telephony.Sms.Intents.getMessagesFromIntent(i) ?: return
@@ -41,7 +41,7 @@ class SmsReceiver : BroadcastReceiver() {
     }
 }
 
-/** A picture message waits to be fetched. */
+/** Handles a picture message waiting to be downloaded. */
 class MmsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val data = i.getByteArrayExtra("data") ?: return
@@ -59,7 +59,7 @@ class MmsReceiver : BroadcastReceiver() {
     }
 }
 
-/** What became of what we sent. */
+/** Records the result of a sent message. */
 class SentReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val uri = i.data ?: return; val ok = resultCode == Activity.RESULT_OK
@@ -85,7 +85,7 @@ class SentReceiver : BroadcastReceiver() {
     }
 }
 
-/** A call refused with words. */
+/** Rejects a call with a text message. */
 class RespondService : IntentService("respond") {
     @Deprecated("") override fun onHandleIntent(i: Intent?) {
         val to = i?.data?.schemeSpecificPart?.substringBefore('?') ?: return; val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return

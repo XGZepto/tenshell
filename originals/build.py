@@ -1,4 +1,4 @@
-"""build.py IMAGE OUT: BlackBerry 10's icons, typeface and wallpapers, out of your own image, as the shell wants them."""
+"""build.py AUTOLOADER OUT: extracts the BlackBerry 10 icons, font and wallpapers and prepares them for TenShell."""
 import io
 import sys
 from pathlib import Path
@@ -18,7 +18,7 @@ FACES = {"light": "-Light", "regular": "", "semibold": "-Medium", "bold": "-Bold
 
 
 def icon(data, white, side, cx, cy, size=96):
-    """BlackBerry's drawing, as large as ours stands in its square and on the same middle, so nothing moves."""
+    """Scales a BlackBerry icon to the size and position of the TenShell icon it replaces."""
     a = np.asarray(Picture.open(io.BytesIO(data)).convert("RGBA")).copy()
     if white:
         a[..., :3] = 255
@@ -26,7 +26,7 @@ def icon(data, white, side, cx, cy, size=96):
     im = Picture.fromarray(a[ys.min():ys.max() + 1, xs.min():xs.max() + 1])
     k = side * size / max(im.size)
     w, h = max(1, round(im.width * k)), max(1, round(im.height * k))
-    # Premultiplied, so edges take no colour from clear pixels.
+    # Premultiplied alpha, so edges take no color from transparent pixels.
     small = im.convert("RGBa").resize((w, h), Picture.LANCZOS).convert("RGBA")
     out = Picture.new("RGBA", (size, size))
     out.paste(small, (min(max(round(cx * size - w / 2), 0), size - w), min(max(round(cy * size - h / 2), 0), size - h)))
@@ -34,7 +34,7 @@ def icon(data, white, side, cx, cy, size=96):
 
 
 def face(data, ours):
-    """Slate with the names and line heights of the face it stands in for; its em makes up for the other's size."""
+    """Gives the Slate font the names, line heights and size of the Source Sans font it replaces."""
     like, font = TTFont(OURS / f"source_{ours}.ttf"), TTFont(io.BytesIO(data))
     em = font["head"].unitsPerEm = round(font["head"].unitsPerEm * 0.9695)
     k = em / like["head"].unitsPerEm
@@ -92,9 +92,9 @@ def main():
         if data:
             (out / f"wallpapers/{paper}.png").write_bytes(data)
     for path in missing:
-        print("not in this image:", path, file=sys.stderr)
+        print("Not found in this autoloader:", path, file=sys.stderr)
     if not any((out / "icons").iterdir()):
-        sys.exit("Nothing found: is this a BlackBerry 10 autoloader?")
+        sys.exit("No files found. Check that this is a BlackBerry 10 autoloader.")
 
 
 main()

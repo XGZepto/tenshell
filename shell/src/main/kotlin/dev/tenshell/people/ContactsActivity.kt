@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 /** Contacts. */
 class ContactsActivity : AppActivity() { override fun first() = AllPage(this) }
 
-/** A contact another app asks for: to see, to change, to make, to choose. It goes when it is done. */
+/** A contact page opened by another app to view, edit, create or choose. It closes when done. */
 class CardActivity : AppActivity() {
     override fun first(): dev.tenshell.kit.Page {
         val i = intent; val d = i.data
@@ -91,7 +91,7 @@ class CardActivity : AppActivity() {
     private companion object { val CARDS = setOf("text/x-vcard", "text/vcard", "text/directory") }
 }
 
-/** Everyone, the favourites over them; the side panel turns it to the favourites alone, or the groups. */
+/** All contacts with favorites on top. The side panel switches to only favorites or groups. */
 class AllPage(context: Context) : PeopleList(context) {
     private var side = "all"
     private var crowds = listOf<Crowd>()
@@ -136,7 +136,7 @@ class AllPage(context: Context) : PeopleList(context) {
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { faces(c, l, book, g.members, 0f, y, tall - 4f); Type.name.typeface = Look.regular; Type.name.color = if (lit) Color.WHITE else l.colors.text; val s = Look.short(name, Type.name, 590f); c.drawText(s, 0, s.length, tall + 6f, y + tall / 2 + 10f * Type.k, Type.name) }
     }
     companion object {
-        /** Up to three of a group in one square: a tall one at the left, two at the right. */
+        /** Up to three group members' pictures in one square: one tall on the left and two on the right. */
         fun faces(c: Canvas, l: ListPage, book: Book, ids: List<Long>, x: Float, y: Float, size: Float) {
             val bright = l.colors.bright; val p = ids.mapNotNull(book::person).take(3); val h = size / 2
             fun one(who: Person?, x: Float, y: Float, w: Float, t: Float) { val f = book.face(who) { l.invalidate() }; if (f != null) Type.face(c, f, x, y, w, t) else Type.figure(c, x, y, w, bright, t) }
@@ -145,7 +145,7 @@ class AllPage(context: Context) : PeopleList(context) {
     }
 }
 
-/** The favourites: four squares of 176 to a row, 4 between, the name on its shade. */
+/** Favorites: rows of four 176 px squares with 4 px gaps and the name on a shaded strip. */
 private class DearRow(key: String, private val who: List<Person>, private val book: Book, override val cells: List<Act>) : Row(key, 180f) {
     override val own get() = true
     override val whole get() = false
@@ -165,7 +165,7 @@ private class DearRow(key: String, private val who: List<Person>, private val bo
     private companion object { val ink = Look.text(27f, Look.regular, Color.WHITE); val shade = Paint() }
 }
 
-/** A group: who is in it. */
+/** A group's members. */
 class GroupPage(context: Context, private var g: Crowd) : PeopleList(context) {
     override val name get() = g.name
     override val searches get() = false
@@ -182,7 +182,7 @@ class GroupPage(context: Context, private var g: Crowd) : PeopleList(context) {
         Act("Delete", "trash", "Del", last = true) { pages.dialog.ask("Delete", "Delete the group ${g.name}? Its contacts stay.", Act("Cancel") {}, Act("Delete") { val x = g; pages.pop(); Desk.work.execute { Crowds.drop(context, x); post { pages.top.seen() } } }) })
 }
 
-/** A group being made or changed. */
+/** Creates or edits a group. */
 class GroupEdit(context: Context, private val g: Crowd?, start: List<Long>) : FormPage(context) {
     override val name get() = if (g == null) "Create Group" else "Edit Group"
     private val book = Book.of(context)
@@ -215,7 +215,7 @@ class GroupEdit(context: Context, private val g: Crowd?, start: List<Long>) : Fo
     }
 }
 
-/** Several to pick, ticked as one goes. */
+/** Picks several contacts with checkboxes. */
 class ManyPage(context: Context, private val not: Set<Long>, private val got: (List<Long>) -> Unit) : PeopleList(context) {
     override val name = "Add Contacts"
     private var up = false
@@ -227,7 +227,7 @@ class ManyPage(context: Context, private val not: Set<Long>, private val got: (L
     override fun back(): Boolean { selectNone(); return false }
 }
 
-/** Contacts in a file: how many there are, and into the phone with them. */
+/** Imports contacts from a file and shows how many there are. */
 class FilePage(context: Context, private val file: Uri?) : ListPage(context) {
     override val name = "Import Contacts"
     override val searches get() = false

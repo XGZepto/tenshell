@@ -17,13 +17,13 @@ import android.provider.ContactsContract.CommonDataKinds.Website
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
-/** Contacts as files keep them (vCard 2.1, 3.0 and 4.0). */
+/** Reads contacts from vCard files (2.1, 3.0 and 4.0). */
 object Vcard {
     fun read(b: ByteArray): List<Given> = parse(String(b, Charsets.UTF_8), ::picture)
     private fun picture(b: ByteArray): Bitmap? = BitmapFactory.decodeByteArray(b, 0, b.size)
 
     fun parse(text: String, picture: (ByteArray) -> Bitmap? = { null }): List<Given> {
-        // Folded lines are one: a space begins the rest, and "=" ends a quoted-printable one that goes on.
+        // Joins folded lines. A leading space or a trailing quoted-printable "=" continues a line.
         val lines = ArrayList<String>()
         for (l in text.split("\r\n", "\n", "\r")) {
             val o = lines.lastOrNull()
@@ -60,7 +60,7 @@ object Vcard {
     private class Made { var name = ""; var made = ""; var company = ""; var job = ""; val numbers = ArrayList<Pair<String, Int>>(); val mails = ArrayList<Pair<String, Int>>(); var place = ""; var note = ""; var web = ""; val days = ArrayList<Pair<LocalDate, Int>>(); var picture: Bitmap? = null }
     private fun day(v: String) = v.take(10).let { s -> try { LocalDate.parse(if ('-' in s) s else "${s.take(4)}-${s.substring(4, 6)}-${s.substring(6, 8)}") } catch (e: Exception) { null } }
     private fun plain(v: String) = parts(v, false).firstOrNull().orEmpty().trim()
-    /** Cut at the semicolons that are not escaped. */
+    /** Splits at unescaped semicolons. */
     private fun parts(v: String, cut: Boolean = true): List<String> {
         val out = ArrayList<String>(); val b = StringBuilder(); var n = 0
         while (n < v.length) { val c = v[n]; if (c == '\\' && n + 1 < v.length) { n++; b.append(if (v[n] == 'n' || v[n] == 'N') '\n' else v[n]) } else if (c == ';' && cut) { out += b.toString(); b.setLength(0) } else b.append(c); n++ }

@@ -18,20 +18,19 @@ import dev.tenshell.home.HomeActivity
 import dev.tenshell.ui.Look
 
 /**
- * What the light uncovers: home or the app as it stood when the screen went off. The real one
- * comes in behind Android's own lock, which has its own face and its own way of leaving; none
- * of that is seen, as this lies over it until the real one stands.
+ * A picture of home or of the last app, shown under the lock screen as it is swiped away. It hides
+ * Android's unlock animation until the real screen is ready.
  */
 class Below(context: Context, private val status: Status) : View(context) {
     private var app: Bitmap? = null; private var bright = false; private var home = true; private var of = -1
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG); private val box = RectF()
 
-    /** Which it is, and the app's picture: Android takes that as the screen goes off. */
+    /** Finds whether home or an app is in front, and gets the app's screenshot. */
     fun look() = AppLift.work.execute {
         try {
             val t = ActivityTaskManager.getInstance().getTasks(1).firstOrNull()
             val at = t == null || t.activityType == WindowConfiguration.ACTIVITY_TYPE_HOME || t.activityType == WindowConfiguration.ACTIVITY_TYPE_RECENTS
-            // Android does not always have one ready: then it is asked to make one, or the last we had of it stands in.
+            // Take a new screenshot if Android has none. If that fails, the previous one for this app is kept.
             val shot = if (at) null else TaskSnapshotManager.getInstance().run { getTaskSnapshot(t.taskId, TaskSnapshotManager.RESOLUTION_ANY) ?: takeTaskSnapshot(t.taskId, false) }
             val b = shot?.wrapToBitmap(); val light = shot != null && shot.appearance and WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS != 0
             Log.i(TAG, "below: ${t?.taskId} ${t?.topActivity?.shortClassName} home=$at picture=${b != null}")
@@ -39,10 +38,10 @@ class Below(context: Context, private val status: Status) : View(context) {
         } catch (e: Exception) { Log.w(TAG, "below: $e") }
     }
 
-    /** Nothing is known of what is to come: the ground alone is there. */
+    /** True when there is no picture, so only the wallpaper is drawn. */
     val blank get() = app == null
 
-    /** Home is drawn anew: it may have changed since. */
+    /** Takes a fresh picture of home, or clears the picture if [plain]. */
     fun ready(plain: Boolean) {
         if (plain) { app = null; bright = false; invalidate(); return }
         if (!home) return
@@ -63,9 +62,9 @@ class Below(context: Context, private val status: Status) : View(context) {
     }
 
     companion object {
-        /** Home is drawn for its picture, not for the screen: nothing moves on, and there is no frame to ask the time of. */
+        /** True while home is drawn into a picture, when no frame time is available. */
         private var posing = false
-        /** The frame's time, for what moves as it draws. */
+        /** The current frame time, for animations that run while drawing. */
         fun frame() = if (posing) System.nanoTime() else android.view.Choreographer.getInstance().frameTimeNanos
         private val DARK = floatArrayOf(0f, 0f, 0f); private val LIGHT = floatArrayOf(1f, 1f, 1f)
     }

@@ -9,7 +9,7 @@ import dev.tenshell.kit.Type
 import dev.tenshell.ui.Look
 import kotlin.math.roundToInt
 
-/** Someone in a list: the picture against the edge, the name, where they work. */
+/** A contact row with the picture at the edge, the name and the company. */
 class PersonRow(private val book: Book, val who: Person, private val opened: Boolean = false, override val ticks: Boolean = true, private val hit: IntRange? = null, private val held: () -> List<Act>, private val go: () -> Unit) : Row("p${who.id}", (94f * Type.k).roundToInt().toFloat()) {
     override val name get() = who.name
     override fun acts() = held()
@@ -27,14 +27,14 @@ class PersonRow(private val book: Book, val who: Person, private val opened: Boo
     }
 }
 
-/** The way to a new one, over all there are. */
+/** The "New Contact" row at the top of the list. */
 class NewRow(private val go: () -> Unit) : Row("new", (94f * Type.k).roundToInt().toFloat()) {
     override val name = "New Contact"
     override fun open() = go()
     override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) { Look.icon(c, "user-plus-fill", 45f, y + 45f, 52f, if (lit) Color.WHITE else Look.ACCENT); Type.name.typeface = Look.regular; Type.name.color = if (lit) Color.WHITE else l.colors.text; c.drawText(name, tall + 6f, y + tall / 2 + 10f * Type.k, Type.name) }
 }
 
-/** What an opened row shows under it: its page, and a line for each number. */
+/** A row under an expanded contact, for the contact page or one number. */
 class UnderRow(key: String, private val icon: String, override val name: String, override val about: String, private val held: () -> List<Act> = { emptyList() }, private val go: () -> Unit) : Row(key, (88f * Type.k).roundToInt().toFloat()) {
     override val own get() = true
     override fun open() = go()
@@ -51,7 +51,7 @@ class UnderRow(key: String, private val icon: String, override val name: String,
     }
 }
 
-/** Words with the part that was typed in the accent. */
+/** Draws text with the matched part in the accent color. */
 fun written(c: Canvas, s: CharSequence, x: Float, y: Float, p: android.text.TextPaint, hit: IntRange?, lit: Boolean) {
     if (hit == null || lit || hit.last >= s.length) { c.drawText(s, 0, s.length, x, y, p); return }
     val ink = p.color; var at = x

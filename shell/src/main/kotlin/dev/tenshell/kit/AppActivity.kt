@@ -11,11 +11,11 @@ import dev.tenshell.hub.Attaches
 import dev.tenshell.people.Asks
 import dev.tenshell.ui.Look
 
-/** One of our own apps: a stack of pages. */
+/** Base activity for our apps, which are a stack of pages. */
 abstract class AppActivity : Activity(), Attaches, Asks {
     protected lateinit var pages: Pages
     abstract fun first(): Page
-    /** Asked for something in particular. */
+    /** Handles an intent that asks for something specific. */
     open fun asked(i: Intent) {}
 
     override fun onCreate(saved: Bundle?) {
@@ -45,7 +45,7 @@ abstract class AppActivity : Activity(), Attaches, Asks {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) { super.onActivityResult(code, result, data); asker.got(code, result, data) }
 }
 
-/** Something another app gives back. */
+/** Starts another app for a result and passes it to a callback. */
 class Asker(private val a: Activity) {
     private var wait: ((Intent) -> Unit)? = null
     fun ask(i: Intent, got: (Intent) -> Unit) { wait = got; try { a.startActivityForResult(i, ASK) } catch (e: Exception) { wait = null } }

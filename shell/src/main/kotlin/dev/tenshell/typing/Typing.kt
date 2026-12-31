@@ -26,19 +26,19 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 
-/** The phone's keys, as an input method: they come here before the app has them. */
+/** The hardware keyboard as an input method, which gets key events before the app. */
 class Typing : InputMethodService(), Typist.Host {
     private val main = Handler(Looper.getMainLooper())
-    /** Finds the words; the keys never wait for it but at a word's end. */
+    /** Finds word predictions on another thread. Keys wait for it only at the end of a word. */
     private val brain = Executors.newSingleThreadExecutor { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DISPLAY); r.run() }, "words") }
     private val typist = Typist(this)
     private lateinit var board: Board
     private lateinit var mark: Mark; private lateinit var corner: Overlay
 
-    /** The field is in one of our own pages, which move with the board. */
+    /** The focused field is in one of our own pages, which move with the panel. */
     private var ours = false
     private var target = 0
-    /** What the app is told: in others' windows it keeps its height until Android has it down. */
+    /** The height reported to the app. Other apps keep it until Android has hidden the panel. */
     private var told = 0
     private var shown = false
 
@@ -51,7 +51,7 @@ class Typing : InputMethodService(), Typist.Host {
     override fun onDestroy() { super.onDestroy(); main.removeCallbacksAndMessages(null); corner.close(); pane?.close(); brain.shutdown() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); board.restyle() }
 
-    // ---- the window
+    // ---- Window
 
     override fun onCreateInputView(): View {
         window.window?.run { setDecorFitsSystemWindows(false); setDimAmount(0f) }
@@ -60,16 +60,16 @@ class Typing : InputMethodService(), Typist.Host {
     }
     override fun onEvaluateInputViewShown() = true
     override fun onEvaluateFullscreenMode() = false
-    /** Not because an app would like a keyboard: only while there is something to see. Our own pages have it ready, with nothing on it. */
+    /** Shown only when there is content, even if an app requests it. Our own pages keep it ready and empty. */
     override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean {
         if (ours || target > 0) return true
-        // Refused only, it would count as shown, and the board's own wish later as nothing new.
+        // Refusing alone leaves it counted as shown, so a later request to show the panel would be ignored.
         main.post { if (target == 0 && !ours) requestHideSelf(0) }
         return false
     }
     override fun onWindowShown() { super.onWindowShown(); shown = true; main.removeCallbacks(cleared); main.post { leaveBack() }; if (target == 0 && !ours) requestHideSelf(0) }
     override fun onWindowHidden() { super.onWindowHidden(); shown = false; if (target == 0) { if (ours) cleared.run() else main.postDelayed(cleared, 400) } }
-    /** Android has it down only a little after it says so. */
+    /** Android hides the window a little after reporting it hidden. */
     private val cleared = Runnable { if (target == 0) { told = 0; board.slide.set(0f); board.requestLayout() } }
 
     private val place = IntArray(2)
@@ -80,7 +80,7 @@ class Typing : InputMethodService(), Typist.Host {
         if (told > 0) out.touchableRegion.set(Rect(0, foot - told, 720, foot)) else out.touchableRegion.setEmpty()
     }
 
-    /** Android would have Back put the board away; it is the app's. */
+    /** Android would use Back to hide the input method. Back belongs to the app. */
     private fun leaveBack() {
         try { InputMethodService::class.java.getDeclaredMethod("unregisterDefaultOnBackInvokedCallback").apply { isAccessible = true }.invoke(this) } catch (e: ReflectiveOperationException) { Log.w("TenShell", "back: $e") }
     }
@@ -92,25 +92,25 @@ class Typing : InputMethodService(), Typist.Host {
             if (!shown) requestShowSelf(0)
             currentInputConnection?.performPrivateCommand(Slide.BOARD, Bundle().apply { putInt("tall", tall); putLong("start", start) })
             board.slide.go(tall.toFloat(), start)
-        } else if (tall == 0) requestHideSelf(0) // Android takes it down, and brings the app's page after it.
+        } else if (tall == 0) requestHideSelf(0) // Android hides the window and then brings the app's page after it.
         else if (was == 0 || !shown) { board.slide.set(tall.toFloat()); requestShowSelf(0) }
         else board.slide.go(tall.toFloat(), start)
         board.requestLayout()
     }
-    /** The board is down, and no field of ours wants it. */
+    /** Hides the window once the panel is down and no field needs it. */
     private fun gone() { if (shown && typist.kind == Kind.NONE) requestHideSelf(0) }
 
     override fun changed() {
-        // The tray of Chinese comes and goes at once, as BlackBerry's does.
+        // The Chinese list opens and closes without animation, as on a BlackBerry.
         val tray = board.tray; val tall = board.look()
         if (tray && !board.tray) move(tall, SystemClock.uptimeMillis() - Slide.MS.toLong()) else move(tall); board.invalidate()
         mark.shift = typist.shift; mark.alt = typist.alt; marked()
     }
     private fun marked() { val v = if (mark.any) View.VISIBLE else View.GONE; if (mark.visibility != v) mark.visibility = v; mark.invalidate() }
 
-    // ---- the field
+    // ---- Text field
 
-    /** Where the cursor is, and where it will be told to have been on the way there. */
+    /** The current cursor selection. [due] holds positions that selection updates are still expected to report. */
     private var at = 0; private var to = 0; private val due = ArrayDeque<Int>()
     private var field: EditorInfo? = null
 
@@ -154,7 +154,7 @@ class Typing : InputMethodService(), Typist.Host {
 
     override fun onAppPrivateCommand(action: String?, data: Bundle?) { if (action == Slide.BOARD && ours && data != null) { typist.begin(Kind.NONE, "", false, false, false); move(0, data.getLong("start")) } }
 
-    // ---- the keys
+    // ---- Keys
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (code == KeyEvent.KEYCODE_BACK && list?.up == true) { unlist(); return true }
@@ -165,7 +165,7 @@ class Typing : InputMethodService(), Typist.Host {
     override fun onKeyUp(code: Int, e: KeyEvent) = typist.key(Key(code, false, letter(e, 0), letter(e, KeyEvent.META_ALT_ON)))
     private fun letter(e: KeyEvent, meta: Int): Char { val c = e.getUnicodeChar(meta); return if (c and KeyCharacterMap.COMBINING_ACCENT != 0 || c > 0xFFFF) '\u0000' else c.toChar() }
 
-    // ---- what the rules ask for
+    // ---- Calls from the typing rules
 
     override fun put(text: String, instead: Int) {
         val ic = currentInputConnection ?: return
@@ -175,7 +175,7 @@ class Typing : InputMethodService(), Typist.Host {
     }
     override fun compose(text: String) { val ic = currentInputConnection ?: return; if (text.isEmpty()) { ic.setComposingText("", 1); ic.finishComposingText() } else ic.setComposingText(text, 1) }
     override fun press(code: Int) { if (code == KeyEvent.KEYCODE_DEL && at == to && at > 0) { at--; to = at; due += at }; sendDownUpKeyEvents(code) }
-    // The field keeps its own count of Shift: it is told of it only while text is being chosen.
+    // The field tracks Shift itself, so it is only sent while selecting text.
     private var shifted = false
     override fun choose(code: Int) {
         val ic = currentInputConnection ?: return; val now = SystemClock.uptimeMillis()
@@ -205,7 +205,7 @@ class Typing : InputMethodService(), Typist.Host {
     }
     override fun settle() {
         val j = job ?: return
-        // One that takes longer is still shown when it comes; a word's end does not wait for it.
+        // A late result is still shown when it arrives. The end of a word does not wait for it.
         val g = try { j.get(60, TimeUnit.MILLISECONDS) } catch (e: java.util.concurrent.TimeoutException) { Log.w("TenShell", "words: late"); return } catch (e: java.util.concurrent.ExecutionException) { Log.w("TenShell", "words", e); null } catch (e: java.util.concurrent.CancellationException) { null }
         if (job !== j) return; job = null; if (g != null) typist.guessed(asked, g.words, g.correction)
     }
@@ -215,7 +215,7 @@ class Typing : InputMethodService(), Typist.Host {
     override fun learn(before: String?, word: String) { val l = typist.language; brain.execute { engine(l)?.history?.learn(before, word) } }
     override fun forget(word: String) { val l = typist.language; brain.execute { engine(l)?.history?.forget(word) } }
 
-    // ---- languages
+    // ---- Languages
 
     private fun currentInputMethodSubtype(): InputMethodSubtype? = manager.currentInputMethodSubtype
     private val manager by lazy { getSystemService(android.view.inputmethod.InputMethodManager::class.java) }
@@ -228,11 +228,14 @@ class Typing : InputMethodService(), Typist.Host {
     private val named = Runnable { mark.language = ""; marked() }
     private var choice = -1; private var list: Tongues? = null; private var pane: Overlay? = null
     private fun made() = list ?: Tongues(applicationContext) { n -> val all = offered; unlist(); if (n >= 0 && all != null) all.second.getOrNull(n)?.let { switchInputMethod(all.first.id, it) } }.also { list = it; pane = Overlay(applicationContext, it, "TenShell languages", 720, true) }
-    /** Whatever became of Alt, the list never stays behind. */
+    /** Hides the language list, whatever happened to Alt. */
     private fun unlist() { choice = -1; main.removeCallbacks(listed); list?.leave() }
     private val offered get() = manager.inputMethodList.firstOrNull { it.packageName == packageName }?.let { m -> m to manager.getEnabledInputMethodSubtypeList(m, true) }
     private val listed = Runnable { if (choice >= 0) made().show(offered!!.second.map { it.getDisplayName(this, packageName, applicationInfo).toString() }, choice) }
-    /** Alt held: each Enter goes one on, in their order; letting go of Alt takes it. A short press needs no list. */
+    /**
+     * While Alt is held, each Enter moves to the next language and releasing Alt selects it. A short press
+     * shows no list.
+     */
     override fun language(done: Boolean) {
         val (method, all) = offered ?: return
         if (all.size < 2) return

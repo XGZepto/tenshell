@@ -9,7 +9,7 @@ import android.os.SystemClock
 import android.view.View
 import dev.tenshell.ui.Look
 
-/** A touch that opens nothing brings BlackBerry's word on how to unlock, and arrows going up, first at the right and then at the left. */
+/** BlackBerry's unlock hint with rising arrows, on the right first and then the left. */
 class Hint(context: Context) : View(context) {
     private var from = 0L
     init { visibility = GONE }
@@ -36,7 +36,7 @@ class Hint(context: Context) : View(context) {
         postInvalidateOnAnimation()
     }
 
-    /** Three, each above and behind the one before, growing as they rise and slow down. */
+    /** Draws three arrows in a row that grow and slow down as they rise. */
     private fun arrows(c: Canvas, t: Float, x: Float) {
         if (t < 0f || t > 1100f) return
         val e = (t / 850f).coerceAtMost(1f).let { 1 - (1 - it) * (1 - it) }

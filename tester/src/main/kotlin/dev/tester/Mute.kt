@@ -1,6 +1,6 @@
 package dev.tester
 
-/** As root: CLASSPATH=<apk> app_process / dev.tester.Mute 1. Nothing at all comes out of the phone until 0, or a restart. */
+/** Run as root: CLASSPATH=<apk> app_process / dev.tester.Mute 1. The phone is silent until 0 or a restart. */
 object Mute {
     @JvmStatic fun main(a: Array<String>) {
         val s = Class.forName("android.media.AudioSystem")

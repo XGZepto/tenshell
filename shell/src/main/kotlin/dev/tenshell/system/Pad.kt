@@ -15,10 +15,10 @@ import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 
-/** Our side of Android's PIN pad: what kind it is, and what it says to what was typed. */
+/** The shell's side of Android's PIN pad. It reports the pad type and the result of each entry. */
 class Pad(private val context: Context, private val told: (kind: Int, word: String?) -> Unit, private val refused: (String) -> Unit, private val taken: () -> Unit) {
     var kind = FIGURES; private set
-    /** Android's pad stands; what was entered before that waits for it. */
+    /** True when Android's pad is ready. Input typed earlier waits in [early]. */
     private var there = false; private var early: CharArray? = null
     private var keys: Messenger? = null
     private val here = Messenger(Handler(Looper.getMainLooper()) { m ->
@@ -34,12 +34,12 @@ class Pad(private val context: Context, private val told: (kind: Int, word: Stri
         true
     })
 
-    /** Asks the service that can reach the pad. */
+    /** Asks the accessibility service to find the pad. */
     fun look() { there = false; context.sendBroadcast(Intent(Keys.PAD).setPackage(context.packageName).putExtra("to", here).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)) }
-    /** Another go: nothing waits from the last. */
+    /** Clears any waiting input. */
     fun fresh() { there = false; early?.fill(' '); early = null }
 
-    /** Straight to the service, in its own process: never through a broadcast. */
+    /** Sends the input directly to the service's process, never through a broadcast. */
     fun enter(what: CharArray) {
         if (!there) { early = what; return }
         try { keys?.send(Message.obtain(null, ENTER).apply { data = Bundle().apply { putCharArray("typed", what) } }) ?: refused("Try again") } catch (e: RemoteException) { keys = null; refused("Try again") }
@@ -52,7 +52,7 @@ class Pad(private val context: Context, private val told: (kind: Int, word: Stri
     }
 }
 
-/** The service's side: Android's pad lies under our page, and its keys are pressed one by one. */
+/** The service side. It presses the keys of Android's pad, which is under our page. */
 internal class PadKeys(private val service: AccessibilityService) {
     private val guard = service.getSystemService(android.app.KeyguardManager::class.java)
     private val thread = HandlerThread("pad").apply { start() }
@@ -66,7 +66,7 @@ internal class PadKeys(private val service: AccessibilityService) {
 
     fun look(m: Messenger) { to = m; work.removeCallbacksAndMessages(null); work.post { ask(0) } }
 
-    /** The pad takes a moment to come. */
+    /** Retries until Android's pad appears. */
     private fun ask(n: Int) {
         service.clearCache()
         val kind = when { find("simPinEntry") != null || find("pukEntry") != null -> Pad.SIM; find("key0") != null -> Pad.FIGURES; find("passwordEntry") != null -> Pad.WORDS; find("lockPatternView") != null -> Pad.OTHER; else -> Pad.NONE }
@@ -78,7 +78,7 @@ internal class PadKeys(private val service: AccessibilityService) {
     }
 
     private fun word() = find("bouncer_primary_message_area")?.text?.toString().orEmpty()
-    /** Too many tries: it takes nothing for a while. */
+    /** True while the pad is disabled after too many wrong entries. */
     private fun shut() = (find("key0") ?: find("passwordEntry"))?.isEnabled == false
     private fun say(what: Int, kind: Int, word: String?) { try { to?.send(Message.obtain(null, what, kind, 0).apply { replyTo = here; data = Bundle().apply { putString("word", word) } }) } catch (e: RemoteException) { to = null } }
 
@@ -96,21 +96,21 @@ internal class PadKeys(private val service: AccessibilityService) {
             }
         }
         typed.fill(' ')
-        // It asks its keeper, then opens, or empties itself and says so.
+        // Android checks the input, then unlocks or clears the field and shows a message.
         val from = SystemClock.uptimeMillis()
         while (SystemClock.uptimeMillis() - from < 4000) {
             SystemClock.sleep(25)
-            // It opens the phone first and takes its time to go: ours need not wait for that.
+            // The phone unlocks before the pad disappears, so don't wait for the pad.
             if (!sim && !guard.isDeviceLocked) { Log.i(TAG, "pad: taken after ${SystemClock.uptimeMillis() - from}"); say(Pad.YES, 0, null); return }
             service.clearCache()
             if (find("key0") == null && find("passwordEntry") == null) return
             val w = word(); val left = (find("pinEntry") ?: find("simPinEntry") ?: find("passwordEntry"))?.let { if (it.isShowingHintText) 0 else it.text?.length ?: 0 } ?: 0
-            // Of one that is too short it says nothing, it only empties itself; so it does on its way out after the right one.
+            // A too short PIN only clears the field, with no message.
             if (left == 0 && !shut() && (w.isNotEmpty() && w != quiet || short && SystemClock.uptimeMillis() - from > 300) || shut() && w.any { it.isDigit() }) { Log.i(TAG, "pad: refused after ${SystemClock.uptimeMillis() - from} ms"); say(Pad.NO, 0, if (shut()) w else if (sim || find("key0") != null) "Incorrect PIN" else "Incorrect password"); if (shut()) count(); return }
         }
         say(Pad.NO, 0, "Try again")
     }
-    /** Android's keys click when they are pressed from here too, all at once: ours clicked already, each in its time. */
+    /** Turns off touch sounds while pressing Android's keys, because our keys have already clicked. */
     private fun hush(press: () -> Unit) {
         val on = Settings.System.getInt(service.contentResolver, CLICKS, 1) != 0
         if (on) { kept.edit().putBoolean(CLICKS, true).commit(); clicks(false) }
@@ -119,10 +119,10 @@ internal class PadKeys(private val service: AccessibilityService) {
     private val kept = service.createDeviceProtectedStorageContext().getSharedPreferences("pad", 0)
     private fun clicks(on: Boolean) { try { Settings.System.putInt(service.contentResolver, CLICKS, if (on) 1 else 0) } catch (e: RuntimeException) { Log.w(TAG, "clicks: $e") } }
     private fun loud() { clicks(true); kept.edit().remove(CLICKS).apply() }
-    /** Stopped in the middle of it: the phone gets its clicks back. */
+    /** Restores touch sounds if the service stopped while they were off. */
     init { work.post { if (kept.getBoolean(CLICKS, false)) loud() } }
 
-    /** What the pad says before anything was typed. */
+    /** The pad's message before anything is typed. */
     private var quiet = ""
     private fun count() { work.postDelayed({ service.clearCache(); if (shut()) { say(Pad.KIND, Pad.NONE, word()); count() } else say(Pad.KIND, Pad.NONE, null) }, 500) }
 

@@ -11,35 +11,35 @@ import dev.tenshell.ui.Look
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** What stands in a list. */
+/** A list row. */
 abstract class Row(val key: String, val tall: Float) {
     open val lights get() = true
-    /** Rows of one kind have the same cells: the trackpad keeps to a column of them. */
+    /** Rows of one kind have the same cells, so the trackpad stays in one column. */
     open val kind: Any get() = javaClass
-    /** It stays at the top while what belongs to it passes under it. */
+    /** Stays at the top while the rows under it scroll. */
     open val stays get() = !lights
-    /** It draws its own ground, held or lit. */
+    /** The row draws its own pressed and focused background. */
     open val own get() = false
     open val name = ""
     open val about = ""
     abstract fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean)
     open fun open() {}
-    /** The menu of the held row; empty: it has none. */
+    /** The long press menu. Empty means none. */
     open fun acts(): List<Act> = emptyList()
-    /** Cells at its right, pressed on their own. */
+    /** Separately clickable cells at the right. */
     open val cells get() = emptyList<Act>()
-    /** One at its left: the picture. */
+    /** The clickable cell at the left, used for the picture. */
     open val left: Act? get() = null
-    /** It is a thing to press itself, besides its cells. */
+    /** Whether the row itself can be focused, not only its cells. */
     open val whole get() = true
-    /** The cell the trackpad comes to first. */
+    /** The cell the trackpad focuses first, or -1 for the row. */
     open val start get() = -1
-    /** The cell under a finger, [x] from the row's left. */
+    /** The cell at [x] from the row's left edge. */
     open fun cellAt(x: Float): Act? = cells.asReversed().getOrNull(((W - x) / Item.CELL).toInt())
     open val ticks get() = false
 }
 
-/** A day, a letter, a section. */
+/** A header for a day, letter or section. */
 class Band(private val words: String, private val held: () -> List<Act> = { emptyList() }) : Row("band $words", (40f * Type.k).roundToInt().toFloat()) {
     override val lights get() = false
     override val name get() = words
@@ -51,7 +51,7 @@ class Band(private val words: String, private val held: () -> List<Act> = { empt
     }
 }
 
-/** BB10's row of two lines: its mark, who, when, what. */
+/** BlackBerry 10 two line row with an icon, name, time and text. */
 open class Item(
     key: String, val icon: String, private val ink: Int, override val name: String, override val about: String, private val time: String = "",
     private val bold: Boolean = false, private val face: Bitmap? = null, private val colour: Int = 0, private val marks: List<String> = emptyList(),
@@ -94,7 +94,7 @@ open class Item(
     companion object { const val CELL = 122f; const val RED = 0xFFEC5050.toInt() }
 }
 
-/** The list's type, which grows with the Font Size; rows grow with it. */
+/** List text styles. Text and row height grow with the Font Size. */
 object Type {
     val k = max(1f, Look.scale)
     val band = Look.words(24f, Look.semibold, 0)
@@ -102,14 +102,14 @@ object Type {
     val text = Look.words(28f, Look.light, 0)
     val time = Look.words(24f, Look.regular, 0, Paint.Align.RIGHT)
     val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER)
-    /** Nobody's picture: a figure. */
+    /** Draws a placeholder figure for a missing photo. */
     fun figure(c: Canvas, x: Float, y: Float, size: Float, bright: Boolean, tall: Float = size, ground: Int = if (bright) 0xFFD5D5D5.toInt() else 0xFF141414.toInt()) {
         c.save(); c.clipRect(x, y, x + size, y + tall); if (ground != 0) c.drawColor(ground)
         shape.color = if (bright) 0xFF888888.toInt() else 0xFF3C3C3C.toInt()
         val s = minOf(size, tall); c.translate(x + (size - s) / 2, y + tall - s); c.scale(s, s); c.drawPath(someone, shape); c.restore()
     }
     private val shape = Paint(Paint.ANTI_ALIAS_FLAG)
-    /** Head and shoulders in a square of 1. */
+    /** A head and shoulders shape in a 1 by 1 square. */
     val someone = android.graphics.Path().apply {
         moveTo(.5f, .1f); cubicTo(.65f, .1f, .7f, .21f, .7f, .36f); cubicTo(.7f, .52f, .59f, .64f, .5f, .64f); cubicTo(.41f, .64f, .3f, .52f, .3f, .36f); cubicTo(.3f, .21f, .35f, .1f, .5f, .1f); close()
         moveTo(.06f, .94f); cubicTo(.08f, .83f, .12f, .79f, .2f, .76f); lineTo(.38f, .67f); lineTo(.5f, .75f); lineTo(.62f, .67f); lineTo(.8f, .76f); cubicTo(.88f, .79f, .92f, .83f, .94f, .94f); close()
@@ -117,7 +117,7 @@ object Type {
     private val image = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val from = Rect(); private val to = RectF()
 
-    /** A picture filling a square. */
+    /** Draws a picture cropped to fill the box. */
     fun face(c: Canvas, b: Bitmap, x: Float, y: Float, size: Float, tall: Float = size) {
         val w = b.width.toFloat(); val h = b.height.toFloat(); val s = minOf(w / size, h / tall)
         from.set(((w - size * s) / 2).toInt(), ((h - tall * s) / 2).toInt(), ((w + size * s) / 2).toInt(), ((h + tall * s) / 2).toInt())

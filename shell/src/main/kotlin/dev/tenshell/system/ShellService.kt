@@ -10,7 +10,7 @@ import android.util.Log
 import dev.tenshell.phone.Lines
 import dev.tenshell.ui.Look
 
-/** SystemUI's side door to us: through it we hold the edges, the app in front, the bar and the lock screen's face. */
+/** The service SystemUI binds to. It runs the edge gestures, app animations, status bar and lock screen. */
 class ShellService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var edge: BottomEdge? = null
@@ -38,14 +38,14 @@ class ShellService : Service() {
         override fun powerMenu(shown: Boolean) {
             if (shown == android) return
             android = shown
-            // Android says so of every window of its own; ours goes over the power menu alone, which then closes.
+            // Android reports this for all its dialogs. Ours replaces only the power menu, which is then closed.
             if (shown) AppLift.work.execute {
                 if (power?.asked() == true) main.post { power?.show(); sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS).putExtra("reason", "power")) }
             }
         }
     }
 
-    /** Our bar, sheet, cover and power menu; Android's bar is emptied and its shade kept shut. */
+    /** Creates our status bar, Quick Settings, lock screen and menus, and disables Android's bar and shade. */
     private fun dress() {
         if (status != null) return
         Look.load(this)
@@ -72,7 +72,7 @@ class ShellService : Service() {
 
     override fun onBind(intent: Intent): IBinder { keysOn(); return proxy }
 
-    /** The BlackBerry key and Android's PIN pad are reached through our service: were it off, nobody would know why they fail. */
+    /** Turns our accessibility service back on, because the BlackBerry key and PIN pad depend on it. */
     private fun keysOn() = try {
         val ours = android.content.ComponentName(this, Keys::class.java).flattenToString(); val k = android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         val on = android.provider.Settings.Secure.getString(contentResolver, k).orEmpty().split(':').filter { it.isNotEmpty() }

@@ -19,45 +19,45 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * A place in a form the trackpad can stand on, and a finger press: a field, or something to do.
- * With [finger] only a finger finds it. [pad] is kept free at a field's right; [held]: the menu of what is held.
+ * A focusable and touchable area in a form, either a text field or a button.
+ * [finger]: touch only. [pad]: space kept free at a field's right. [held]: the long press menu.
  */
 class Stop(val x0: Float, val x1: Float, val y0: Float, val y1: Float, val field: Field? = null, val key: Any = Unit, val pad: Float = 60f, val held: (() -> Held)? = null, val finger: Boolean = false, val run: () -> Unit = {})
 
-/** One piece of a form, from edge to edge. */
+/** One full width section of a form. */
 abstract class Part {
     lateinit var form: FormPage
-    /** In a form yet. */
+    /** True once it belongs to a form. */
     protected val placed get() = this::form.isInitialized
     var y = 0f; internal set
     abstract val tall: Float
     abstract fun draw(c: Canvas, y: Float)
-    /** From its own top. */
+    /** Touch areas, with y measured from the top of this part. */
     open val stops: List<Stop> get() = emptyList()
-    /** Takes a finger that moves up and down on it. */
+    /** Return true to handle a vertical drag that starts here. */
     open fun grab(x: Float, y: Float) = false
     open fun drag(by: Float) {}
     open fun let(speed: Float) {}
-    /** A key while it is stood on. */
+    /** Handles a key while [stop] has focus. */
     open fun key(code: Int, stop: Stop) = false
     open fun step(now: Long) = false
-    /** Enter in one of its fields; true when that is all it does. */
+    /** Called on Enter in one of its fields. Return true to stop further handling. */
     open fun enter(f: Field) = false
-    /** One of its fields has got the keys, or lost them. */
+    /** Called when one of its fields gains or loses focus. */
     open fun turned(f: Field, has: Boolean) {}
 }
 
 /**
- * BB10's sheet to fill in: Cancel, its name and Save along the top, fields and buttons under them.
- * All of it by trackpad: from field to field, and off a field's end to what stands beside it.
+ * BlackBerry 10 form page with Cancel, title and Save at the top, and fields and buttons below.
+ * The trackpad moves between fields, and from the end of a field to the item beside it.
  */
 abstract class FormPage(context: Context) : Page(context) {
     abstract val name: String
-    /** There is enough to keep. */
+    /** True when enough is filled in to save. */
     protected open val ready get() = true
     protected open val accept = "Save"
     protected abstract fun save()
-    /** Something was written that is not kept yet. */
+    /** True when there are unsaved changes. */
     protected open val changed get() = false
     val parts = ArrayList<Part>()
     val paint get() = fill
@@ -70,24 +70,24 @@ abstract class FormPage(context: Context) : Page(context) {
     private var litKey: Any? = null
     private var pressed: Any? = null; private var pressedAt = 0L
 
-    /** The fields, which slide with the rest. */
+    /** Holds the text fields, which scroll with the page. */
     private val sheet = object : FrameLayout(context) {
         override fun onSizeChanged(w: Int, h: Int, a: Int, b: Int) { clipBounds = android.graphics.Rect(0, 0, w, h) }
         override fun onInterceptTouchEvent(e: MotionEvent) = watch(e)
         override fun onTouchEvent(e: MotionEvent) = finger(e)
         override fun requestChildRectangleOnScreen(child: View, r: android.graphics.Rect, now: Boolean) = false
     }
-    /** Where the fields end. */
+    /** The bottom of the scrolling area. */
     protected open val bottomEdge get() = FOOT - lift
-    /** The only one there is, for now: what is being looked up has the page to itself. */
+    /** When set, only this part is shown, for example to list lookup results. */
     var solo: Part? = null
         set(p) { if (field !== p) { field = p; scroll.to(0f); arrange() } }
     private val live get() = solo?.let { listOf(it) } ?: parts
-    /** What lies under the last of them. */
+    /** Draws the area below the last part. */
     protected open fun ground(c: Canvas, y: Float) {}
     init { put(sheet, 0, TOP.toInt(), W.toInt(), (FOOT - TOP).toInt()) }
 
-    /** Put again in their order; called whenever one grows, comes or goes. */
+    /** Lays out the parts again. Call when one is added, removed or resized. */
     fun arrange() {
         var at = 0f
         val there = HashSet<View>()
@@ -120,14 +120,14 @@ abstract class FormPage(context: Context) : Page(context) {
     private val lit: Pair<Part, Stop>? get() = if (on == On.FORM) all().firstOrNull { it.second.key == litKey } else null
     fun lights(key: Any) = on == On.FORM && litKey == key
     fun presses(key: Any) = pressed == key && (SystemClock.uptimeMillis() - pressedAt >= 100 || run { postInvalidateDelayed(100); false })
-    /** Stands on [key], or writes in its field. */
+    /** Focuses the item with [key], or its text field. */
     fun stand(key: Any) { val (p, s) = all().firstOrNull { it.second.key == key || it.second.field === key } ?: return; stand(p, s) }
     private fun stand(p: Part, s: Stop) {
         foot.light(-1)
         if (s.field != null) { on = On.NONE; s.field.requestFocus() } else { on = On.FORM; litKey = s.key; pages.requestFocus() }
         see(p, s); invalidate()
     }
-    /** Keeps the line being written in sight. */
+    /** Scrolls to keep the cursor's line visible. */
     fun follow(f: Field) = post { if (f.isFocused) all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }
     private fun see(p: Part, s: Stop) {
         val f = s.field; val l = f?.layout
@@ -140,11 +140,11 @@ abstract class FormPage(context: Context) : Page(context) {
         val to = if (y0 < scroll.at) y0 else if (y1 > scroll.at + view) y1 - view else return
         scroll.glide(to); invalidate()
     }
-    /** Stands on [key] without the page following. */
+    /** Focuses [key] without scrolling. */
     fun pagesFocus(key: Any) { on = On.FORM; litKey = key; pages.requestFocus(); invalidate() }
     fun reveal(p: Part) { val view = bottomEdge - TOP; val low = p.y + p.tall + 12f - view; val to = if (p.y - 8f < scroll.at) p.y - 8f else if (low > scroll.at) minOf(low, p.y - 8f) else return; scroll.glide(to); invalidate() }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         val now = dev.tenshell.system.Below.frame()
@@ -172,9 +172,9 @@ abstract class FormPage(context: Context) : Page(context) {
     }
     val press get() = if (colors.bright) 0x1A000000 else 0x26FFFFFF
 
-    /** The ground of something written in. */
+    /** Draws the background of an input area. */
     fun well(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) { fill.color = if (colors.bright) 0xFFF4F4F4.toInt() else 0xFF1E1E1E.toInt(); c.drawRect(x0, y0, x1, y1, fill) }
-    /** A button's: raised, or in the accent. */
+    /** Draws a button background, gray or in the accent color. */
     fun plate(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, key: Any, open: Boolean = false) {
         val bright = colors.bright; val lit = lights(key)
         val (a, b) = if (lit) Look.FOCUS to Look.FOCUS else if (open) 0xFF0091CB.toInt() to 0xFF007FB1.toInt() else if (bright) 0xFFEFEFEF.toInt() to 0xFFE4E4E4.toInt() else 0xFF323232.toInt() to 0xFF282828.toInt()
@@ -183,7 +183,7 @@ abstract class FormPage(context: Context) : Page(context) {
     }
     private val ramp = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    // ---- the finger
+    // ---- Touch
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var last = 0f
@@ -202,7 +202,7 @@ abstract class FormPage(context: Context) : Page(context) {
     private var hit: Stop? = null
     private var menus = false
     private val hold = Runnable { val h = hit?.held?.invoke() ?: return@Runnable; menus = true; hit = null; pressed = null; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); pages.menu.hold(h, acts()); invalidate() }
-    /** The cross at a field's end, while it is written in. */
+    /** The field whose clear button is at this point, if any. */
     private fun clearAt(x: Float, y: Float): Field? { val f = sheet.findFocus() as? Field ?: return null; if (f.text.isEmpty()) return null; val s = all().firstOrNull { it.second.field === f && it.second.pad == 60f } ?: return null; val t = s.first.y + s.second.y0 - scroll.at; return f.takeIf { x in s.second.x1 - 60f..s.second.x1 && y in t..t + 56f } }
     fun clears(f: Field) = f.isFocused && f.text.isNotEmpty()
     private fun finger(e: MotionEvent): Boolean {
@@ -248,9 +248,9 @@ abstract class FormPage(context: Context) : Page(context) {
         invalidate(); return true
     }
 
-    // ---- trackpad and keys
+    // ---- Trackpad and keys
 
-    /** From where one is to the next place that way. */
+    /** Moves focus to the next item in the arrow key's direction. */
     private fun go(code: Int) {
         val l = all(); val f = sheet.findFocus()
         val here = lit ?: l.firstOrNull { it.second.field != null && it.second.field === f }
@@ -269,14 +269,14 @@ abstract class FormPage(context: Context) : Page(context) {
         else if (code == KeyEvent.KEYCODE_DPAD_DOWN && beneath()) rest()
         else if (code == KeyEvent.KEYCODE_DPAD_DOWN && foot.enter()) { on = On.FOOT; pages.requestFocus(); invalidate() }
     }
-    /** Something of the page's own stands between its fields and its foot. */
+    /** Override if the page has its own content between the fields and the bottom bar. */
     protected open fun beneath() = false
-    /** From what is under the fields: to the last of them, or on to the foot. */
+    /** For content below the fields, moves focus up to the last field or down to the bottom bar. */
     protected fun upFrom() { all().lastOrNull()?.let { stand(it.first, it.second) } ?: toHead() }
     protected fun downFrom() { if (foot.enter()) { on = On.FOOT; pages.requestFocus(); invalidate() } }
-    /** Nothing of the form or its foot is stood on. */
+    /** Removes focus from the form and the bottom bar. */
     protected fun rest() { on = On.NONE; foot.light(-1) }
-    /** The menu of what the trackpad stands on. */
+    /** The menu of the focused item. */
     override fun litActs() = lit?.second?.held?.invoke()
     private fun toHead() { on = On.HEAD; headAt = if (ready) 1 else 0; pages.requestFocus(); invalidate() }
 
@@ -297,7 +297,7 @@ abstract class FormPage(context: Context) : Page(context) {
     override fun lift(px: Int) {
         super.lift(px); edge(); sheet.findFocus()?.let { f -> all().firstOrNull { it.second.field === f }?.let { see(it.first, it.second) } }
     }
-    /** [bottomEdge] is another now. */
+    /** Call when [bottomEdge] changes. */
     protected fun edge() {
         sheet.layoutParams = (sheet.layoutParams as LayoutParams).apply { height = (bottomEdge - TOP).toInt() }
         arrange()
@@ -305,14 +305,14 @@ abstract class FormPage(context: Context) : Page(context) {
     override fun lets(x: Float, y: Float) = false
     override fun restyle() { super.restyle(); for (p in parts) for (s in p.stops) s.field?.restyle(); arrange() }
 
-    /** Left without keeping it: asked first where something would be lost. */
+    /** Closes without saving, and asks first if there are changes. */
     open fun cancel() { if (changed) pages.dialog.ask("Discard Changes", "Your changes will not be saved.", Act("Cancel") {}, Act("Discard") { pages.pop() }) else pages.pop() }
-    /** Something open is closed first. */
+    /** Closes anything open inside the form. Returns true if it did. */
     protected open fun shut() = false
     override fun back(): Boolean { if (shut()) return true; if (changed) { cancel(); return true }; return false }
 }
 
-/** Words over what they name. */
+/** A text label above the item it names. */
 class Words(private val words: String, private val soft: Boolean = false) : Part() {
     override val tall = 55f
     override fun draw(c: Canvas, y: Float) { ink.color = if (soft) form.colors.second else form.colors.text; c.drawText(words, 20f, y + 38f, ink) }
@@ -326,7 +326,7 @@ class Title(private val words: String) : Part() {
     private companion object { val ink = Look.text(24f, Look.semibold, 0) }
 }
 
-/** A button over the whole breadth, or one beside its picture. */
+/** A full width button, with centered text or an icon and text. */
 class Button(private val words: String, private val icon: String = "", private val left: Boolean = false, private val run: () -> Unit) : Part() {
     override val tall = 56f
     override val stops = listOf(Stop(20f, 700f, 0f, 56f, key = this) { run() })
@@ -339,7 +339,7 @@ class Button(private val words: String, private val icon: String = "", private v
     private companion object { val ink = Look.text(27.8f, Look.semibold, 0) }
 }
 
-/** Something written, alone or behind a plate that says of which kind it is; the plate opens the kinds in its place. */
+/** A text field, optionally with a type button on its left that opens a list of types. */
 class Line(val field: Field, private val kinds: List<String> = emptyList(), start: Int = 0, private val more: List<Field> = emptyList(), private val gap: Float = 0f, private val wide: Float = 56f, private val gone: ((Line) -> Unit)? = null, private val picked: (Line) -> Unit = {}) : Part() {
     var kind = start; private set
     private val drop: Glide = Glide { field.visibility = if (opens) View.INVISIBLE else View.VISIBLE; more.forEach { it.visibility = field.visibility }; form.arrange() }
@@ -347,7 +347,7 @@ class Line(val field: Field, private val kinds: List<String> = emptyList(), star
     val open get() = drop.to > 0f
     val written get() = field.text.isNotBlank() || more.any { it.text.isNotBlank() }
     private val shuts = gone != null
-    /** The kinds scroll in their own room: three rows at the most. */
+    /** The type list shows at most three rows and scrolls. */
     private val room = minOf(kinds.size, 3) * 80f
     private val slide = Scroll().apply { end = max(0f, kinds.size * 80f - room) }
     private val deep get() = wide + more.size * 56f
@@ -402,7 +402,7 @@ class Line(val field: Field, private val kinds: List<String> = emptyList(), star
     }
     companion object {
         private val what = Look.text(27.5f, Look.regular, 0, Paint.Align.RIGHT); private val option = Look.text(27.8f, Look.regular, 0)
-        /** The black round cross that takes a line away. */
+        /** The round remove button for a line. */
         fun cross(c: Canvas, form: FormPage, key: Any, y: Float) {
             val p = form.paint; val bright = form.colors.bright; val lit = form.lights(key) || form.presses(key)
             p.color = if (lit) Look.FOCUS else if (bright) 0xFF262626.toInt() else 0xFFE6E6E6.toInt(); c.drawCircle(678f, y, 20f, p)
@@ -411,17 +411,16 @@ class Line(val field: Field, private val kinds: List<String> = emptyList(), star
     }
 }
 
-/** A day, behind its name; its three wheels open under it. */
+/** A labelled date that opens three picker wheels below it. */
 class Day(private val words: String, start: java.time.LocalDate?, private val gone: (Day) -> Unit) : Part() {
     var date: java.time.LocalDate = start ?: java.time.LocalDate.now(); private set
-    /** It has been chosen, not only offered. */
     private val drop: Glide = Glide { form.arrange() }
     val open get() = drop.to > 0f
     override val tall get() = 64f + 240f * drop.at
     override val stops: List<Stop> get() = listOf(Stop(20f, 648f, 0f, 56f, key = this) { if (open) close() else { drop.go(1f, 150f) { form.reveal(this) } } }, Stop(650f, 706f, 0f, 56f, key = this to "gone") { gone(this) }) +
         if (drop.at == 1f) (0..2).map { n -> Stop(20f + 209f * n, 229f + 209f * n, 136f, 216f, key = this to n) { inside = if (inside == n) -1 else n } } else emptyList()
     fun close() { inside = -1; drop.go(0f, 150f) }
-    /** The wheel the trackpad turns. */
+    /** The wheel the trackpad is turning, or -1. */
     private var inside = -1
     private val wheels = Array(3) { Wheel() }
     private var held = 0
@@ -471,16 +470,16 @@ class Day(private val words: String, start: java.time.LocalDate?, private val go
     private companion object { val name = Look.text(27.5f, Look.semibold, 0); val value = Look.text(27.2f, Look.regular, 0, Paint.Align.RIGHT); val number = Look.text(28f, Look.regular, 0, Paint.Align.CENTER); val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER) }
 }
 
-/** A wheel's turning as in BB10: with the finger, then to the nearest row by a spring; a hard flick spins it. Rows of 80. */
+/** BlackBerry 10 picker wheel. It follows the finger, spins on a fast flick and springs to a row. Rows are 80. */
 class Wheel {
-    /** How far past the chosen row, px. */
+    /** Offset from the selected row, px. */
     var at = 0f; private set
     var moving = false; private set
     private var v = 0f; private var last = 0L; private var spring = false; private var goal = 0f
     fun grab() { moving = false; v = 0f }
     fun drag(by: Float, turned: (Int) -> Unit) { at -= by; wrap(turned) }
     private fun wrap(turned: (Int) -> Unit) { while (at > 40f) { at -= 80f; goal -= 80f; turned(1) }; while (at < -40f) { at += 80f; goal += 80f; turned(-1) } }
-    /** px a ms. */
+    /** [speed] is in px per ms. */
     fun let(speed: Float) { v = if (abs(speed) > 2.2f) -speed * .8f else 0f; spring = v == 0f; goal = 0f; moving = true; last = 0L }
     fun by(rows: Int) { goal = (if (moving && spring) goal else 0f) + rows * 80f; v = 0f; spring = true; moving = true; last = 0L }
     fun step(now: Long, turned: (Int) -> Unit): Boolean {

@@ -30,8 +30,8 @@ import dev.tenshell.ui.loud
 import kotlin.math.ceil
 
 /**
- * BB10's strip for the volume, in place of Android's: at the top edge, what is turned up and how far, and under it
- * the music with its keys. There at once, gone a second after the last key, three with music.
+ * BlackBerry 10's volume strip, in place of Android's, with music controls below. It appears at once
+ * and hides one second after the last key, or three seconds with music.
  */
 class Volume(context: Context, private val playing: Playing) : View(context) {
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -58,10 +58,10 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
         override fun displayCsdWarning(what: Int, ms: Int) { post { hide(); loud.told() } }
     }
     private val loud = Loud(context) { audio.disableSafeMediaVolume(); audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI) }
-    // The BlackBerry key, while the music stands here, gives it the trackpad.
+    // The BlackBerry key gives the music controls trackpad focus while they are shown.
     private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (visibility == VISIBLE && music) { lit = 2; window.keys = true; awhile(); invalidate() } } }
 
-    // With the screen off LineageOS skips on a held key itself, and only sends the start of a short press: a listener would swallow it.
+    // Remove the long press listener with the screen off, when LineageOS handles held volume keys.
     private val light = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_SCREEN_OFF) hide(); heard() } }
 
     init {
@@ -72,11 +72,11 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
         playing.heard += ::heard; heard()
         take()
     }
-    /** SystemUI sets its own when it starts; ours has to come after. Said to be always there, or Android drops the first press. */
+    /** Must run after SystemUI sets its volume controller. Reported as always visible, so no press is dropped. */
     fun take() = try { audio.volumeController = control; audio.setVolumeControllerLongPressTimeoutEnabled(false); audio.notifyVolumeControllerVisible(control, true) } catch (e: Exception) { Log.w(TAG, "volume: $e"); Unit }
     fun close() { skips(false); hide(); context.unregisterReceiver(key); context.unregisterReceiver(light); loud.close(); window.close() }
 
-    // ---- held keys skip the track; without music Android goes on turning it up or down
+    // ---- Holding a volume key skips tracks while music plays
 
     private var skipping = false; private var held = 0L
     private fun skips(on: Boolean) {
@@ -85,7 +85,7 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
         try { sessions.setOnVolumeKeyLongPressListener(if (on) MediaSessionManager.OnVolumeKeyLongPressListener(::hold) else null, if (on) Handler(Looper.getMainLooper()) else null) } catch (e: SecurityException) { Log.w(TAG, "volume: $e") }
     }
     private fun hold(e: KeyEvent) {
-        // Android calls it held sooner than BB10 does; let go before that, it was a press like any other.
+        // Android's long press is shorter than ours, so an earlier release still changes the volume.
         if (e.action == KeyEvent.ACTION_UP && held != e.downTime) { sessions.dispatchAdjustVolume(AudioManager.USE_DEFAULT_STREAM_TYPE, if (e.keyCode == KeyEvent.KEYCODE_VOLUME_UP) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return }
         if (e.action != KeyEvent.ACTION_DOWN || held == e.downTime || e.eventTime - e.downTime < HOLD) return
         held = e.downTime
@@ -94,7 +94,7 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
     }
     private fun heard() { skips(playing.on && awake.isInteractive); if (visibility == VISIBLE) { size(); invalidate() } }
 
-    // ---- what it shows
+    // ---- Display
 
     private fun show(of: Int) {
         if (!awake.isInteractive || ShellService.power?.visibility == VISIBLE || loud.up) return
@@ -156,7 +156,7 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
         }
     }
 
-    // ---- the finger and the trackpad
+    // ---- Touch and trackpad
 
     private fun at(x: Float, y: Float) = if (!music || y < 82f) -1 else if (x < 464f) 0 else ((x - 472f) / 80f).toInt().coerceIn(0, 2) + 1
     private fun slide(x: Float) {
@@ -199,7 +199,7 @@ class Volume(context: Context, private val playing: Playing) : View(context) {
     }
 }
 
-/** Android wants a word before headphones go loud. BB10 has words for it, and a card. */
+/** BlackBerry 10's dialog for Android's loud headphone volume warning. */
 private class Loud(context: Context, private val yes: () -> Unit) : FrameLayout(context) {
     private val card = Dialog(context)
     private val window: Overlay
@@ -221,7 +221,7 @@ private class Loud(context: Context, private val yes: () -> Unit) : FrameLayout(
     }
 }
 
-/** Something stands over the app that the BlackBerry key goes to. */
+/** Tracks overlays over the app that should get the BlackBerry key. */
 object Band {
     private val who = mutableSetOf<Any>()
     fun up(context: Context, of: Any, on: Boolean) {

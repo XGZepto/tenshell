@@ -24,8 +24,8 @@ fun homeIntent(context: Context): Intent = Intent(Intent.ACTION_MAIN)
     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
 /**
- * Watches the band at the foot of the screen. It only listens: a tap there still reaches the
- * app, until a swipe passes the threshold and takes the finger over.
+ * Watches the bottom edge of the screen. Taps still reach the app. A swipe past the threshold
+ * takes over the touch.
  */
 class BottomEdge(private val context: Context, private val recents: RecentTasks) {
     private val monitor = InputManagerGlobal.getInstance().monitorGestureInput("tenshell-edge", Display.DEFAULT_DISPLAY)
@@ -42,7 +42,7 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
     private var onHome = false
 
     init {
-        // Its region is its surface's own: cut to the band, touches elsewhere never wake us.
+        // Crop the monitor to the bottom edge, so other touches are not received.
         SurfaceControl.Transaction().use {
             it.setCrop(monitor.surface, Rect(0, (Swipe.SCREEN - Swipe.EDGE).toInt(), Swipe.SCREEN.toInt(), Swipe.SCREEN.toInt())).apply()
         }
@@ -62,7 +62,7 @@ class BottomEdge(private val context: Context, private val recents: RecentTasks)
             MotionEvent.ACTION_MOVE -> {
                 if (!watching) return
                 track(e)
-                // Ask for the app early, so it is in hand when it has to move.
+                // Request the app early, so it is ready when it has to move.
                 if (lift == null && downY - y > ASK) {
                     val home = HomeActivity.view
                     lift = if (onHome) home?.let { HomeLift(it) { lift = null } } else AppLift(context, main, e.eventTime) { lift = null }.also { recents.take(context, homeIntent(context), e.eventTime, it.runner) }

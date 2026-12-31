@@ -22,12 +22,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** One thing kept about someone: [v] are data1 to data15, from 1. */
+/** One data row of a contact. [v] holds data1 to data15, starting at index 1. */
 class Fact(val id: Long, val raw: Long, val mime: String, val v: Array<String?>, val kind: String = "") { val value get() = v[1].orEmpty() }
-/** One account's part of someone. */
+/** One account's raw contact. */
 class Raw(val id: Long, val account: String?, val type: String?)
 
-/** Everything kept about one person. Not read on the main thread. */
+/** All data of one contact. Not to be read on the main thread. */
 class Card(val id: Long, val key: String, val name: String, val dear: Boolean, val picture: Uri?, val ring: String?, val raws: List<Raw>, val facts: List<Fact>) {
     fun of(mime: String) = facts.filter { it.mime == mime && it.value.isNotBlank() }
     val company get() = facts.firstOrNull { it.mime == Organization.CONTENT_ITEM_TYPE }?.v?.get(1).orEmpty()
@@ -60,11 +60,11 @@ class Card(val id: Long, val key: String, val name: String, val dear: Boolean, v
                 else -> ""
             }
         }
-        /** As it is kept: a day, or one without its year. */
+        /** Parses a stored date, with or without a year. */
         fun day(s: String): LocalDate? = try { LocalDate.parse(if (s.startsWith("--")) "2000" + s.drop(1) else s.take(10)) } catch (e: Exception) { null }
         fun shown(s: String): String { val d = day(s) ?: return s; return if (s.startsWith("--")) d.format(DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMMM"))) else d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)) }
 
-        /** This contact and [other] are one person, or are not. */
+        /** Links two contacts into one person, or separates them. */
         fun join(c: Context, a: List<Raw>, b: List<Raw>, one: Boolean) {
             val ops = ArrayList<ContentProviderOperation>()
             for (x in a) for (y in b) ops += ContentProviderOperation.newUpdate(ContactsContract.AggregationExceptions.CONTENT_URI).withValue("type", if (one) ContactsContract.AggregationExceptions.TYPE_KEEP_TOGETHER else ContactsContract.AggregationExceptions.TYPE_KEEP_SEPARATE).withValue("raw_contact_id1", x.id).withValue("raw_contact_id2", y.id).build()
@@ -72,7 +72,7 @@ class Card(val id: Long, val key: String, val name: String, val dear: Boolean, v
         }
         fun raws(c: Context, id: Long): List<Raw> = c.contentResolver.query(ContactsContract.RawContacts.CONTENT_URI, arrayOf("_id", "account_name", "account_type"), "contact_id=$id AND deleted=0", null, "_id")?.use { q -> buildList { while (q.moveToNext()) add(Raw(q.getLong(0), q.getString(1), q.getString(2))) } } ?: emptyList()
 
-        /** Several as one file, for whoever takes it. */
+        /** Exports several contacts as one file for sharing. */
         fun files(c: Context, ids: List<Long>): Uri? {
             val keys = ids.mapNotNull { c.contentResolver.query(Book.uri(it), arrayOf("lookup"), null, null, null)?.use { q -> if (q.moveToFirst()) q.getString(0) else null } }
             return if (keys.isEmpty()) null else if (keys.size == 1) Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_VCARD_URI, keys[0]) else Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_MULTI_VCARD_URI, Uri.encode(keys.joinToString(":")))
@@ -87,7 +87,7 @@ class Card(val id: Long, val key: String, val name: String, val dear: Boolean, v
     }
 }
 
-/** A set of people by name: the groups Android keeps, those of one name as one. */
+/** A contact group by name. Android groups with the same name are merged. */
 class Crowd(val name: String, val ids: List<Long>, val members: List<Long>)
 object Crowds {
     fun all(c: Context): List<Crowd> {
@@ -97,7 +97,7 @@ object Crowds {
         c.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf("contact_id", "data1"), "mimetype=?", arrayOf(GroupMembership.CONTENT_ITEM_TYPE), null)?.use { while (it.moveToNext()) who.getOrPut(it.getLong(1)) { ArrayList() } += it.getLong(0) }
         return by.map { (n, l) -> Crowd(n, l, l.flatMap { who[it].orEmpty() }.distinct()) }
     }
-    /** Named [name] and with just these in it; made where [old] is none. */
+    /** Saves a group with this name and these members, creating it if [old] is null. */
     fun keep(c: Context, old: Crowd?, name: String, members: List<Long>) {
         val r = c.contentResolver
         if (old == null) r.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply { put("title", name); put("group_visible", 1) })
@@ -106,7 +106,7 @@ object Crowds {
         for (p in members - had.toSet()) join(c, name, p)
         for (p in had - members.toSet()) for (g in old!!.ids) r.delete(ContactsContract.Data.CONTENT_URI, "contact_id=$p AND mimetype=? AND data1=$g", arrayOf(GroupMembership.CONTENT_ITEM_TYPE))
     }
-    /** Each account has groups of its own, and takes nobody from another's: the one of this name with the person's account, made if there is none. */
+    /** Groups belong to one account, so use or create the group with this name in the person's account. */
     fun join(c: Context, name: String, person: Long) {
         val r = c.contentResolver; val l = Card.raws(c, person); val raw = l.firstOrNull { Accounts.writes(c, it) } ?: l.firstOrNull() ?: return
         val at = if (raw.type == null) "account_type IS NULL" else "account_type=? AND account_name=?"; val by = arrayOf(name, GOOGLE + name) + if (raw.type == null) emptyArray() else arrayOf(raw.type, raw.account.orEmpty())
@@ -114,7 +114,7 @@ object Crowds {
             ?: ContentUris.parseId(r.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply { put("title", name); put("group_visible", 1); put("account_name", raw.account); put("account_type", raw.type) }) ?: return)
         r.insert(ContactsContract.Data.CONTENT_URI, android.content.ContentValues().apply { put("raw_contact_id", raw.id); put("mimetype", GroupMembership.CONTENT_ITEM_TYPE); put("data1", id) })
     }
-    /** How Google's own groups are named. */
+    /** The prefix of Google's system group names. */
     private const val GOOGLE = "System Group: "
     fun drop(c: Context, g: Crowd) { for (i in g.ids) c.contentResolver.delete(ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, i), null, null) }
 }

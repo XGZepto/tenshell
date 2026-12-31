@@ -2,45 +2,45 @@ package dev.tenshell.typing
 
 import android.view.KeyEvent
 
-/** What the field is for: words with all the help, letters as they are, figures, or nothing of ours. */
+/** The field type: words with predictions, plain letters, numbers, dial pad, or none. */
 enum class Kind { WORDS, LETTERS, FIGURES, DIAL, NONE }
 
-/** One key, down or up. [plain] and [alted] are what it writes by itself and with Alt. */
+/** One key press or release. [plain] and [alted] are its characters without and with Alt. */
 class Key(val code: Int, val down: Boolean, val plain: Char, val alted: Char, val again: Boolean = false)
 
-/** Once for the next key, or until it is pressed again. */
+/** Active for the next key only, or until pressed again. */
 enum class Hold { OFF, ONCE, LOCKED }
 
-/** The rules of a BlackBerry's keys. It knows no window and no app: those are the [Host]'s. */
+/** BlackBerry keyboard behavior. Windows and apps are handled by the [Host]. */
 class Typist(private val host: Host) {
     interface Host {
-        /** [text] in place of the [instead] letters before the cursor. */
+        /** Replaces the [instead] characters before the cursor with [text]. */
         fun put(text: String, instead: Int = 0)
-        /** Letters still being made into Chinese, underlined where they will go. */
+        /** Pinyin letters being typed, shown underlined at the cursor. */
         fun compose(text: String)
-        /** A key as the app would get it. */
+        /** Sends a key press to the app. */
         fun press(code: Int)
-        /** The words [word] could be, after [before]: given to [guessed], now or a little later. */
+        /** Requests predictions for [word] after [before]. The result goes to [guessed], now or later. */
         fun guess(word: String, before: String?)
-        /** What was asked for last is wanted now. */
+        /** Delivers the last requested prediction now. */
         fun settle() {}
         fun next(word: String): List<String>
         fun picks(letters: String): List<Pinyin.Pick>
         fun learn(before: String?, word: String)
         fun forget(word: String)
-        /** An arrow with Shift held: it chooses text. 0 as Shift is let go. */
+        /** Selects text with Shift and an arrow. 0 means Shift was released. */
         fun choose(code: Int) {}
         fun after(ms: Long, what: Runnable); fun never(what: Runnable)
-        /** Something to be seen is different. */
+        /** Something visible has changed. */
         fun changed()
-        /** Alt and Enter: the next language; [done] when Alt is let go. */
+        /** Alt and Enter switch to the next language. [done] is true when Alt is released. */
         fun language(done: Boolean)
     }
 
     var kind = Kind.NONE; private set
     var language = "en"
         set(l) { if (field != l) { field = l; drop(); compose("") } }
-    /** The letters before the cursor, as far as is known. */
+    /** The known text before the cursor. */
     var before = ""; private set
     private var capitals = false; private var each = false; private var inside = false; private var mends = true; private var learns = true
 
@@ -48,7 +48,7 @@ class Typist(private val host: Host) {
     var alt = Hold.OFF; private set
     private var shiftDown = false; private var altDown = false; private var shiftUsed = false; private var altUsed = false; private var choosing = false
 
-    /** On the bar: words, the one lit, whether Space leaves it, and what was typed of them. */
+    /** The word predictions, the highlighted one and the typed word. */
     var words: List<String> = emptyList(); private set
     var lit = -1; private set
     var typed = ""; private set
@@ -56,11 +56,11 @@ class Typist(private val host: Host) {
     private var chose = false; private var correction: String? = null
     val chosen get() = chose && lit >= 0
     val corrects get() = correction != null
-    /** Left as typed on purpose. */
+    /** A word the user chose to keep as typed. */
     private var spare = ""
-    /** What the last Space changed, for a Backspace right after it. */
+    /** The last correction by Space, so that Backspace can undo it. */
     private var undo: Pair<String, String>? = null
-    private var own = false // the space before the cursor is ours
+    private var own = false // the space before the cursor was added automatically
 
     var accents: List<String> = emptyList(); private set
     var accent = 0; private set
@@ -70,18 +70,21 @@ class Typist(private val host: Host) {
     var picks: List<Pinyin.Pick> = emptyList(); private set
     var pick = 0; private set
 
-    /** The Sym page there is, from 1, and the key down on it. */
+    /** The open Sym page, numbered from 1, and the pressed key. */
     var page = 0; private set
     var pressed: Char? = null; private set
     private var symDown = false; private var symUsed = false
     private var choosesText = false
 
-    /** A field has the keys. */
+    /** A text field gains input focus. */
     fun begin(kind: Kind, before: String, capitals: Boolean, corrects: Boolean, learns: Boolean, each: Boolean = false, inside: Boolean = false) {
         stop(); this.kind = kind; this.before = before; this.capitals = capitals; this.each = each; this.inside = inside; mends = corrects; this.learns = learns
         words = emptyList(); forgetGuess(); composing = ""; picks = emptyList(); page = 0; pressed = null; symDown = false; spare = ""; undo = null; own = false; shift = Hold.OFF; alt = Hold.OFF; host.changed()
     }
-    /** The cursor went elsewhere, or the app wrote something itself: words come only with typing. [inside]: letters follow, or some are selected. */
+    /**
+     * The cursor moved or the app changed the text. Predictions appear only when typing. [inside] means
+     * letters follow or text is selected.
+     */
     fun moved(now: String, inside: Boolean = false) { if (now == before && inside == this.inside) return; before = now; this.inside = inside; undo = null; own = false; spare = ""; if (composing.isEmpty()) drop() }
 
     private val chinese get() = language == "zh" && kind == Kind.WORDS
@@ -89,9 +92,9 @@ class Typist(private val host: Host) {
     private fun prior(skip: Int): String? = before.dropLast(skip).let { b -> if (b.trimEnd(' ').lastOrNull()?.let { it in ".!?\n" } != false) null else b.trimEnd().takeLastWhile { !it.isWhitespace() }.trim { !it.isLetterOrDigit() }.ifEmpty { null } }
     private val sentence get() = each && (before.isEmpty() || before.last().isWhitespace()) || capitals && Regex("(^|[.!?][\"”)]*\\s+|\\n\\s*)$").containsMatchIn(before)
 
-    // ---- keys
+    // ---- Keys
 
-    /** True when the key was for us. */
+    /** Returns true if the key was handled. */
     fun key(k: Key): Boolean {
         if (kind == Kind.NONE) return false
         when (k.code) {
@@ -151,7 +154,7 @@ class Typist(private val host: Host) {
         sign(c.toString()); spend(); return true
     }
 
-    /** A sign, from Alt or the Sym page: it ends the word, unless it belongs in one. */
+    /** A symbol from Alt or the Sym page. It ends the word unless it can be part of one. */
     private fun sign(s: String) {
         val c = s[0]
         if (c == '\'' || c == '’' || c.isLetter()) { put(s); undo = null; own = false; ask(); return }
@@ -172,7 +175,7 @@ class Typist(private val host: Host) {
         host.settle()
         val w = word
         if (chose && lit >= 0) { take(lit); return }
-        // Two make a full stop.
+        // Two spaces make a full stop.
         if (w.isEmpty() && !own && before.length > 1 && before.last() == ' ' && before[before.length - 2].let { it.isLetterOrDigit() || it in ")\"'’”" } && doubled) { doubled = false; put(". ", 1); drop(); return }
         val better = correction
         if (w.isNotEmpty() && better != null && better != w) { put("$better ", w.length); keep(better, better.length + 1); undo = w to "$better "; follow(better) }
@@ -181,18 +184,18 @@ class Typist(private val host: Host) {
     }
     private var doubled = false
 
-    /** Backspace: the app takes the letter away. Right after a word was changed it gives back the one typed. */
+    /** Backspace goes to the app. Right after a correction it restores the typed word. */
     private fun rub(): Boolean {
         letGo(); val u = undo; undo = null; own = false; doubled = false
         if (u != null && before.endsWith(u.second)) { spare = u.first; if (learns) host.forget(u.second.trimEnd()); put(u.first, u.second.length); ask(); return true }
         before = before.dropLast(1); if (kind == Kind.WORDS) ask(); return false
     }
 
-    /** Written, and learnt with the word before it. */
+    /** Learns the word together with the previous one. */
     private fun keep(w: String, back: Int) { if (learns && w.any { it.isLetter() }) host.learn(prior(back), w) }
     private fun put(s: String, instead: Int = 0) { before = (before.dropLast(instead) + s).takeLast(120); host.put(s, instead) }
 
-    // ---- a letter held
+    // ---- Long press
 
     private val capital = Runnable { if (held != 0 && heldChar.isLowerCase()) { heldChar = heldChar.uppercaseChar(); put(heldChar.toString(), 1); ask() } }
     private val accented = Runnable {
@@ -225,7 +228,7 @@ class Typist(private val host: Host) {
     }
     fun takeAccent(n: Int) { val a = accents.getOrNull(n) ?: return; letGo(); accents = emptyList(); put(a, 1); ask(); host.changed() }
 
-    // ---- the words
+    // ---- Word predictions
 
     private fun ask() {
         correction = null
@@ -233,7 +236,7 @@ class Typist(private val host: Host) {
         if (kind != Kind.WORDS || chinese || inside || w.isEmpty() || w.all { !it.isLetter() }) { drop(); return }
         host.guess(w, prior(w.length))
     }
-    /** The answer to [Host.guess]. */
+    /** The result of [Host.guess]. */
     fun guessed(w: String, all: List<String>, better: String?) {
         if (w != word || kind != Kind.WORDS || chinese) return
         correction = better.takeIf { mends && w != spare && it != w }; typed = w
@@ -244,7 +247,7 @@ class Typist(private val host: Host) {
     private fun drop() { val was = words.isNotEmpty() || inBar; words = emptyList(); forgetGuess(); if (was) host.changed() }
     private fun follow(w: String) { forgetGuess(); words = host.next(w).take(3).map { if (sentence) Engine.cased("A", it) else it }; host.changed() }
 
-    /** A word tapped, or clicked with the trackpad: it goes in with a space after it. */
+    /** A tapped or clicked prediction is inserted, followed by a space. */
     fun take(n: Int) {
         val c = words.getOrNull(n) ?: return; val w = word; letGo()
         put("$c ", w.length); keep(c, c.length + 1); undo = null; own = true; doubled = false; follow(c)
@@ -274,7 +277,7 @@ class Typist(private val host: Host) {
     private fun compose(s: String) { if (s.isEmpty() && composing.isEmpty()) return; composing = s; picks = if (s.isEmpty()) emptyList() else host.picks(s); pick = 0; host.compose(s); host.changed() }
     fun takePick(n: Int) { val p = picks.getOrNull(n) ?: return; val rest = composing.drop(p.letters); host.compose(""); composing = ""; put(p.text); if (rest.isEmpty()) { picks = emptyList(); pick = 0; host.changed() } else compose(rest) }
 
-    /** The letters themselves. */
+    /** Inserts the pinyin letters as typed. */
     private fun plain() { val s = composing; if (s.isNotEmpty()) { compose(""); put(s) } }
 
     private fun onChinese(k: Key): Boolean {
@@ -299,7 +302,7 @@ class Typist(private val host: Host) {
         return true
     }
 
-    // ---- the Sym page
+    // ---- Sym page
 
     private fun sym(k: Key): Boolean {
         if (k.again) return true
@@ -307,7 +310,7 @@ class Typist(private val host: Host) {
         else { symDown = false; if (symUsed) closePage() }
         return true
     }
-    /** The next page; past the last one it goes, or by its own key on the page it begins again. */
+    /** Turns to the next page. After the last, closes if [orGo] is true, or else starts again. */
     fun turnPage(orGo: Boolean) { if (page < Symbols.count) page++ else if (orGo) { closePage(); return } else page = 1; host.changed() }
     fun closePage() { if (page != 0) { page = 0; pressed = null; host.changed() } }
 
@@ -322,9 +325,9 @@ class Typist(private val host: Host) {
         if (k.code == KeyEvent.KEYCODE_BACK) { closePage(); return true }
         closePage(); return false
     }
-    /** What is on that key goes in; the page goes, unless it is to stay. */
+    /** Inserts the key's symbol and closes the page unless [stay] is true. */
     fun symbol(c: Char, stay: Boolean) { val s = Symbols.of(page, c) ?: return; pressed = null; symUsed = true; sign(s); if (stay) host.changed() else closePage() }
-    /** Backspace or Enter on the page itself: it stays. */
+    /** Backspace or Enter tapped on the Sym page, which stays open. */
     fun cell(code: Int) { if (!write(Key(code, true, '\u0000', '\u0000'))) host.press(code) }
     fun hold(c: Char?) { if (pressed != c) { pressed = c; host.changed() } }
 

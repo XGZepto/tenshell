@@ -15,7 +15,7 @@ import dev.tenshell.hub.People
 import dev.tenshell.kit.Desk
 import dev.tenshell.system.homeIntent
 
-/** Says that a letter has come: for the sound, the light, the lock screen and the band over the app. */
+/** Notifies about new mail with sound, light, lock screen and a banner over the current app. */
 object Told {
     private const val MAIL = "mail"; private const val SAY = "say"
     private fun ready(c: Context) = c.getSystemService(NotificationManager::class.java).also {

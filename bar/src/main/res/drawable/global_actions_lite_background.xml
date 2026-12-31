@@ -1,2 +1,2 @@
-<!-- Ours takes the place of Android's power menu, which is not seen while it goes. -->
+<!-- Replaces the background of Android's power menu, so it is invisible while closing. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#00000000" /></shape>

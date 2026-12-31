@@ -17,11 +17,11 @@ import dev.tenshell.kit.Type
 import dev.tenshell.ui.Look
 import kotlin.math.abs
 
-/** What goes on, as BB10's Transfers list it: what, from where, how far, how long still. A download, the way, a timer. */
+/** An ongoing item as in BlackBerry 10's Transfers list, such as a download, navigation or a timer. */
 class Going(private val context: Context, val note: StatusBarNotification) : Row("going${note.key}", (if (note.notification.extras.run { getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) }) 112f else 88f) * Type.k) {
     private val x = note.notification.extras
     private val app = AppTalk.label(context, note.packageName)
-    /** A timer, a run: what is measured, each with its name. */
+    /** Measured values, such as a timer or a workout, each with a label. */
     private val measured = measured(context, note.notification)
     private val told = x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().ifEmpty { app }
     private val title = measured.singleOrNull()?.label?.toString()?.takeIf { it.isNotEmpty() && told == app } ?: told
@@ -31,7 +31,7 @@ class Going(private val context: Context, val note: StatusBarNotification) : Row
     private val counts = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER); private val down = x.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN)
     private val glyph: Bitmap? = Glyphs.of(context, note.packageName, note.notification.smallIcon)
 
-    /** Worth a place at the top of the Hub: it moves. The rest only runs. */
+    /** Shown at the top of the Hub because it has progress or a running time. */
     val moves = measured.isNotEmpty() || end > 0 || some || counts || note.notification.category in setOf(Notification.CATEGORY_NAVIGATION, Notification.CATEGORY_PROGRESS, Notification.CATEGORY_STOPWATCH) || note.notification.flags and Notification.FLAG_PROMOTED_ONGOING != 0 || note.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0 && RUNS.containsMatchIn("$told $word")
 
     override val name get() = title
@@ -76,7 +76,7 @@ class Going(private val context: Context, val note: StatusBarNotification) : Row
     }
 
     companion object {
-        /** A time that runs, in words: how long it has been recording. */
+        /** A running time such as 12:34, for example the length of a recording. */
         private val RUNS = Regex("\\b\\d{1,2}:\\d{2}\\b")
         private val big = Look.words(34f, Look.regular, 0); private val small = Look.words(24f, Look.regular, 0)
         fun measured(context: Context, n: Notification): List<Notification.Metric> = try { (Notification.Builder.recoverBuilder(context, n).style as? Notification.MetricStyle)?.metrics.orEmpty() } catch (e: RuntimeException) { emptyList() }

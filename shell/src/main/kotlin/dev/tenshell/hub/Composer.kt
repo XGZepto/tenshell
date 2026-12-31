@@ -22,17 +22,17 @@ import dev.tenshell.ui.Scroll
 import kotlin.math.abs
 import kotlin.math.max
 
-/** BB10's panel over the bar of a conversation: what goes with the message, a row for each, and where it is written. */
+/** BlackBerry 10's compose panel above the action bar: a row for each attachment, then the text field. */
 class Composer(context: Context, hint: String, private val counts: Boolean, private val out: Out) : FrameLayout(context) {
     interface Out { fun written(); fun grown(); fun sent(); fun up(); fun down(); fun look(b: Bit)
-        /** The keys go to the page, not to a field. */
+        /** Moves key input back to the page and away from the text field. */
         fun hold() }
     private class Piece(val at: Uri) { var bit: Bit? = null; var shot: Bitmap? = null }
     private var pieces = listOf<Piece>()
     val files get() = pieces.map { it.at }
     val text get() = field.text.toString()
     val empty get() = text.isBlank() && pieces.isEmpty()
-    /** What went wrong, in a line over it all. */
+    /** An error message shown above the panel. */
     var why: String? = null
         set(w) { if (field != w) { field = w; requestLayout(); invalidate() } }
 
@@ -43,7 +43,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
     }
     private var left = ""
     private val scroll = Scroll()
-    /** The row the trackpad stands on, and whether on its cross. */
+    /** The attachment row the trackpad has selected, and whether its remove cross is selected. */
     private var lit = -1; private var cross = false
     val inside get() = field.isFocused || lit >= 0
 
@@ -72,7 +72,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
     }
     private fun away(n: Int) { pieces = pieces.filterIndexed { i, _ -> i != n }; if (pieces.isEmpty()) { lit = -1; field.requestFocus() } else lit = minOf(lit, pieces.size - 1); requestLayout(); invalidate(); out.written() }
 
-    /** What is left of a text, once it counts. */
+    /** The remaining character count of a text message, shown when it is relevant. */
     private fun count() {
         val c = if (!counts || text.isEmpty() || pieces.isNotEmpty()) null else SmsMessage.calculateLength(text, false)
         left = if (c == null || (c[0] < 2 && c[2] > 20)) "" else if (c[0] > 1) "${c[2]} (${c[0]})" else "${c[2]}"
@@ -101,7 +101,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
         if (left.isNotEmpty()) { small.color = colors.second; c.drawText(left, 704f, head + 17f, small) }
     }
 
-    // ---- the finger
+    // ---- Touch
 
     private val speed = VelocityTracker.obtain(); private var y0 = 0f; private var last = 0f; private var drags = false; private var pressed = -1
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -119,7 +119,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
         invalidate(); return true
     }
 
-    // ---- trackpad and keys
+    // ---- Trackpad and keys
 
     fun enter() { lit = -1; field.requestFocus(); invalidate() }
     fun leave() { lit = -1; invalidate() }
@@ -132,7 +132,7 @@ class Composer(context: Context, hint: String, private val counts: Boolean, priv
         }
         return true
     }
-    /** While [inside]. */
+    /** Handles keys while [inside]. */
     fun key(code: Int, e: KeyEvent): Boolean {
         if (lit < 0) return when {
             code == KeyEvent.KEYCODE_DPAD_CENTER -> true

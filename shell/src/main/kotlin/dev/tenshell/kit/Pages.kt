@@ -24,9 +24,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Pages one over the other. The next comes in from the right over the one before, which stands still;
- * Back sends it there again, and so does the finger, from anywhere on it. In the Hub it is a card:
- * the Hub grows darker under it. In an app the page under pales away.
+ * A stack of pages. A new page slides in from the right over the previous one.
+ * Back or a right swipe anywhere slides it out. In the Hub the page below darkens. In apps it fades.
  */
 class Pages(context: Context, first: Page, private val card: Boolean) : FrameLayout(context) {
     private val list = ArrayList<Page>()
@@ -38,11 +37,11 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     fun before(p: Page): Page? = list.getOrNull(list.indexOf(p) - 1)
     val menu = Menu(context, this)
     val dialog = Dialog(context)
-    /** Over selected text. */
+    /** The toolbar for selected text. */
     val edit = EditBar(context, this)
     val ring = Ring(context)
     val toast = Toast(context)
-    /** Nothing left to leave: what Back does then. */
+    /** Called on Back when only the first page is left. */
     var out: () -> Unit = {}
 
     private var under: Page? = null
@@ -58,25 +57,25 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         setOnApplyWindowInsetsListener { _, i -> heard(i); i }
     }
 
-    // ---- the keyboard, which pushes the page's foot up as it comes: in step with it, not after it
+    // ---- Keyboard, which pushes the bottom bar up in step with its animation
 
     private val board = Slide { top.lift(board()); ring.invalidate() }
     private fun board(): Int = board.at.roundToInt()
     private var told = 0L
     private val check = Runnable { rootWindowInsets?.let { heard(it) } }
-    /** The keyboard's own word: how tall it will be, and when it sets out. */
+    /** Our keyboard reports its height and animation start time. */
     fun board(tall: Int, start: Long) { told = start; board.go(tall.toFloat(), start) }
-    /** Android's, for another keyboard than ours, and when ours went without a word. */
+    /** Uses Android's insets for other keyboards, or when ours closes without reporting it. */
     private fun heard(i: WindowInsets) {
         val now = SystemClock.uptimeMillis(); removeCallbacks(check)
         if (now < told + QUIET) postDelayed(check, told + QUIET - now) else board.go(i.getInsets(WindowInsets.Type.ime()).bottom.toFloat(), now)
     }
-    // Android would slide the keyboard in once more by itself.
+    // Stop Android from also animating the keyboard.
     override fun onAttachedToWindow() { super.onAttachedToWindow(); windowInsetsController?.setAnimationsDisabled(true) }
 
     private fun add(p: Page) { p.pages = this; list += p; addView(p, indexOfChild(ring)) }
 
-    /** [now]: it is there already when one looks. */
+    /** [now]: show the page without animation. */
     fun push(p: Page, now: Boolean = false) {
         settle()
         val before = top
@@ -86,7 +85,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         p.lift(board())
         p.came()
         if (now) { x.set(0f); rest(); return }
-        // It has drawn itself once before it moves: no frame is lost on its way in.
+        // Start the animation after the first draw so no frame is dropped.
         p.post { if (list.lastOrNull() === p) x.go(0f, if (card) Glide.ms(W) else 310f) { rest() } }
     }
 
@@ -98,13 +97,13 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         x.go(W, ms) { drop() }
     }
 
-    /** [p] in the place of the one in front. */
+    /** Replaces the top page with [p]. */
     fun swap(p: Page) { val old = top; push(p); postDelayed({ if (list.remove(old)) { old.left(); removeView(old); under = null } }, 750) }
 
-    /** Several pages back at once, to [p]. */
+    /** Goes back several pages to [p], with animation. */
     fun popTo(p: Page) { settle(); while (list.size > 2 && list[list.size - 2] !== p) removeView(list.removeAt(list.size - 2)); if (top !== p) pop() }
 
-    /** At once, down to [p]. */
+    /** Goes back to [p] without animation. */
     fun drop(p: Page) { settle(); while (list.size > 1 && top !== p) { val t = list.removeAt(list.size - 1); t.left(); removeView(t) }; under = null; x.set(0f); veil.set(1f); top.visibility = VISIBLE; top.translationX = 0f }
 
     private fun drop() {
@@ -117,7 +116,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     private fun settle() { if (!x.moving) return; val gone = x.to == W; x.stop(); if (gone) drop() else { x.set(0f); rest() } }
     private fun place() { if (deep) top.translationX = x.at; invalidate() }
 
-    /** The keys are the page's, not a field's it no longer shows. */
+    /** Shows our selection toolbar instead of Android's floating one. */
     override fun startActionModeForChild(from: View, back: android.view.ActionMode.Callback, type: Int): android.view.ActionMode? = if (type == android.view.ActionMode.TYPE_FLOATING) edit.Mode(from, back).begin() else super.startActionModeForChild(from, back, type)
 
     private fun keys() { edit.mode?.finish(); edit.close(); ring.go(); hideKeys(); requestFocus() }
@@ -140,7 +139,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         return more
     }
 
-    // ---- under the finger
+    // ---- Swipe back
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var from = 0f
@@ -191,9 +190,9 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         val raw = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }; speed.addMovement(raw); raw.recycle()
     }
 
-    // ---- keys
+    // ---- Keys
 
-    // A dialog or a menu takes every key there is: none is for the field under it.
+    // An open dialog or menu gets the keys before the text field below it.
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::key)
     override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
         val c = e.keyCode
@@ -212,14 +211,14 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         return top.key(code, e)
     }
 
-    /** The trackpad's click is a trackball's to Android, which does not repeat while it is held: we say so ourselves, once. */
+    /** Android does not repeat a held trackpad click, so one repeat event is sent here. */
     private val still = object : Runnable {
         private var e: KeyEvent? = null; private var on: Page? = null
         fun of(e: KeyEvent, on: Page) { this.e = KeyEvent(e); this.on = on }
         override fun run() { val k = e ?: return; e = null; if (on === top && !dialog.up && !menu.up && hasWindowFocus()) top.key(k.keyCode, KeyEvent.changeTimeRepeat(k, SystemClock.uptimeMillis(), 1)) }
     }
 
-    /** The BlackBerry key, or the three dots. */
+    /** Opens the menu, from the BlackBerry key or the three dots. */
     fun menu() {
         val lit = top.litActs()
         val acts = top.acts()
@@ -239,7 +238,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
         }
     }
 
-    /** The theme changed. */
+    /** Applies a theme change. */
     fun restyle() { list.forEach { it.restyle() } }
 
     private companion object { const val SLOP = 33f; const val QUIET = 400L }

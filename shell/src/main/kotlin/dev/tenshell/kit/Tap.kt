@@ -2,7 +2,7 @@ package dev.tenshell.kit
 
 import android.view.KeyEvent
 
-/** The BlackBerry key acts as it is let go: held, it calls the assistant instead, and nothing may have opened by then. */
+/** The BlackBerry key acts on release. Holding it opens the assistant, so nothing may open on key down. */
 class Tap {
     private var down = false
 

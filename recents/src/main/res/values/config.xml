@@ -1,9 +1,9 @@
 <resources>
     <string name="config_recentsComponentName" translatable="false">dev.tenshell/dev.tenshell.home.HomeActivity</string>
-    <!-- BlackBerry 10's status bar. -->
+    <!-- BlackBerry 10's status bar height. -->
     <dimen name="status_bar_height_default">40px</dimen>
     <dimen name="status_bar_height_portrait">40px</dimen>
     <dimen name="status_bar_height_landscape">40px</dimen>
-    <!-- The power key is held a second, as on the Classic. -->
+    <!-- The power key must be held for one second, as on the Classic. -->
     <integer name="config_globalActionsKeyTimeout">1000</integer>
 </resources>

@@ -23,8 +23,9 @@ import dev.tenshell.ui.early
 import kotlin.math.abs
 
 /**
- * BlackBerry 10's call. It rings: the caller full bleed, the name at the foot, plates for Answer, Silence, Reply
- * and Reject, and bars that breathe over the Call and End keys. It is up: the same picture, and buttons under it.
+ * BlackBerry 10's call screen. Ringing shows a full screen caller picture, the name at the bottom,
+ * buttons for Answer, Silence, Reply and Reject, and pulsing bars above the Call and End keys.
+ * During a call it shows the same picture with buttons below.
  */
 class CallView(private val a: CallActivity) : View(a) {
     private enum class Kind { EASY, PLATE, ROW, KEY }
@@ -39,7 +40,7 @@ class CallView(private val a: CallActivity) : View(a) {
     private val washes = HashMap<String, Glide>()
     private val tray = Glide(1f) { invalidate() }
 
-    // ---- what there is
+    // ---- State
 
     fun look() {
         val r = Lines.ringing
@@ -76,7 +77,7 @@ class CallView(private val a: CallActivity) : View(a) {
         if (text == null) a.write(n) else { val app = a.applicationContext; Desk.work.execute { try { SmsTalk.to(app, listOf(n)).send(text)?.let { android.util.Log.w("TenShellCall", "reply: $it") } } catch (e: Exception) { android.util.Log.w("TenShellCall", "reply", e) } } }
     }
 
-    /** Everything one can press, where it is. */
+    /** Lays out every button. */
     private fun lay() {
         val out = ArrayList<Zone>(); val ch = choices(); val r = rung
         if (ch != null) {
@@ -123,13 +124,13 @@ class CallView(private val a: CallActivity) : View(a) {
     }
     private fun sub(): String { val w = who() ?: return ""; val h = headline(); return if (h != w.title) w.title else if (w.name.isNotEmpty()) w.nice.ifEmpty { w.kind } else "" }
 
-    // ---- fingers and keys
+    // ---- Touch and keys
 
     private fun wash(id: String, down: Boolean) = washes.getOrPut(id) { Glide { invalidate() } }.let { if (down) it.go(1f, 150f, ease = { t -> 1 - (1 - t).let { r -> r * r * r * r * r } }) else it.go(0f, 333f, 50, { t -> t * t * t }) }
     private fun press(z: Zone) { pressed = z; wash(z.id, true); if (z.kind == Kind.KEY) tone(z.text[0]); invalidate() }
     private fun let(run: Boolean) { val z = pressed ?: return; pressed = null; wash(z.id, false); if (z.kind == Kind.KEY) Lines.hush() else if (run && z.able) z.run(); invalidate() }
     private fun tone(c: Char) { tones += c; Lines.tone(c) }
-    /** The page goes: nothing stays pressed. */
+    /** Releases any pressed button when the screen is left. */
     fun still() { let(false) }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -155,7 +156,7 @@ class CallView(private val a: CallActivity) : View(a) {
                 if (z == null) { if (down) { lit = first(); invalidate() } } else if (down && e.repeatCount == 0 && z.able) press(z) else if (!down) let(true)
                 return true
             }
-            // With two calls the green key goes from one to the other, with one it holds.
+            // With two calls the Call key swaps them. With one it holds or resumes.
             KeyEvent.KEYCODE_CALL -> { if (down && e.repeatCount == 0) { if (rung != null) Lines.answer() else if (Lines.talking || Lines.held) Lines.hold() }; return true }
         }
         if (rung != null || Lines.front == null || e.isCtrlPressed || code == KeyEvent.KEYCODE_BACK) return false
@@ -177,7 +178,7 @@ class CallView(private val a: CallActivity) : View(a) {
         }.minByOrNull { it.second }?.let { lit = it.first.id; invalidate() }
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         val bright = Look.colors(context).bright; backdrop(c); if (rung == null) talking(c, bright)
@@ -197,7 +198,7 @@ class CallView(private val a: CallActivity) : View(a) {
         else {
             c.drawRect(0f, 0f, W, H, ground); c.save(); c.translate(136f, 40f); c.scale(446f, 446f); fill.color = 0xFF2D2D2D.toInt(); c.drawPath(figure, fill); c.restore(); c.drawRect(136f + 446f * .06f, 40f + 446f * .93f, 136f + 446f * .94f, H, fill)
         }
-        // The name reads over any picture.
+        // Shading so the name is readable over any picture.
         val foot = if (rung != null) H else info() + 160f
         c.save(); c.translate(0f, foot - 400f); c.drawRect(0f, 0f, W, 400f, shade); c.restore()
         if (rung == null && Lines.held) {
@@ -205,7 +206,7 @@ class CallView(private val a: CallActivity) : View(a) {
             if (!pad) { fill.color = 0x4D000000; c.drawRect(308f, 42f, 412f, 146f, fill); fill.color = Color.WHITE; c.drawRect(339f, 68f, 353f, 120f, fill); c.drawRect(367f, 68f, 381f, 120f, fill) }
         }
     }
-    /** Where the lines of who it is begin. */
+    /** The top of the caller's name and number. */
     private fun info() = if (pad) -16f else 136f
 
     private fun talking(c: Canvas, bright: Boolean) {
@@ -218,7 +219,7 @@ class CallView(private val a: CallActivity) : View(a) {
         val mid = y + 80f
         c.drawText(Look.short(h, name, room).toString(), 17f, if (s.isEmpty()) mid + 18f else mid - 2f, name); if (s.isNotEmpty()) c.drawText(Look.short(s, number, room).toString(), 17f, mid + 40f, number)
         if (t0 > 0 && Lines.front != null) postInvalidateDelayed(1000 - (System.currentTimeMillis() - t0) % 1000)
-        // The tray.
+        // The button area.
         val top = if (pad) 144f else 296f
         fill.color = if (bright) Color.WHITE else Color.BLACK; c.drawRect(0f, top, W, H, fill)
         if (pad) { fill.color = if (bright) 0xFFE6E6E6.toInt() else 0xFF262626.toInt(); c.drawRect(0f, top, W, top + 96f, fill); typed.color = Look.colors(context).text; c.drawText(android.text.TextUtils.ellipsize(tones, typed, 672f, android.text.TextUtils.TruncateAt.START).toString(), 24f, top + 66f, typed) }
@@ -232,7 +233,7 @@ class CallView(private val a: CallActivity) : View(a) {
         for (l in lines) { c.drawText(l, 24f, y, big); y += 66f }
         if (detail) {
             val number = listOf(w.nice, w.kind).filter { it.isNotEmpty() }.joinToString(", "); val base = y - 66f + 42f
-            // The number gives way to "Incoming Call" and comes back, every three seconds.
+            // The number and "Incoming Call" alternate every three seconds.
             val ms = (System.nanoTime() - born) / 1_000_000 % 7200; fun quint(t: Float) = t * t * t * t * t
             val k = if (w.name.isEmpty() || number.isEmpty()) 1f else if (ms < 3000) 0f else if (ms < 3600) quint((ms - 3000) / 600f) else if (ms < 6600) 1f else 1 - quint((ms - 6600) / 600f)
             line.alpha = ((1 - k) * 255).toInt(); c.drawText(Look.short(number, line, 672f).toString(), 24f, base + 5f * k, line)
@@ -246,7 +247,7 @@ class CallView(private val a: CallActivity) : View(a) {
         return listOf(s.substring(0, cut), Look.short(s.substring(cut).trim(), big, 672f).toString())
     }
 
-    /** Over the Call and End keys: up out of the foot, in, and out again. */
+    /** Animated bars above the Call and End keys that rise and fade. */
     private fun bars(c: Canvas) {
         val ms = (System.nanoTime() - born) / 1_000_000 % 3000; fun ease(t: Float) = (1 - t.coerceIn(0f, 1f)).let { 1 - it * it * it }
         val out = if (ms > 2000) ease((ms - 2000) / 1000f) else 0f; val rise = if (ms < 2000) ease(ms / 500f) else 1 - out; val see = if (ms < 500) 0f else if (ms < 2000) ease((ms - 500) / 1000f) else 1 - out

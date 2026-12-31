@@ -7,12 +7,12 @@ import android.animation.ValueAnimator
 import kotlin.math.max
 import kotlin.math.min
 
-/** A lifted page taken to the right, off the Hub: how far it stands. */
+/** Tracks how far a lifted page has slid to the right to show the Hub. */
 class HubSlide(private val changed: () -> Unit) {
     var px = 0f; private set
-    /** Far enough: let go, it goes on to the Hub. */
+    /** True when the page is far enough that releasing opens the Hub. */
     var committed = false; private set
-    /** Brought out and back again: let go, everything returns where it was. */
+    /** True when the Hub was brought out and pushed back, so releasing restores everything. */
     var undone = false; private set
     private var near = 0f; private var far = 0f; private var mix = 0f
     private var run: ValueAnimator? = null
@@ -47,7 +47,7 @@ class HubSlide(private val changed: () -> Unit) {
     }
 }
 
-/** What a swipe up from the foot has hold of: the app in front, or home itself. */
+/** The target of a swipe up from the bottom, either the app in front or home. */
 interface Lift {
     var taken: Boolean
     val running: Boolean

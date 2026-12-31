@@ -1,27 +1,27 @@
 package dev.tenshell.system
 
 /**
- * BlackBerry 10's swipe up, by the navigator's own numbers on the Classic (720 x 720).
- * Where the app stands under the finger, and what letting go does. No Android in here.
+ * BlackBerry 10's swipe up, with the navigator's numbers on the Classic (720 x 720).
+ * It gives the app position under the finger and the result of letting go. No Android code.
  */
 object Swipe {
     const val SCREEN = 720f
-    const val EDGE = 40f            // a swipe starts in this band at the foot
-    const val TAKE = 50f            // swipe_threshold: from here the app follows
+    const val EDGE = 40f            // A swipe starts in this area at the bottom.
+    const val TAKE = 50f            // swipe_threshold, where the app starts to follow
     const val PEEK = 446f           // peek_width, peek_height
     const val TRAVEL = 240f         // peek_win_max
     const val HOLD = 0.8f           // peek_hold_threshold
-    const val FLICK = 1.0f          // px/ms upwards
-    const val CANCEL = -0.5f        // px/ms: moving down again
+    const val FLICK = 1.0f          // px/ms upward
+    const val CANCEL = -0.5f        // px/ms, moving back down
     const val STICK = 0.39f
-    const val HUB_IN = 252f         // this far to the right the Hub comes in
-    const val HUB_OUT = 158f        // and back under this it goes again
-    const val HUB_MS = 250f; const val HUB_LEFT_MS = 212f   // while held; once let go
+    const val HUB_IN = 252f         // The Hub appears this far to the right.
+    const val HUB_OUT = 158f        // The Hub hides again below this.
+    const val HUB_MS = 250f; const val HUB_LEFT_MS = 212f   // Duration while held, and after release.
     const val FLIGHT_MS = 139f
 
     enum class End { HOME, BACK }
 
-    /** 0 at full screen, 1 at the peek size. */
+    /** Returns 0 at full screen and 1 at peek size. */
     fun lift(anchorY: Float, y: Float): Float {
         val t = ((anchorY - y) / TRAVEL).coerceIn(0f, 1f)
         return ease(t)
@@ -31,7 +31,7 @@ object Swipe {
 
     fun size(lift: Float) = SCREEN + (PEEK - SCREEN) * lift
 
-    /** [up] is the finger's speed at the release, px/ms, positive upwards. */
+    /** [up] is the finger's speed at release in px/ms, positive upward. */
     fun release(lift: Float, up: Float): End = when {
         lift < HOLD -> if (up > FLICK) End.HOME else End.BACK
         up < CANCEL -> End.BACK

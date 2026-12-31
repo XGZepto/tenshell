@@ -3,7 +3,7 @@ package dev.tenshell.kit
 import android.content.Context
 import android.view.KeyEvent
 
-/** An app with tabs along its foot: a page for each, one shown at a time, the others as they were left. */
+/** A page with bottom tabs. Each tab is its own page and keeps its state. */
 open class Tabbed(context: Context, protected val panes: List<Page>, private var tabs: List<Tab>) : Page(context) {
     var open = 0; private set
     val pane get() = panes[open]
@@ -24,11 +24,11 @@ open class Tabbed(context: Context, protected val panes: List<Page>, private var
         val old = pane; val lit = old.foot.lit >= 0
         old.left(); old.foot.light(-1); old.visibility = INVISIBLE; open = n; mark()
         pane.visibility = VISIBLE; pages.requestFocus(); pages.hideKeys(); pane.came(); turned()
-        // One who came by trackpad goes on from the tab.
+        // With trackpad use, keep focus on the tabs.
         if (lit) { pane.foot.enter(); (pane as? ListPage)?.toTabs() }
     }
     protected open fun turned() {}
-    /** The open tab pressed once more. */
+    /** Called when the open tab is pressed again. */
     protected open fun again() {}
 
     override fun came() = pane.came()

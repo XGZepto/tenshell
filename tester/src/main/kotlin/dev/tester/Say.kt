@@ -22,9 +22,8 @@ import android.widget.TextView
 class Front : Activity() { override fun onCreate(b: Bundle?) { super.onCreate(b); setContentView(TextView(this).apply { text = "Chatter " + (intent.getStringExtra("who") ?: ""); textSize = 30f; setPadding(20, 80, 20, 20) }) } }
 
 /**
- * A made-up chat app, to try the Hub with:
- *   am broadcast -n dev.tester/.Say --es who Anna --es text "Hello"   [--es group "Climbing"] [--ez mine true]
- *   ... -a mail | note | bar | code | gone --es who Anna
+ * A fake chat app to test the Hub: am broadcast -n dev.tester/.Say --es who Anna --es text "Hello"
+ * [--es group "Climbing"] [--ez mine true] ... -a mail | note | bar | code | gone --es who Anna
  */
 class Say : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {

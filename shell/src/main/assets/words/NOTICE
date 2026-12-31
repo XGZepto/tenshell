@@ -1,28 +1,37 @@
-The on-screen keyboard's word lists are built from two word lists in
-https://codeberg.org/Helium314/aosp-dictionaries:
+Word list sources
 
-main_en_US.combined, the Android Open Source Project's English word list
-(via OpenBoard), under the Apache License 2.0.
+en.words is built from two lists in https://codeberg.org/Helium314/aosp-dictionaries:
+- main_en_US.combined, from the Android Open Source Project, Apache License 2.0
+- main_en_GB__experimental.combined, from the Leipzig Corpora Collection
+  (https://wortschatz.uni-leipzig.de), Creative Commons Attribution 4.0 International
+  (https://creativecommons.org/licenses/by/4.0/)
+The two lists are merged and converted.
 
-main_en_GB__experimental.combined, built from the Leipzig Corpora
-Collection (https://wortschatz.uni-leipzig.de) word lists, under the
-Creative Commons Attribution 4.0 International licence
-(https://creativecommons.org/licenses/by/4.0/). The British spellings,
-common words and next-word data in en_GB.lex and en_US.lex come from it,
-merged with the AOSP list.
+fr.words, de.words and es.words are built from main_fr.combined, main_de.combined and
+main_es.combined in the same repository. They come from the Android Open Source Project,
+Apache License 2.0.
 
-fr_FR.lex, de_DE.lex and es_ES.lex are built from main_fr.combined,
-main_de.combined and main_es.combined in the same repository: the
-Android Open Source Project's word lists, under the Apache License 2.0.
+zh.words is built from:
+- jieba (https://github.com/fxsjy/jieba), Copyright (c) 2013 Sun Junyi, MIT License
+- pinyin-data (https://github.com/mozillazg/pinyin-data), Copyright (c) 2016 mozillazg, MIT License
+- phrase-pinyin-data (https://github.com/mozillazg/phrase-pinyin-data), Copyright (c) 2017 mozillazg,
+  MIT License
 
-zh_CN.pinyin, for typing Chinese in pinyin, is built from:
-- jieba's dictionary (https://github.com/fxsjy/jieba), Copyright (c) 2013
-  Sun Junyi, under the MIT License;
-- pinyin-data (https://github.com/mozillazg/pinyin-data), Copyright (c)
-  2016 mozillazg, under the MIT License;
-- phrase-pinyin-data (https://github.com/mozillazg/phrase-pinyin-data),
-  Copyright (c) 2017 mozillazg, under the MIT License.
-The MIT License: permission is hereby granted, free of charge, to any person
-obtaining a copy of the software, to deal in it without restriction, provided
-the copyright notice and this permission notice are included in all copies
-or substantial portions of it. It is provided "as is", without warranty.
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

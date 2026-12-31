@@ -12,11 +12,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 
-/** BB10's action bar on home: the Hub at the left, the camera at the right, a mark for each page between them, 54 px off the foot. */
+/** BlackBerry 10's home action bar: Hub on the left, camera on the right, page dots between, 54 px up. */
 class Dock {
-    /** Where the trackpad stands: 0 the Hub, 1 the marks as one, 2 the camera. */
+    /** The trackpad's selection: 0 is the Hub, 1 the page dots together, 2 the camera. */
     var at = 0
-    /** Pressed on the marks: left and right turn the pages. */
+    /** True after pressing on the page dots. Left and right then change pages. */
     var entered = false
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -26,7 +26,7 @@ class Dock {
     private var turned = LongArray(0)
 
     fun x(n: Int) = when (n) { 0 -> 70f; 1 -> 360f; else -> 650f }
-    /** The mark under the finger, or -1. */
+    /** The page dot under the finger, or -1. */
     fun mark(x: Float, pages: Int) = ((x - (360f - pages * 30f)) / 60f).let { if (it < 0f || it >= pages) -1 else it.toInt() }
 
     private fun shape(c: Canvas, p: Path, x: Float, y: Float, w: Float, h: Float, k: Float, color: Int, alpha: Float) {
@@ -34,7 +34,7 @@ class Dock {
         paint.style = Paint.Style.FILL; paint.color = color; paint.alpha = (alpha * 255).toInt(); c.drawPath(p, paint); c.restore()
     }
 
-    /** True while a mark still turns. [bare]: only the pages of apps, while icons are moved about. */
+    /** Returns true while a dot is still animating. [bare] draws only app pages, used while editing. */
     fun draw(c: Canvas, pages: Int, page: Int, news: Boolean, shown: Float, lit: Boolean, bare: Boolean = false): Boolean {
         val now = SystemClock.uptimeMillis()
         if (turned.size != pages) { turned = LongArray(pages); front = page }

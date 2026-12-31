@@ -7,7 +7,7 @@ import dev.tenshell.kit.Act
 import dev.tenshell.kit.Desk
 import dev.tenshell.system.Go
 
-/** A conversation an app told us of through its notifications. Older words are in the app. */
+/** A conversation built from an app's notifications. Older messages are only in the app. */
 class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
     override val key = k.id
     override val app = k.app
@@ -17,7 +17,7 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
     override val group = k.many
     val mail = k.mail
     private val store = Store.of(c)
-    // Its buttons go on working after the notification is taken down.
+    // The notification's actions keep working after it is removed.
     private val note: StatusBarNotification? get() = Notices.forTalk(key)?.also { held[key] = it } ?: held[key]
 
     override fun lines() = store.lines(key)
@@ -36,7 +36,7 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
         return null
     }
     override fun drop(line: Line) { store.dropLine(line.id) }
-    /** Read here is read there: the app is told, where it takes that, and its notification goes. */
+    /** Marks it read here and in the app, if the app supports that, and removes the notification. */
     override fun read() {
         store.fresh(key, 0)
         val n = Notices.forTalk(key) ?: return
@@ -49,7 +49,7 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
         if (!Notices.fire(c, note?.notification?.contentIntent)) c.packageManager.getLaunchIntentForPackage(k.app)?.let { c.startActivity(it, Go.plain()) }
     }
 
-    /** A mail app's letter is read there: its notification has only the first words. */
+    /** A mail notification holds only the start of the email, so the full email is read in the app. */
     fun letter() { title(); Desk.work.execute { read() } }
 
     companion object {

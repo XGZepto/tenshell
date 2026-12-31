@@ -87,7 +87,7 @@ class MimeTest {
     @Test fun whatReachesOut() { assertTrue(Mime.reaches("<img src=\"https://x/y.png\">")); assertTrue(Mime.reaches("<td background='//x/y'>")); assertFalse(Mime.reaches("<img src=\"cid:a\"><a href=\"https://x\">")) }
     @Test fun addressesByHand() { assertEquals("Ann", Whose.written("Ann <ann@x.org>")?.name); assertEquals("ann@x.org", Whose.written("ann@x.org")?.at); assertEquals(null, Whose.written("ann")); assertEquals(null, Whose.written("ann@x")) }
 
-    // ---- with the made-up server on this machine, where it runs
+    // ---- Tests with a local test server, if one is running
 
     private fun wire(to: Int = 3143, safe: Safe = Safe.NONE, secret: String = "test") = Wire("zoe@made.test", secret, Place("localhost", to, safe), Place("localhost", 3025, Safe.NONE))
     private fun there() = assumeTrue(try { Socket("127.0.0.1", 3143).close(); true } catch (e: Exception) { false })

@@ -6,17 +6,17 @@ import dev.tenshell.kit.Act
 
 enum class State { NONE, SENDING, SENT, DELIVERED, FAILED }
 
-/** What came with a message, or goes with one. */
+/** A file attached to a message. */
 class Bit(val at: Uri, val type: String, val name: String) {
     val picture get() = type.startsWith("image/"); val film get() = type.startsWith("video/")
     val shown get() = picture || film
     val icon get() = when { type.startsWith("audio/") -> "music-note"; type.contains("vcard") || type.contains("vCard") -> "identification-card"; type.contains("calendar") -> "calendar-blank"; type.contains("pdf") -> "file-pdf"; type.startsWith("text/") -> "file-text"; type.startsWith("image/") -> "image"; type.startsWith("video/") -> "film-strip"; else -> "file" }
 }
 
-/** One thing said. [waits]: it lies at the network still. */
+/** One message. [waits] means it has not been downloaded from the network yet. */
 class Line(val id: Long, val mine: Boolean, val who: String, val text: String, val time: Long, val state: State = State.NONE, val bits: List<Bit> = emptyList(), val face: Bitmap? = null, val fresh: Boolean = false, val waits: Boolean = false)
 
-/** Not sent yet: words, what goes with them, and to whom. */
+/** An unsent message: its text, attachments and recipients. */
 class Draft(val text: String, val files: List<Uri> = emptyList(), val to: List<String> = emptyList(), val time: Long = System.currentTimeMillis()) {
     val none get() = text.isBlank() && files.isEmpty()
     val brief get() = "Draft: " + text.ifBlank { "Picture" }.replace('\n', ' ')
@@ -30,33 +30,33 @@ class Draft(val text: String, val files: List<Uri> = emptyList(), val to: List<S
     }
 }
 
-/** A conversation, wherever it is kept: texts of the phone, or what an app's notifications told. */
+/** A conversation from any source: the phone's text messages or an app's notifications. */
 interface Talk {
     val key: String
     val name: String
-    /** Under the name: a number, the app. */
+    /** Text under the name, such as a number or the app. */
     val sub: String
     val face: Bitmap?
     val group: Boolean
     val app: String?
-    /** Not for the main thread. */
+    /** Do not call on the main thread. */
     fun lines(): List<Line>
     val canSend: Boolean
     val canAttach: Boolean get() = false
-    /** What to answer, as the app or the phone proposes. */
+    /** Suggested replies from the app or the phone. */
     val hints: List<String>
-    /** Null when it is on its way, or why not. */
+    /** Returns null if the message is being sent, or else the reason it was not. */
     fun send(text: String, files: List<Uri> = emptyList()): String?
     fun again(line: Line) {}
     fun drop(line: Line)
     fun read()
-    /** More to do with it: call, the app's own buttons. */
+    /** More actions, such as calling or the app's own buttons. */
     fun acts(): List<Act>
-    /** The title is pressed. */
+    /** Called when the title is pressed. */
     fun title()
     var draft: Draft?
-    /** Who is in it, where that is known. */
+    /** The participants, if known. */
     val people: List<String> get() = emptyList()
-    /** Brings what lies at the network. */
+    /** Downloads a message from the network. */
     fun fetch(line: Line) {}
 }

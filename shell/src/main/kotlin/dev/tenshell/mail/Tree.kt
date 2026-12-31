@@ -19,10 +19,10 @@ import dev.tenshell.ui.Scroll
 import kotlin.math.abs
 import kotlin.math.max
 
-/** A folder, or what holds some. [on]: the one that is open. */
+/** A folder, or a group of folders. [on] marks the open one. */
 class Node(val key: String, val icon: String, val name: String, val kids: List<Node> = emptyList(), val on: Boolean = false, val fresh: Int = 0, val go: (() -> Unit)?)
 
-/** BB10's folders: a field to find one, and the tree of them. What is typed shows only those that match. */
+/** BlackBerry 10's folder tree with a search field. Typing shows only matching folders. */
 class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context) {
     var nodes = listOf<Node>(); private set
     private val open = HashSet<String>(); private val met = HashSet<String>()
@@ -33,7 +33,7 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
     var lit = -1; private set
     private var onDisc = false
     val inside get() = lit >= 0
-    /** Down from the last of them. */
+    /** Called on down from the last row. */
     var end: () -> Unit = {}
     fun leave() { lit = -1; invalidate() }
 
@@ -98,7 +98,7 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
         if (to < 0) { lit = -1; field.requestFocus() } else if (to < flat.size) { lit = to; onDisc = onDisc && flat[to].first.kids.isNotEmpty(); val y = to * ROW; val view = height - HEAD; if (y < scroll.at) scroll.glide(y) else if (y + ROW > scroll.at + view) scroll.glide(y + ROW - view); (parent as? Page)?.pages?.requestFocus() } else end()
         invalidate()
     }
-    /** While one of its rows is stood on, or none: down goes in. */
+    /** Handles keys while a row or nothing is highlighted. Down moves into the list. */
     fun key(code: Int, e: KeyEvent): Boolean {
         val n = flat.getOrNull(lit)?.first
         when (code) {
@@ -114,12 +114,12 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
         const val ROW = 88f; const val HEAD = 74f
         private val name = Look.text(31.7f, Look.regular, 0); private val count = Look.text(27.7f, Look.regular, 0, Paint.Align.RIGHT)
         private fun icon(r: Role) = when (r) { Role.INBOX -> "tray"; Role.DRAFTS -> "pencil-simple"; Role.SENT -> "paper-plane-right"; Role.OUT -> "paper-plane-tilt"; Role.ARCHIVE -> "archive"; Role.TRASH -> "trash"; else -> "folder" }
-        /** The folders of one mailbox, those within another under it. [go] null: it can't be chosen. */
+        /** A mailbox's folders with subfolders nested. A null [go] means the folder can't be chosen. */
         fun of(l: List<Shelved>, now: Long?, go: (Shelved) -> (() -> Unit)?): List<Node> {
             val paths = l.map { it.path }.toSet()
             fun up(f: Shelved): String? { var p = f.path; while (f.mark in p) { p = p.substringBeforeLast(f.mark); if (p in paths) return p }; return null }
             val under = l.groupBy(::up)
-            // What lies in the inbox at the server stands beside it, as the others do.
+            // Folders under the inbox on the server are listed next to it, like the other folders.
             val inbox = l.firstOrNull { it.role == Role.INBOX }?.path
             fun node(f: Shelved): Node = Node("f${f.id}", icon(f.role), title(f), if (f.path == inbox) emptyList() else under[f.path].orEmpty().map(::node), f.id == now, if (f.role == Role.DRAFTS || f.role == Role.OUT) 0 else f.fresh, if (f.opens) go(f) else null)
             return (under[null].orEmpty() + if (inbox != null) under[inbox].orEmpty() else emptyList()).sortedBy { it.role }.map(::node)
@@ -128,7 +128,7 @@ class Tree(context: Context, private val out: () -> Unit) : FrameLayout(context)
     }
 }
 
-/** Where to put it. */
+/** A page to choose a destination folder. */
 class ShelfPage(context: Context, private val box: Long, private val name: String, private val now: Long, private val got: (Shelved) -> Unit) : Page(context) {
     private val tree = Tree(context) { }
     init { tree.end = { if (foot.enter()) { tree.leave(); pages.requestFocus() } }; put(tree, 0, TOP.toInt(), W.toInt(), (FOOT - TOP).toInt()); foot.set { start = Foot.Start.BACK; onStart = { pages.back() } } }

@@ -6,10 +6,10 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import android.util.Log
 
-/** One switch in Quick Settings: its picture does it, its name opens its page. [single]: one button. */
+/** A Quick Settings switch. The icon toggles it and the name opens its settings. [single] makes it one button. */
 class Tile(val id: String, val icon: String, val name: String, val on: () -> Boolean = { false }, val second: () -> String? = { null }, val single: Boolean = false, val page: () -> Unit, val press: () -> Unit)
 
-/** Which switches there are, which are shown and in what order: BB10's own to begin with. */
+/** All switches, which are shown and their order. The default follows BlackBerry 10. */
 object Tiles {
     class Kind(val id: String, val icon: String, val name: String, val first: Boolean)
     val all = listOf(
@@ -34,7 +34,7 @@ object Tiles {
     fun arrange(c: Context, ids: List<String>) { load(c); order = ids; file(c).edit().putString("order", ids.joinToString(" ")).apply() }
     fun restore(c: Context) { order = null; file(c).edit().clear().commit(); load(c) }
 
-    /** The switches themselves, Settings first, as they are to be shown. */
+    /** Builds the shown switches, with Settings first. */
     fun make(c: Context, s: Status, bright: () -> Unit, dims: () -> Boolean, away: () -> Unit): List<Tile> {
         fun go(i: Intent) { away(); try { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), Go.plain()) } catch (e: Exception) { Log.w(TAG, "open $i: $e") } }
         fun go(action: String): () -> Unit = { go(Intent(action)) }

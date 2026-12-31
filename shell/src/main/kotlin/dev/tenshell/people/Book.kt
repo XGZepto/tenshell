@@ -17,15 +17,15 @@ import dev.tenshell.kit.Desk
 import java.text.Collator
 
 class Number(val number: String, val type: Int, val kind: String) {
-    /** One to call or text: no fax, no pager. */
+    /** A number that can be called or texted, so no fax or pager. */
     val speaks get() = type !in setOf(Phone.TYPE_FAX_HOME, Phone.TYPE_FAX_WORK, Phone.TYPE_OTHER_FAX, Phone.TYPE_PAGER, Phone.TYPE_WORK_PAGER)
 }
 class Person(val id: Long, val name: String, val picture: String?, val dear: Boolean, val company: String, val numbers: List<Number>) {
-    /** The letter it stands under. */
+    /** The initial letter it is listed under. */
     val letter: String = name.trim().firstOrNull()?.takeIf { it.isLetter() }?.let { Match.plain(it).uppercase() } ?: "#"
 }
 
-/** Everyone in the phone's contacts, by name. Read once and again when they change. */
+/** All phone contacts sorted by name. Loaded once and again when they change. */
 class Book private constructor(private val c: Context) {
     @Volatile var all = listOf<Person>(); private set
     @Volatile var read = false; private set
@@ -63,7 +63,7 @@ class Book private constructor(private val c: Context) {
     fun person(id: Long) = all.firstOrNull { it.id == id }
     fun of(number: String) = if (number.isBlank()) null else all.firstOrNull { p -> p.numbers.any { same(it.number, number) } }
 
-    /** Their picture; null the first time, while it is fetched. */
+    /** The contact's picture. Returns null the first time, while it loads. */
     fun face(p: Person?, then: () -> Unit): Bitmap? {
         val u = p?.picture ?: return null
         when (val f = faces.get(p.id)) {

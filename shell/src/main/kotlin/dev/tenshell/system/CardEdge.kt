@@ -16,7 +16,7 @@ import android.view.VelocityTracker
 import dev.tenshell.home.HomeActivity
 import dev.tenshell.kit.Glide
 
-/** An app that came over the Hub as a card goes back as one: under the finger, from its left edge. */
+/** Swipes an app that opened over the Hub back off to the right, starting at the left edge. */
 class CardEdge(private val context: Context, private val recents: RecentTasks) {
     private val monitor = InputManagerGlobal.getInstance().monitorGestureInput("tenshell-card", Display.DEFAULT_DISPLAY)
     private val receiver = object : BatchedInputEventReceiver(monitor.inputChannel, Looper.getMainLooper(), Choreographer.getInstance()) {

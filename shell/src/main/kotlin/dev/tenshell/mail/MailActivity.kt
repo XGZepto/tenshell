@@ -7,7 +7,10 @@ import dev.tenshell.kit.AppActivity
 import dev.tenshell.kit.Page
 import dev.tenshell.system.homeIntent
 
-/** Email from outside the Hub: a letter to write, or the first mailbox to set up. The rest of it is the Hub. */
+/**
+ * Email opened from outside the Hub, to write a message or set up the first mailbox. The rest is in
+ * the Hub.
+ */
 class MailActivity : AppActivity() {
     override fun first(): Page {
         val i = intent; val d = i.data
@@ -24,6 +27,6 @@ class MailActivity : AppActivity() {
         if (intent.action == Intent.ACTION_MAIN && Letters.of(this).boxes().isNotEmpty()) { super.onCreate(saved); startActivity(homeIntent(this).putExtra("talk", "mail")); finishAndRemoveTask(); return }
         super.onCreate(saved); pages.out = { finishAndRemoveTask() }
     }
-    /** The first mailbox is there: on to the letter that was asked for, if one was. */
+    /** The first mailbox is set up, so open the requested message, if there was one. */
     fun ready(): Boolean { if (intent.action == Intent.ACTION_MAIN) return false; recreate(); return true }
 }

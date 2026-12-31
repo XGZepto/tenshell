@@ -39,12 +39,12 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         override fun onPackagesUnavailable(names: Array<String>, user: UserHandle, replacing: Boolean) = home.loadApps()
     }
 
-    // With home in front already Android says nothing of the End key but this, and only here without a reason.
+    // When home is already in front, the End key only sends this broadcast, with no reason set.
     private val end = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (inFront && i.getStringExtra("reason") == null) home.goHome() } }
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
-        // SystemUI also starts home as its list of recent apps: there is one home, and this is not it.
+        // SystemUI also starts this activity as the recent apps screen. That copy closes itself.
         if (resources.configuration.windowConfiguration.activityType == WindowConfiguration.ACTIVITY_TYPE_RECENTS) {
             spare = true
             intent.getStringExtra("talk")?.let { startActivity(homeIntent(this).putExtra("talk", it)) }
@@ -65,11 +65,11 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         registerReceiver(end, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         home.loadApps()
         view = home; home.requestFocus()
-        // Started again after its process was gone, home is handed its old errand once more: only the new one counts, and that comes by itself.
+        // A restarted activity gets the old intent again, so the "talk" extra is only used on a fresh start.
         if (saved == null) intent.getStringExtra("talk")?.let { home.showHub(); list.talk(it, true) }
-        // The first letter is not to wait for the engine that shows it.
+        // Loads the email view engine early so the first email opens quickly.
         home.postDelayed({ android.os.Looper.myQueue().addIdleHandler { dev.tenshell.mail.LetterView.warm(this); false } }, 2500)
-        // Without this Back would end home itself.
+        // Stops Back from closing the home screen.
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { when { name.up -> name.finish(false); card.up -> { card.dismiss(); home.endEdit() }; menu.up -> menu.close(); home.atHub -> pages.back(); else -> home.back() } }
     }
 
@@ -78,10 +78,10 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     override fun onDestroy() { super.onDestroy(); if (spare) return; unregisterReceiver(end); apps.unregisterCallback(changes); if (view === home) view = null }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
-    // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open. An open message stays where it is.
+    // End and Home keys go to the first app page, or to Active Frames if apps are open. An open message stays.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // End behind the lock: Android makes it "home"; for the PIN page it is "leave".
+        // On the lock screen Android turns End into "home", so it is sent on as End to the PIN page.
         if (intent.hasCategory(Intent.CATEGORY_HOME) && !intent.hasExtra("talk") && getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) sendBroadcast(Intent(dev.tenshell.system.Keys.END).setPackage(packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
         val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; if (!home.isLaidOut) home.showHub(); home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome()
     }

@@ -10,7 +10,7 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.FileNotFoundException
 
-/** Lends single files to the phone's own services and to apps we hand them to. */
+/** Shares single files with system services and other apps. */
 class Files : ContentProvider() {
     private fun file(u: Uri): File {
         val c = context!!; val f = File(c.dataDir, u.path!!.removePrefix("/")).canonicalFile

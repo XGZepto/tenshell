@@ -28,7 +28,7 @@ import dev.tenshell.system.TAG
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Picture messages and messages to several. Their ids are given as negative ones. */
+/** Picture and group messages. Their ids are negated. */
 object Mms {
     fun lines(c: Context, thread: Long, limit: Int = 100): List<Line> {
         val list = ArrayList<Line>()
@@ -61,7 +61,7 @@ object Mms {
         val m = c.getSystemService(SmsManager::class.java); val config = m.carrierConfigValues
         val body = PduBody()
         val most = config.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, 300 * 1024) - 4096 - text.length * 3
-        // What cannot be made smaller first; the pictures share what is left.
+        // Other files cannot be shrunk, so pictures share the remaining space.
         val kinds = files.map { Attached.of(c, it) }; val whole = kinds.map { if (it.picture) null else c.contentResolver.openInputStream(it.at)!!.use { s -> s.readBytes() } }
         val left = most - whole.sumOf { it?.size ?: 0 }; if (left < 0) return "Too large to send"
         val share = left / maxOf(1, whole.count { it == null })
@@ -86,12 +86,12 @@ object Mms {
     } catch (e: Exception) { Log.w(TAG, "mms", e); "Not sent" }
     }
 
-    /** Asked for, and the network did not give them. */
+    /** Messages that were requested but could not be downloaded. */
     private val missed = java.util.Collections.synchronizedSet(HashSet<Long>())
     fun miss(id: Long) { missed += id; android.os.Handler(android.os.Looper.getMainLooper()).post { dev.tenshell.hub.Notices.changed.toList().forEach { it() } } }
     fun missedNow(): Set<Long> = synchronized(missed) { missed.toSet().also { missed.clear() } }
 
-    /** Asks the network again for one it still keeps. */
+    /** Downloads a message that the network still holds. */
     fun fetch(c: Context, id: Long) {
         val uri = ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, id)
         val from = c.contentResolver.query(uri, arrayOf("ct_l"), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } ?: return miss(id)
@@ -100,7 +100,7 @@ object Mms {
         c.getSystemService(SmsManager::class.java).downloadMultimediaMessage(c, from, at, null, PendingIntent.getBroadcast(c, 0, Intent(c, SentReceiver::class.java).setAction("fetched").setData(uri).putExtra("file", f.path), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
     }
 
-    /** The picture, made to fit what the network takes. */
+    /** Shrinks a picture to fit the network's size limit. */
     private fun small(c: Context, u: Uri, most: Int): ByteArray {
         val all = c.contentResolver.openInputStream(u)!!.use { it.readBytes() }
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeByteArray(all, 0, all.size, size)

@@ -12,28 +12,28 @@ import dev.tenshell.ui.Look
 import kotlin.math.abs
 import kotlin.math.hypot
 
-/** One of an app's tabs along its foot. */
+/** One tab in an app's bottom bar. */
 class Tab(val name: String, val icon: String, val fresh: Int = 0)
 
-/** The bar at a page's foot: Back or the side panel, up to three things to do, the menu. */
+/** A page's bottom bar with Back or side panel, up to three actions and the menu. */
 class Foot(context: Context) : View(context) {
     enum class Start { NONE, BACK, PANEL }
     private class Stop(val act: Act?, val x: Float, val from: Float, val to: Float, val what: Int)
 
     var start = Start.NONE
     var left: Act? = null
-    var main: Act? = null       // the disc
+    var main: Act? = null       // the round button
     var disc = DISC_INK
-    var middle: Act? = null     // instead of a disc
+    var middle: Act? = null     // used instead of the round button
     var right: Act? = null
     var dots = false
     var dark = false
-    /** A tab each, in place of all these, and the one that is open. */
+    /** Tabs shown instead of the buttons, and the index of the open tab. */
     var tabs: List<Tab>? = null
     var open = 0
-    /** Two named buttons as Settings' pages have them, a little left of the middle. */
+    /** Two labelled buttons left of center, as on Settings pages. */
     var pair: List<Act>? = null
-    /** Named buttons side by side in place of all these, as over a selection. */
+    /** A row of labelled buttons shown instead of the others, for example during selection. */
     var row: List<Act>? = null
     var half = false
         set(on) { if (field != on) { field = on; invalidate() } }
@@ -81,7 +81,7 @@ class Foot(context: Context) : View(context) {
             val faded = if (half) .5f else if (s.act?.on == false) .4f else 1f
             val on = n == pressed || n == lit
             val strength = if (on) 1f else if (n == fading) fade.at else 0f
-            // Under the trackpad a button is blue, as a row is.
+            // A button with trackpad focus is blue, like a list row.
             val blue = n == lit && n != pressed && (s.what == NAMED || s.what == BEGIN)
             val ink = if (blue) Color.WHITE else ink
             if (strength > 0f) {
@@ -155,10 +155,10 @@ class Foot(context: Context) : View(context) {
 
     private fun run(n: Int) { val s = stops.getOrNull(n) ?: return; if (s.act?.on == false) return; when (s.what) { BEGIN -> onStart(); DOTS -> onDots(); TAB -> onTab(n); else -> s.act!!.run() } }
 
-    // ---- the trackpad
+    // ---- Trackpad
 
     fun light(n: Int) { if (lit == n) return; lit = n; val disc = stops.getOrNull(n)?.what == DISC; if (disc) glow.go(1f, 300f) else if (glow.to != 0f) glow.go(0f, 300f); invalidate() }
-    /** From above onto the bar: the main action, or the first there is. */
+    /** Moves focus into the bar, to the main action or else the first enabled one. */
     fun enter(): Boolean { if (stops.isEmpty()) return false; light(if (tabs != null) open else stops.indexOfFirst { it.what == DISC }.takeIf { it >= 0 } ?: stops.indexOfFirst { it.what == NAMED && it.act!!.on }.coerceAtLeast(0)); return true }
     fun step(by: Int) { var n = lit + by; while (n in stops.indices && stops[n].act?.on == false) n += by; if (n in stops.indices) light(n) }
     fun click() { if (lit >= 0) run(lit) }

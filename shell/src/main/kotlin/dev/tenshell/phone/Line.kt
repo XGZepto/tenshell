@@ -21,9 +21,9 @@ import dev.tenshell.hub.People
 import dev.tenshell.people.Book
 import dev.tenshell.people.Person
 
-/** Android's word on the calls there are. */
+/** Receives Android's call updates. */
 class Line : InCallService() {
-    /** Dark at the ear. */
+    /** Turns the screen off when the phone is at the ear. */
     private val ear by lazy { getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "tenshell:ear") }
 
     override fun onCallAdded(c: Call) = Lines.add(this, c)
@@ -38,26 +38,26 @@ class Line : InCallService() {
     fun near(on: Boolean) { if (on && !ear.isHeld) ear.acquire() else if (!on && ear.isHeld) ear.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY) }
 }
 
-/** The calls, and what can be done with them. */
+/** The current calls and actions on them. */
 object Lines {
     private const val TAG = "TenShellCall"
     var line: Line? = null; private set
     private val calls = ArrayList<Call>()
-    /** Called when anything about them changes. */
+    /** Listeners called when calls change. */
     val heard = ArrayList<() -> Unit>()
     var audio: CallAudioState? = null
-    /** The ringing was put out. */
+    /** True if the ringer was silenced. */
     var silent = false
-    /** Answering ends the call that is up. */
+    /** If true, answering ends the current call. */
     var ends = false
-    /** The Phone was opened from a call, for one more. */
+    /** True if the Phone was opened from a call to add another. */
     var adding = false
-    /** Digits that wait for a word before they are sent. */
+    /** Dial tones waiting for confirmation before they are sent. */
     var waits: Pair<Call, String>? = null; private set
     var last: Ended? = null; private set
     private val main = Handler(Looper.getMainLooper())
 
-    /** A call that has just ended, as it is shown for a moment. */
+    /** A call that just ended, shown briefly. */
     class Ended(val text: String, val who: Who, val length: Long)
 
     class Who(val name: String, val number: String, val kind: String, val person: Person?) { val title get() = name.ifEmpty { People.nice(number) }.ifEmpty { "Unknown Number" }; val nice get() = People.nice(number) }
@@ -82,7 +82,7 @@ object Lines {
     val front get() = live.firstOrNull()
     val other get() = live.getOrNull(1)
     val any get() = ringing != null || front != null
-    /** It is being hung up. */
+    /** True while the current call is hanging up. */
     val ending get() = front?.now == Call.STATE_DISCONNECTING
     val held get() = front?.now == Call.STATE_HOLDING
     val talking get() = front?.now == Call.STATE_ACTIVE
@@ -104,7 +104,7 @@ object Lines {
 
     private fun state(c: Call, s: Int) {
         if (s == Call.STATE_ACTIVE) { spoke += c; if (rang.remove(c) && ends) { ends = false; calls.filter { it !== c && it.parent == null && !it.rings() && !it.over() }.forEach { it.disconnect() } } }
-        // One that rang and was not taken goes without a word.
+        // A call that was only placed, and did not ring here, may show why it ended.
         if (s == Call.STATE_DISCONNECTED && c !in rang && c.parent == null) {
             val why = c.details.disconnectCause; val t = c.details.connectTimeMillis
             val text = when (why?.code) {
@@ -138,7 +138,7 @@ object Lines {
     /** 0:05, 12:30, 1:02:03. */
     fun time(s: Long): String = DateUtils.formatElapsedTime(s).let { if (it.length == 5 && it[0] == '0') it.drop(1) else it }
 
-    // ---- what one does
+    // ---- Call actions
 
     fun answer() { ringing?.answer(VideoProfile.STATE_AUDIO_ONLY) }
     fun decline() { ringing?.reject(false, null) }
@@ -162,7 +162,7 @@ object Lines {
     fun hush() { front?.stopDtmfTone() }
     fun goOn(yes: Boolean) { waits?.first?.postDialContinue(yes); waits = null; told() }
 
-    /** Two SIMs, and neither is the one for calls. */
+    /** True while Android asks which SIM to use. */
     val choosing get() = front?.takeIf { it.now == Call.STATE_SELECT_PHONE_ACCOUNT }
     fun accounts(): List<Pair<PhoneAccountHandle, String>> {
         val t = line?.getSystemService(TelecomManager::class.java) ?: return emptyList()

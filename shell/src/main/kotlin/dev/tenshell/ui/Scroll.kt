@@ -5,7 +5,7 @@ import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sign
 
-/** A list's movement as in Cascades: it coasts at 7000 px/s2, and its end is a spring. Px and seconds. */
+/** Cascades style list scrolling that slows at 7000 px/s2 and springs at the ends. Units are px and seconds. */
 class Scroll {
     var at = 0f; private set
     var end = 0f
@@ -35,7 +35,7 @@ class Scroll {
         else { from = at; v = speed; moving = abs(speed) > 40; spring = false }
     }
 
-    /** There in a third of a second, slowing down. */
+    /** Scrolls to [place] in a third of a second, slowing down. */
     fun glide(place: Float, now: Long = System.nanoTime()) { from = at; aim = place.coerceIn(0f, end); t0 = now; spring = false; gliding = true; moving = true }
     private var aim = 0f; private var gliding = false
 
@@ -46,7 +46,7 @@ class Scroll {
         pull = place - home; pullV = speed; t0 = now; spring = true; moving = true
     }
 
-    /** One frame; false once it rests. */
+    /** Advances one frame. Returns false when stopped. */
     fun step(now: Long): Boolean {
         if (!moving) return false
         val t = (now - t0) / 1e9f

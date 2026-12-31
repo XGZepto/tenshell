@@ -13,7 +13,7 @@ import dev.tenshell.system.Go
 import dev.tenshell.system.Unlock
 import dev.tenshell.ui.Look
 
-/** The call: over everything while it rings, over the lock too. */
+/** The call screen, shown over everything while ringing, including the lock screen. */
 class CallActivity : Activity() {
     private lateinit var view: CallView
     private val heard: () -> Unit = { look() }
@@ -25,7 +25,7 @@ class CallActivity : Activity() {
         window.setDecorFitsSystemWindows(false); Look.load(this)
         view = CallView(this); setContentView(view); view.requestFocus()
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { back() }
-        // Clear only as it comes: so Android shows no badge of its own before it. What is under it may rest then.
+        // Transparent only at first, so Android shows no icon screen. Afterwards the app below may pause.
         view.postDelayed({ if (!isDestroyed) setTranslucent(false) }, 500)
         Lines.heard += heard; Book.of(this).changed += named; look()
     }
@@ -40,13 +40,13 @@ class CallActivity : Activity() {
     }
 
     override fun onResume() { super.onResume(); front = true; Lines.adding = false; Lines.told() }
-    /** The others see that the call is no longer in front. */
+    /** Tells other listeners that the call screen is no longer in front. */
     override fun onPause() { super.onPause(); front = false; view.still(); Lines.heard.toList().forEach { if (it !== heard) it() } }
 
     fun back() { if (!view.back() && Lines.ringing == null) moveTaskToBack(true) }
     val locked get() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
-    /** The Phone, for one more call; over a lock it asks for the PIN first. */
+    /** Opens the Phone to add a call, asking for the PIN first if locked. */
     fun more() {
         val i = Intent(this, PhoneActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         Lines.adding = true

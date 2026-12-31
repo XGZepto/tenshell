@@ -7,23 +7,23 @@ android {
     compileSdk = 37
     defaultConfig { applicationId = "dev.tenshell"; minSdk = 37; targetSdk = 37; versionCode = 1; versionName = "0.1" }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }
-    // The keyboard's word lists are read where they lie.
+    // The word lists are stored uncompressed so they can be memory-mapped.
     androidResources { noCompress += "words" }
     packaging { resources { pickFirsts += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md", "META-INF/mailcap", "META-INF/mimetypes.default") } }
 }
 
-// The phone's own framework, hidden members included (tools/stubs.sh); compiled against, never packaged.
+// Android's framework jar with hidden APIs (tools/stubs.sh). Used for compiling only, never packaged.
 val framework = rootProject.file("stubs/framework.jar")
 
 dependencies {
     compileOnly(files(framework))
-    // Mail as it goes over the wire: IMAP, SMTP and MIME (EPL 2.0).
+    // IMAP, SMTP and MIME support (EPL 2.0).
     implementation("com.sun.mail:android-mail:1.6.8")
     implementation("com.sun.mail:android-activation:1.6.8")
     testImplementation(kotlin("test-junit"))
 }
 
-// It must come before android.jar, or the hidden members do not resolve.
+// It must come before android.jar, or the hidden APIs do not resolve.
 afterEvaluate {
     tasks.withType<KotlinCompile>().matching { !it.name.contains("Test") }.configureEach {
         val agp = libraries.from.toList()

@@ -17,7 +17,7 @@ import dev.tenshell.hub.People
 import dev.tenshell.hub.SmsTalk
 import dev.tenshell.kit.Desk
 
-/** Says that a text has come, for the sound, the light, the lock screen and the band over the app. */
+/** Posts the new text notification, with sound, light, lock screen entry and banner. */
 object Told {
     private const val TEXTS = "texts"; const val REPLY = "reply"
     private fun ready(c: Context) = c.getSystemService(NotificationManager::class.java).also {

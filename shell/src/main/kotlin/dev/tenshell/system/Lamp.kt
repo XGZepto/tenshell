@@ -13,8 +13,8 @@ import android.os.Looper
 import dev.tenshell.R
 
 /**
- * The red light while something waits. Android lets it blink for a notification that comes while the screen is off,
- * so there is one that does nothing else, put up as the screen goes dark.
+ * The red notification light. Android only blinks it for notifications posted while the screen is off,
+ * so a hidden notification is posted when the screen turns off.
  */
 object Lamp {
     const val CHANNEL = "light"

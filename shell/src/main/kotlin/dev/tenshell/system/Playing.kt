@@ -15,7 +15,7 @@ import android.util.Log
 import dev.tenshell.hub.Notices
 import dev.tenshell.kit.Desk
 
-/** What is playing, in whatever app, for the lock screen and the volume strip. */
+/** The media playing in any app, for the lock screen and the volume strip. */
 class Playing(private val context: Context) {
     private val sessions = context.getSystemService(MediaSessionManager::class.java)
     private val main = Handler(Looper.getMainLooper())
@@ -25,7 +25,7 @@ class Playing(private val context: Context) {
     val title get() = word(MediaMetadata.METADATA_KEY_TITLE) { it.title }
     val artist get() = word(MediaMetadata.METADATA_KEY_ARTIST) { it.subtitle }
     val cover: Bitmap? get() = now?.metadata?.let { m -> KEYS.firstNotNullOfOrNull(m::getBitmap) ?: PLACES.firstNotNullOfOrNull(m::getString)?.let(::fetch) }
-    // Some players give only where the picture is.
+    // Some players give only a URI for the cover art.
     private var at: String? = null; private var got: Bitmap? = null
     private fun fetch(place: String): Bitmap? {
         if (place != at) {
@@ -39,7 +39,7 @@ class Playing(private val context: Context) {
     }
     private inline fun word(key: String, other: (android.media.MediaDescription) -> CharSequence?) = now?.metadata?.let { it.getString(key) ?: it.description?.let(other) }?.toString() ?: ""
 
-    // A player's session is there before it plays anything, so all of them are listened to.
+    // Sessions exist before they play, so listen to all of them.
     private var all = listOf<MediaController>()
     private val changes = MediaSessionManager.OnActiveSessionsChangedListener { l -> take(l.orEmpty()) }
     private val tune = object : MediaController.Callback() {

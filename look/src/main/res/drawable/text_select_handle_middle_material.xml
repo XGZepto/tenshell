@@ -1,4 +1,5 @@
-<!-- BlackBerry 10's: a stem at the letter's edge and a disc under it. Android takes the letter to be at half of the width. -->
+<!-- BlackBerry 10's cursor handle: a stem at the letter's edge over a disc. Android puts the letter at
+     half the width. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="18.67dp" android:height="32dp" android:viewportWidth="28" android:viewportHeight="48">
     <path android:pathData="M0.5,32a13.5,13.5 0 1,0 27.0,0a13.5,13.5 0 1,0 -27.0,0" android:fillColor="#30000000" />
     <path android:pathData="M1,32a13,13 0 1,0 26,0a13,13 0 1,0 -26,0" android:fillColor="#FFFFFF" />

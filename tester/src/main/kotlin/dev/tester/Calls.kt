@@ -16,7 +16,10 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
 
-/** A made-up line without a sound: am broadcast -n dev.tester/.Ring -a on | in --es n 5550101 | up | end | busy | fail | wait */
+/**
+ * A fake silent phone line: am broadcast -n dev.tester/.Ring -a on | in --es n 5550101 | up | end |
+ * busy | fail | wait
+ */
 class Ring : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val t = c.getSystemService(TelecomManager::class.java); val h = handle(c)
@@ -44,7 +47,7 @@ class Ring : BroadcastReceiver() {
 
 class One(r: ConnectionRequest, private val out: Boolean) : Connection() {
     init { setAddress(r.address, TelecomManager.PRESENTATION_ALLOWED); connectionCapabilities = CAPABILITY_HOLD or CAPABILITY_SUPPORT_HOLD or CAPABILITY_MUTE; Ring.all += this }
-    /** A cause without a tone: nothing beeps. */
+    /** A disconnect cause without a tone, so nothing beeps. */
     fun over(code: Int, why: String? = null) { Ring.all -= this; setDisconnected(DisconnectCause(code, why, why, "")); destroy() }
     override fun onAnswer() = setActive()
     override fun onReject() = over(DisconnectCause.REJECTED)

@@ -30,7 +30,7 @@ import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
 import kotlin.math.pow
 
-/** BB10's Instant Preview: a white band under the status bar, its words sliding in, Reply and Close at its right. */
+/** BlackBerry 10's Instant Preview, a white banner under the status bar with Reply and Close. */
 class Preview(context: Context) : FrameLayout(context) {
     private val window: Overlay
     private var n: StatusBarNotification? = null
@@ -56,7 +56,7 @@ class Preview(context: Context) : FrameLayout(context) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint()
 
-    // The BlackBerry key, while the band is out, gives it the trackpad.
+    // The BlackBerry key gives the banner trackpad focus while it is shown.
     private val key = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (n != null && ShellService.volume?.visibility != VISIBLE) { awhile(); lit = if (canReply) 1 else 2; window.keys = true; requestFocus(); invalidate() } } }
 
     init {
@@ -69,7 +69,7 @@ class Preview(context: Context) : FrameLayout(context) {
 
     fun show(s: StatusBarNotification) {
         if (replying || ShellService.reminder?.up == true || ShellService.cover?.up == true || ShellService.sheet?.isShown == true) return
-        // On a locked phone nobody reads along, also not over a call or the camera.
+        // Never show message text while the phone is locked, even over a call or the camera.
         if (context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
         if (HomeActivity.inFront && HomeActivity.view?.atHub == true) return
         if (try { ActivityTaskManager.getService().focusedRootTaskInfo?.topActivity?.packageName == s.packageName && s.packageName != context.packageName } catch (e: Exception) { false }) return
@@ -86,9 +86,9 @@ class Preview(context: Context) : FrameLayout(context) {
         slide.set(-720f); slide.go(0f, 300f, ease = { t -> if (t >= 1f) 1f else 1 - 2f.pow(-10 * t) })
         removeCallbacks(out); postDelayed(out, 5000); removeCallbacks(turn); postDelayed(turn, 2000)
     }
-    /** Something more pressing stands over all. */
+    /** Hides the banner for something more urgent, unless a reply is being typed. */
     fun aside() { if (!replying && n != null) hide() }
-    /** The app took it back, or it was read somewhere. */
+    /** Hides the banner when its notification is removed or read. */
     fun gone(key: String) { if (n?.key == key && !replying) hide() }
 
     private fun stay() = removeCallbacks(out)
@@ -117,7 +117,7 @@ class Preview(context: Context) : FrameLayout(context) {
         }
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         val low = height - SHADOW.toFloat()
@@ -153,7 +153,7 @@ class Preview(context: Context) : FrameLayout(context) {
         Look.icon(c, icon, x + 35f, 54f, 44f, 0xFF262626.toInt())
     }
 
-    // ---- the finger and the keys
+    // ---- Touch and keys
 
     private fun at(x: Float, y: Float): Int {
         if (y < BAND) return if (x > 640f) 2 else if (canReply && !replying && x > 570f) 1 else 0
@@ -173,7 +173,7 @@ class Preview(context: Context) : FrameLayout(context) {
     }
     private fun press(w: Int) { when (w) { 0 -> open(); 1 -> reply(); 2 -> hide(); 3 -> send(field.text.toString()); 4 -> field.requestFocus(); else -> hints.getOrNull(w - 10)?.let(::send) } }
 
-    /** From the words down to the suggested answers and Send, before the field takes the move for its cursor. */
+    /** Moves focus from the text field to the suggested replies or Send, before the cursor takes the key. */
     override fun dispatchKeyEventPreIme(e: KeyEvent): Boolean {
         if (replying && field.isFocused && (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && field.selectionEnd == field.length() && field.length() > 0)) {
             if (e.action == KeyEvent.ACTION_DOWN) { lit = if (e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && hints.isNotEmpty()) 10 else 3; requestFocus(); invalidate() }

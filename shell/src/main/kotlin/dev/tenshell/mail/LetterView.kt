@@ -15,16 +15,13 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import kotlin.math.max
 
-/**
- * What a letter looks like. Nothing in it runs: its own scripts are taken out and forbidden besides.
- * Nothing is brought from elsewhere until it is asked for.
- */
+/** Shows a message. Scripts are removed and blocked. Remote content is loaded only when requested. */
 class LetterView(context: Context) : WebView(context) {
     private var pictures = mapOf<String, () -> File?>()
     var outside = false; private set
     var link: (String) -> Unit = {}
     var ready: () -> Unit = {}
-    /** Its height or width is another now. */
+    /** Called when the view's height or width changes. */
     var grown: () -> Unit = {}
     private var turn = 0
 
@@ -58,7 +55,7 @@ class LetterView(context: Context) : WebView(context) {
         turn++; due = null; pictures = shown.mapKeys { it.key.lowercase() }; this.outside = outside
         settings.blockNetworkLoads = !outside; settings.mixedContentMode = if (outside) WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE else WebSettings.MIXED_CONTENT_NEVER_ALLOW
         val inner = html?.let(Mime::inner) ?: Mime.html(text)
-        // One that brings its own colours was made for white paper.
+        // A message with its own colors was designed for a white background.
         val own = html != null && Regex("(?i)(bgcolor|background|[^-]color)\\s*[:=]").containsMatchIn(inner); val dark = !bright && !own
         setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
         val net = if (outside) "https: http:" else ""; val k = resources.displayMetrics.density
@@ -70,9 +67,9 @@ html{-webkit-text-size-adjust:none}body{margin:0;padding:${18 / k}px ${13 / k}px
 a{color:#0092cc}pre{white-space:pre-wrap;font:inherit}blockquote{margin:${8 / k}px;padding-left:${8 / k}px;border-left:${2 / k}px solid #0092cc}img{max-width:100%;height:auto}table{max-width:none}p.MsoNormal{margin:0}hr{border:0;border-top:1px solid #999}
 </style></head><body>$inner</body></html>""", "text/html", "utf-8", null)
     }
-    /** As wide as the screen before it is ever on it. */
+    /** Lays the view out at screen width before it is first shown. */
     private fun sized() { val w = resources.displayMetrics.widthPixels; measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), 0); layout(0, 0, w, max(measuredHeight, 100)) }
-    /** One wider than the screen is made smaller until it fits; not before the page knows how wide the screen is. */
+    /** Zooms out content wider than the screen, once the page knows the screen width. */
     private fun fit(tries: Int = 40, then: () -> Unit) {
         val n = turn; val i = width / resources.displayMetrics.density
         if (i < 1f) { due = { fit(40, then) }; return }
@@ -93,7 +90,7 @@ a{color:#0092cc}pre{white-space:pre-wrap;font:inherit}blockquote{margin:${8 / k}
         const val HOME = "tenshell.invalid"
         private val FONTS = setOf("regular", "semibold", "italic")
         private var spare: LetterView? = null
-        /** One is kept ready: the first takes a moment to make, which would be seen while a page slides. */
+        /** Keeps a spare view ready, because creating one is slow enough to show during a page transition. */
         fun warm(c: Context) { if (spare == null) spare = LetterView(MutableContextWrapper(c.applicationContext)).also { it.sized(); it.load(null, "", emptyMap(), false, true) } }
         fun take(c: Context): LetterView { val v = spare ?: LetterView(MutableContextWrapper(c)); spare = null; (v.context as MutableContextWrapper).baseContext = c; return v }
         fun give(v: LetterView) { v.turn++; v.link = {}; v.ready = {}; v.grown = {}; (v.parent as? android.view.ViewGroup)?.removeView(v); val app = v.context.applicationContext; (v.context as MutableContextWrapper).baseContext = app; if (spare == null) { spare = v; v.sized(); v.load(null, "", emptyMap(), false, true) } else v.destroy() }

@@ -14,11 +14,14 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** One mailbox of the user's. [days]: how far back its letters are kept here, 0 for all. [trouble]: why it cannot be reached. */
+/**
+ * One mailbox. [days] is how much mail is kept on the phone, 0 for all. [trouble] says why it can't be
+ * reached.
+ */
 class Box(val id: Long, val address: String, val name: String, val label: String, val user: String, val incoming: Place, val outgoing: Place, val sign: String, val push: Boolean, val days: Int, val trouble: String, val told: Long)
 class Shelved(val id: Long, val box: Long, val path: String, val name: String, val role: Role, val opens: Boolean, val valid: Long, val fresh: Int, val mark: Char)
 
-/** A letter as it stands in a list. [folder] and [role]: where it lies. A [uid] below 0 is not at the server. */
+/** A message in a list. [folder] and [role] say where it is. A [uid] below 0 means it is not on the server. */
 class Letter(
     val id: Long, val box: Long, val folder: Long, val role: Role, val uid: Long, val mid: String, val refs: List<String>, val thread: String, val who: Whose, val to: List<Whose>, val cc: List<Whose>, val bcc: List<Whose>, val reply: List<Whose>,
     val subject: String, val brief: String, val time: Long, val seen: Boolean, val flag: Boolean, val answered: Long, val forwarded: Long, val rank: Int, val files: Int, val here: Boolean, val trouble: String,
@@ -26,11 +29,11 @@ class Letter(
     val titled get() = subject.ifEmpty { "No Subject" }
     val out get() = role == Role.OUT
 }
-/** What it says. [file] of a piece is null until it is brought. */
+/** A message's content. A piece's [file] is null until it is downloaded. */
 class Body(val text: String, val html: String?, val pieces: List<Kept>)
 class Kept(val id: Long, val piece: Piece, val file: File?)
 
-/** The letters kept on the phone. */
+/** The messages stored on the phone. */
 class Letters private constructor(private val context: Context) : SQLiteOpenHelper(context, "mail.db", null, 1) {
     override fun onConfigure(db: SQLiteDatabase) { db.setForeignKeyConstraintsEnabled(true); db.enableWriteAheadLogging() }
     override fun onCreate(db: SQLiteDatabase) {
@@ -48,14 +51,14 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
     private fun <T> ask(sql: String, vararg a: Any, row: (Cursor) -> T): List<T> = readableDatabase.rawQuery(sql, a.map { "$it" }.toTypedArray()).use { c -> buildList { while (c.moveToNext()) add(row(c)) } }
     private fun run(sql: String, vararg a: Any?) = writableDatabase.execSQL(sql, a)
 
-    // ---- mailboxes
+    // ---- Mailboxes
 
     fun boxes(): List<Box> = ask("SELECT id, address, name, label, user, incoming, outgoing, sign, push, days, trouble, told FROM box ORDER BY id") {
         Box(it.getLong(0), it.getString(1), it.getString(2), it.getString(3), it.getString(4), Place.of(it.getString(5)), Place.of(it.getString(6)), it.getString(7), it.getInt(8) == 1, it.getInt(9), it.getString(10), it.getLong(11))
     }
     fun box(id: Long) = boxes().firstOrNull { it.id == id }
     fun secret(box: Long): String = ask("SELECT secret FROM box WHERE id=?", box) { Secret.open(it.getBlob(0)) }.firstOrNull().orEmpty()
-    /** Kept anew, or changed where [b] has a number. An empty [secret] stays as it was. */
+    /** Adds the mailbox, or updates it if [b] has an id. An empty [secret] keeps the stored one. */
     fun put(b: Box, secret: String): Long {
         val v = ContentValues().apply { put("address", b.address); put("name", b.name); put("label", b.label); put("user", b.user); put("incoming", "${b.incoming}"); put("outgoing", "${b.outgoing}"); put("sign", b.sign); put("push", if (b.push) 1 else 0); put("days", b.days); put("trouble", ""); if (secret.isNotEmpty()) put("secret", Secret.shut(secret)) }
         if (b.id > 0) { writableDatabase.update("box", v, "id=?", arrayOf("${b.id}")); return b.id }
@@ -66,7 +69,7 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
     fun told(box: Long, at: Long) = run("UPDATE box SET told=? WHERE id=? AND told<?", at, box, at)
     fun drop(box: Long) { for (l in ask("SELECT id FROM letter WHERE box=?", box) { it.getLong(0) }) folder(l).deleteRecursively(); run("DELETE FROM box WHERE id=?", box) }
 
-    // ---- folders
+    // ---- Folders
 
     private val roles = Role.entries
     fun folders(box: Long): List<Shelved> = ask("SELECT f.id, f.box, f.path, f.name, f.role, f.opens, f.valid, (SELECT COUNT(*) FROM letter l WHERE l.folder=f.id AND l.seen=0), f.mark FROM folder f WHERE f.box=? ORDER BY f.role, f.path COLLATE NOCASE", box) {
@@ -83,26 +86,26 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
-    /** The server has numbered its letters anew: ours mean nothing any more. */
+    /** The server has renumbered the folder's messages, so the stored UIDs are invalid. */
     fun valid(folder: Long, v: Long) { run("DELETE FROM letter WHERE folder=? AND uid>0", folder); run("UPDATE folder SET valid=? WHERE id=?", v, folder) }
 
-    // ---- letters
+    // ---- Messages
 
     private val cols = "l.id, l.box, l.folder, f.role, l.uid, l.mid, l.refs, l.thread, l.who, l.whom, l.cc, l.bcc, l.reply, l.subject, l.brief, l.time, l.seen, l.flag, l.answered, l.forwarded, l.rank, l.files, l.here, l.trouble"
     private fun letter(c: Cursor) = Letter(c.getLong(0), c.getLong(1), c.getLong(2), roles[c.getInt(3)], c.getLong(4), c.getString(5), c.getString(6).split(' ').filter { it.isNotEmpty() }, c.getString(7), Whose.of(c.getString(8)), Whose.all(c.getString(9)), Whose.all(c.getString(10)), Whose.all(c.getString(11)), Whose.all(c.getString(12)),
         c.getString(13), c.getString(14), c.getLong(15), c.getInt(16) == 1, c.getInt(17) == 1, c.getLong(18), c.getLong(19), c.getInt(20), c.getInt(21), c.getInt(22) == 1, c.getString(23))
     private fun some(where: String, vararg a: Any, most: Int = 400) = ask("SELECT $cols FROM letter l JOIN folder f ON f.id=l.folder WHERE $where ORDER BY l.time DESC, l.id DESC LIMIT $most", *a, row = ::letter)
 
-    /** For the Hub: what came in, and what is not sent yet. */
+    /** Messages for the Hub: received ones and those not sent yet. */
     fun hub(): List<Letter> = some("f.role IN (${Role.INBOX.ordinal}, ${Role.OUT.ordinal}, ${Role.DRAFTS.ordinal})")
-    /** How many letters each conversation has, wherever they lie, but for what was thrown away. */
+    /** The number of messages in each conversation, across all folders except the trash. */
     fun counts(): Map<String, Int> = ask("SELECT l.box || ' ' || l.thread, COUNT(DISTINCT l.mid) FROM letter l JOIN folder f ON f.id=l.folder WHERE f.role NOT IN (${Role.TRASH.ordinal}, ${Role.JUNK.ordinal}) GROUP BY l.box, l.thread HAVING COUNT(DISTINCT l.mid)>1") { it.getString(0) to it.getInt(1) }.toMap()
     fun at(folder: Long): List<Letter> = some("l.folder=?", folder, most = 1000)
     fun letter(id: Long): Letter? = some("l.id=?", id).firstOrNull()
     fun thread(box: Long, thread: String): List<Letter> = some("l.box=? AND l.thread=? AND f.role NOT IN (${Role.TRASH.ordinal}, ${Role.JUNK.ordinal})", box, thread).distinctBy { it.mid }
     fun named(folder: Long, uids: List<Long>): List<Letter> = if (uids.isEmpty()) emptyList() else some("l.folder=? AND l.uid IN (${uids.joinToString()})", folder)
     fun find(words: String): List<Letter> { val q = "%${words.replace("%", "").replace("_", " ")}%"; return some("f.role NOT IN (${Role.TRASH.ordinal}, ${Role.JUNK.ordinal}) AND (l.who LIKE ? OR l.whom LIKE ? OR l.subject LIKE ? OR l.body LIKE ?)", q, q, q, q, most = 200).distinctBy { it.box to it.mid } }
-    /** Whom one has written to or heard from, latest first. */
+    /** People the user has written to or heard from, most recent first. */
     fun known(words: String): List<Whose> { val q = "%$words%"; return (some("l.whom LIKE ? AND f.role IN (${Role.SENT.ordinal}, ${Role.OUT.ordinal})", q, most = 40).flatMap { it.to + it.cc } + some("l.who LIKE ?", q, most = 40).map { it.who }).filter { it.name.contains(words, true) || it.at.contains(words, true) }.distinctBy { it.at.lowercase() } }
 
     fun uids(folder: Long): Map<Long, Wire.State> = ask("SELECT uid, seen, flag, answered, forwarded FROM letter WHERE folder=? AND uid>0", folder) { it.getLong(0) to Wire.State(it.getInt(1) == 1, it.getInt(2) == 1, it.getLong(3) > 0, it.getLong(4) > 0) }.toMap()
@@ -110,7 +113,7 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
 
     fun add(box: Long, folder: Long, h: Head): Long {
         val db = writableDatabase; db.beginTransaction(); try {
-            // An answer without the whole chain in it still finds the letter it answers.
+            // A reply without the full reference chain still joins its conversation.
             val thread = h.refs.asReversed().firstNotNullOfOrNull { r -> ask("SELECT thread FROM letter WHERE box=? AND mid=? LIMIT 1", box, r) { it.getString(0) }.firstOrNull() } ?: h.thread
             val id = db.insertWithOnConflict("letter", null, ContentValues().apply {
                 put("box", box); put("folder", folder); put("uid", h.uid); put("mid", h.mid); put("refs", h.refs.joinToString(" ")); put("thread", thread); put("who", "${h.who}"); put("whom", h.to.joinToString("\n")); put("cc", h.cc.joinToString("\n")); put("bcc", h.bcc.joinToString("\n")); put("reply", h.reply.joinToString("\n"))
@@ -124,7 +127,7 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
     fun texts(letter: Long): List<Piece> = ask("SELECT path, name, type, size, cid FROM piece WHERE letter=? AND words=1 ORDER BY id", letter) { Piece(it.getString(0), it.getString(1), it.getString(2), it.getLong(3), null) }
     fun say(letter: Long, text: String, html: String?) {
         run("UPDATE letter SET body=?, html=?, brief=?, here=1 WHERE id=?", text, html, text.replace(Regex("\\s+"), " ").take(240), letter)
-        // A picture its text does not show is a file like any other.
+        // A picture that the text does not show is an ordinary attachment.
         for (k in pieces(letter)) if (k.piece.cid != null && html?.contains("cid:" + k.piece.cid, true) != true) run("UPDATE piece SET cid=NULL WHERE id=?", k.id); count(letter)
     }
     private fun pieces(letter: Long) = ask("SELECT id, path, name, type, size, cid, file FROM piece WHERE letter=? AND words=0 ORDER BY id", letter) { Kept(it.getLong(0), Piece(it.getString(1), it.getString(2), it.getString(3), it.getLong(4), it.getString(5)), it.getString(6)?.let(::File)?.takeIf { f -> f.exists() }) }
@@ -138,7 +141,7 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
     fun stuck(letter: Long, why: String) = run("UPDATE letter SET trouble=? WHERE id=?", why, letter)
     fun drop(ids: List<Long>) { if (ids.isEmpty()) return; for (i in ids) folder(i).deleteRecursively(); run("DELETE FROM letter WHERE id IN (${ids.joinToString()})") }
 
-    // ---- what is still to be done at the server
+    // ---- Pending server actions
 
     class Job(val id: Long, val what: String, val data: String)
     fun jobs(box: Long): List<Job> = ask("SELECT id, what, data FROM job WHERE box=? ORDER BY id", box) { Job(it.getLong(0), it.getString(1), it.getString(2)) }
@@ -151,7 +154,7 @@ class Letters private constructor(private val context: Context) : SQLiteOpenHelp
     }
 }
 
-/** Passwords lie shut with a key that never leaves the phone's own safe. */
+/** Passwords are encrypted with a key that stays in the Android Keystore. */
 private object Secret {
     private fun key(): SecretKey {
         val s = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }; (s.getKey("mail", null) as? SecretKey)?.let { return it }

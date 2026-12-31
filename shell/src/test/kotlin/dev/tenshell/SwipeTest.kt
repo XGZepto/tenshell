@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SwipeTest {
-    /** The inset of each side as recorded on the Classic: px into the screen to px of inset. */
+    /** The inset on each side as recorded on the Classic, mapping px into the screen to px of inset. */
     @Test fun followsTheRecording() {
         for ((into, inset) in listOf(123 to 18, 148 to 45, 167 to 63, 207 to 93, 247 to 115, 288 to 129)) {
             val size = Swipe.size(Swipe.lift(720f - 104f, 720f - into))

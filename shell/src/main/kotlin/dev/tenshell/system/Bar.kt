@@ -24,20 +24,20 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** The status bar: battery left, the time in the middle, the radios right. Clear: it lies on the app's own colour, dark on light and light on dark. */
+/** The transparent status bar, with battery, time and radios. Its text is dark on light apps and light on dark. */
 class Bar(context: Context, private val status: Status) : View(context) {
     private val ticks = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = invalidate() }
     private val window = Overlay(context, this, "TenShellBar", HEIGHT, touch = false)
 
     init {
         context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_TIMEZONE_CHANGED) })
-        // An app that fills the screen has no bar.
+        // Hide the bar while an app is full screen.
         setOnApplyWindowInsetsListener { _, i -> animate().alpha(if (i.isVisible(WindowInsets.Type.statusBars())) 1f else 0f).setDuration(150).start(); i }
     }
 
-    // ---- what is behind it
+    // ---- Background colour
 
-    /** Left, middle and right, each by itself: a page may be dark on one side and bright on the other. 1 light ink, 0 dark. */
+    /** Text shade for the left, middle and right parts of the bar. 1 is light text and 0 is dark text. */
     private val shades = floatArrayOf(1f, 1f, 1f)
     private inner class Part(val n: Int, val from: Int, val to: Int) : CompositionSamplingListener(context.mainExecutor) {
         private var turn: ValueAnimator? = null
@@ -46,7 +46,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
         override fun onSampleCollected(luma: Float) {
             seen = luma
             if (SystemClock.uptimeMillis() < known) return
-            // Apart, so a middling colour does not make it flicker.
+            // Two separate thresholds stop flicker on medium colours.
             go(if (luma > .6f) 0f else if (luma in 0f..<.5f) 1f else return)
         }
         private fun go(to: Float) {
@@ -61,14 +61,14 @@ class Bar(context: Context, private val status: Status) : View(context) {
     }
     private var known = 0L
     private fun inks(who: String) = "$who ${resources.configuration.uiMode}"
-    /** What stood under it is left, an app or home (""): its ink is remembered. */
+    /** Saves the text shade for the app being left, or for home (""). */
     fun leaving(who: String) = parts.forEach { it.keep(inks(who)) }
-    /** What comes is brought by our own hand: its ink comes with it, not once the pixels have been looked at. */
+    /** Applies the saved text shade of the app being opened, before its pixels are sampled. */
     fun coming(who: String) { if (parts.any { it.knows(inks(who)) }) known = SystemClock.uptimeMillis() + 200; parts.forEach { it.expect(inks(who)) } }
     private val parts = listOf(Part(0, 0, 200), Part(1, 280, 460), Part(2, 600, 720))
     private var sampled: SurfaceControl? = null
 
-    /** Watches the pixels under the bar, not the bar's own. */
+    /** Samples the brightness of the pixels below the bar. */
     private fun sample() {
         val now = viewRootImpl?.surfaceControl?.takeIf { it.isValid } ?: return
         if (now === sampled) return
@@ -78,7 +78,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
 
     fun close() { parts.forEach { it.stop() }; context.unregisterReceiver(ticks); window.close() }
 
-    /** The battery as a number, while the finger peeks. */
+    /** Shows the battery as a number during a swipe up. */
     var percent = false
         set(on) {
             if (field == on) return
@@ -88,7 +88,7 @@ class Bar(context: Context, private val status: Status) : View(context) {
     private var digits = 0f
     private var change: ValueAnimator? = null
 
-    // ---- Android's own sign for the camera and the microphone, at the right end: a tag first, then a dot
+    // ---- Space at the right for Android's camera and microphone indicator, first a label and then a dot
 
     private var watched = 0
     private var aside = 0f

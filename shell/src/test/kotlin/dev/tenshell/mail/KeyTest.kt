@@ -9,10 +9,10 @@ import java.util.Collections
 import javax.mail.AuthenticationFailedException
 import kotlin.concurrent.thread
 
-/** A mailbox that opens with a key instead of a password. */
+/** A mailbox that signs in with a token instead of a password. */
 class KeyTest {
     private val said = Collections.synchronizedList(ArrayList<String>())
-    /** Takes only the key [good]. */
+    /** A test server that accepts only the token [good]. */
     private fun server(good: String, imap: Boolean) = ServerSocket(0).also { s ->
         thread(isDaemon = true) {
             while (true) { val c = try { s.accept() } catch (e: Exception) { return@thread }; thread(isDaemon = true) {

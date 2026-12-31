@@ -13,7 +13,10 @@ import android.content.Intent
 import android.content.SyncResult
 import android.os.Bundle
 
-/** A made-up account that keeps contacts, of the one kind besides Google that this phone takes as the default for new ones: am broadcast -n dev.tester/.Signed -a on | off */
+/**
+ * A fake contacts account of the only type besides Google that this phone accepts as default: am
+ * broadcast -n dev.tester/.Signed -a on | off
+ */
 class Signed : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val m = AccountManager.get(c); val a = Account("me@made.test", "at.bitfire.davdroid.address_book")

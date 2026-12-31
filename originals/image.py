@@ -1,7 +1,7 @@
-"""Reads files out of a BlackBerry 10 autoloader (.exe). It only reads: nothing in the image is run.
+"""Reads files from a BlackBerry 10 autoloader (.exe). It does not run any code from the file.
 
-An autoloader is a Windows loader with signed images behind it. Each image has a table ('mfcq') of partitions
-('pfcq'); type 9 is the system (RCFS, compressed) and type 5 the apps (QNX6).
+An autoloader contains signed images. Each image has a table ('mfcq') of partitions ('pfcq').
+Partition type 9 is the system (compressed RCFS). Partition type 5 contains the apps (QNX6).
 """
 import mmap
 import re
@@ -12,7 +12,7 @@ MAGIC = (0x68191122, 0x97e6eedd)
 
 
 class Image:
-    """read("apps/sys.phone/native/...") from the apps, read("usr/...") from the system."""
+    """An open autoloader. Paths that start with "apps/" are in the app partition. Other paths are in the system partition."""
 
     def __init__(self, path):
         with open(path, "rb") as f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ) as m:
@@ -25,7 +25,7 @@ class Image:
         self.system = RCFS(path, system[0])
         self.files = {e["path"].lstrip("/"): e for e in self.system.walk() if stat.S_ISREG(e["mode"])}
         self.user = QNX6(path, apps[0])
-        # A package's folder is its name and a hash.
+        # A package's folder name is the package name and a hash.
         self.apps = {n.rsplit(".gYAB", 1)[0]: ino for n, ino in self.user.listdir(self.user.lookup("/apps"))}
         self.seen = {}
 
@@ -35,7 +35,7 @@ class Image:
         return self.seen[ino]
 
     def read(self, path):
-        """The bytes, or None where this image does not have it."""
+        """Returns the file contents, or None if the file is missing."""
         if not path.startswith("apps/"):
             e = self.files.get(path)
             return self.system.read(e) if e else None
@@ -126,7 +126,7 @@ class QNX6:
         self.f = open(path, "rb")
         self.base = base
         sb = self._rd(base + 0x2000, 512)
-        # Signed images keep the user partition's superblock under a magic of their own.
+        # Signed images use a different magic number for the user partition's superblock.
         if struct.unpack("<I", sb[:4])[0] not in MAGIC:
             raise ValueError("not a QNX6 partition")
         self.bs = struct.unpack("<I", sb[48:52])[0]
@@ -242,7 +242,7 @@ def decompress(src, out_len=None):
         ip += 1; t -= 17
         out += src[ip:ip + t]; ip += t
         state = 4 if t >= 4 else t
-        # fallthrough into main loop with state
+        # continue into the main loop with the current state
     while ip < n:
         t = src[ip]; ip += 1
         if t < 16:

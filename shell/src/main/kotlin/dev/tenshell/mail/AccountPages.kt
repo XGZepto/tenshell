@@ -39,7 +39,7 @@ class AccountsPage(context: Context) : ListPage(context) {
     }
 }
 
-/** Something is being done: BB10's turning ring, and what. */
+/** A spinning progress indicator with a label. */
 private class Busy(private val words: String) : Part() {
     override val tall = 200f
     override fun step(now: Long) = true
@@ -54,10 +54,10 @@ private fun Named.mail() = apply { field.inputType = InputType.TYPE_CLASS_TEXT o
 private fun Named.code() = apply { field.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
 private fun Named.number() = apply { field.inputType = InputType.TYPE_CLASS_NUMBER }
 
-/** The Hub has it now; from outside one is taken there. */
+/** The new mailbox now appears in the Hub. If this page was opened from outside, go to the Hub. */
 private fun added(p: FormPage) { if (p.pages.first !== p) { p.pages.pop(); return }; if ((p.context as? MailActivity)?.ready() == true) return; p.context.startActivity(dev.tenshell.system.homeIntent(p.context).putExtra("talk", "mail"), Go.plain()); p.pages.out() }
 
-/** BB10's "Add Account": the address, the password, and what it is to be called. */
+/** BlackBerry 10's "Add Account" page with the email address, password and account name. */
 class AddPage(context: Context) : FormPage(context) {
     private enum class At { ADDRESS, PASSWORD, BUSY, NAMES }
     private var at = At.ADDRESS
@@ -83,14 +83,14 @@ class AddPage(context: Context) : FormPage(context) {
         }
         arrange(); when (to) { At.ADDRESS -> stand(address.field); At.PASSWORD -> stand(secret.field); At.NAMES -> stand(me!!.field); At.BUSY -> pages.requestFocus() }
     }
-    /** The phone's own Google accounts that have no mailbox here yet. */
+    /** The phone's Google accounts that have no mailbox here yet. */
     private var ours = listOf<String>(); private var key = ""
     private fun google(at: String) {
         address.field.setText(at); val n = ++turn; why = null; turn(At.BUSY); val a = context as? android.app.Activity
         Thread {
             val f = Finder.find("x@gmail.com")!!.let { Found(it.incoming, it.outgoing, at, page = it.page) }
             val good = a != null && Google.ask(a, at) != null && try { Wire.to(context, at, Google.SIGN, f.incoming, f.outgoing).use { it.check() }; true } catch (e: Exception) { android.util.Log.w(dev.tenshell.system.TAG, "account", e); false }
-            // No key for us: an app password does it as well.
+            // Without a Google token, an app password also works.
             post { if (n == turn) { found = f; if (good) { key = Google.SIGN; names() } else turn(At.PASSWORD) } }
         }.start()
     }
@@ -128,7 +128,7 @@ class AddPage(context: Context) : FormPage(context) {
     override fun cancel() { turn++; if (pages.first === this) pages.out() else pages.pop() }
 }
 
-/** All of a mailbox's settings: a new one's, or changed. */
+/** All settings of a mailbox, for adding a new one or editing it. */
 class AccountPage(context: Context, private val b: Box?, at: String = "", secret: String = "", f: Found? = null) : FormPage(context) {
     override val name = if (b == null) "Add Account" else "Edit Account"
     override val accept get() = if (b == null) "Done" else "Save"

@@ -8,7 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
 
-/** What the Hub keeps itself: conversations told by notifications, drafts, whom one holds dear. */
+/** The Hub's own database: conversations from notifications, drafts and priority contacts. */
 class Store private constructor(context: Context) : SQLiteOpenHelper(context, "hub.db", null, 2) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE talk(id TEXT PRIMARY KEY, app TEXT, name TEXT, many INT, mail INT, face BLOB, time INT, fresh INT, code TEXT)")
@@ -39,13 +39,13 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "h
         if (writableDatabase.update("talk", v, "id=?", arrayOf(id)) == 0) { v.put("id", id); v.put("fresh", 0); writableDatabase.insert("talk", null, v) }
     }
 
-    /** False when it was here already. */
+    /** Returns false if the message was already saved. */
     fun add(talk: String, mine: Boolean, who: String, body: String, time: Long, state: State, picture: String?): Boolean =
         writableDatabase.insertWithOnConflict("line", null, ContentValues().apply {
             put("talk", talk); put("mine", if (mine) 1 else 0); put("who", who); put("body", body); put("time", time); put("state", state.ordinal); put("picture", picture)
         }, SQLiteDatabase.CONFLICT_IGNORE) > 0
 
-    /** Our own answer comes back in the app's notification, with the app's time on it. */
+    /** True if the message is our own reply, repeated in the app's notification with the app's timestamp. */
     fun echoed(talk: String, body: String, time: Long): Boolean =
         readableDatabase.rawQuery("SELECT 1 FROM line WHERE talk=? AND mine=1 AND body=? AND ABS(time-?)<600000", arrayOf(talk, body, "$time")).use { it.moveToFirst() }
 
@@ -54,7 +54,7 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "h
     fun drop(talk: String) { writableDatabase.delete("line", "talk=?", arrayOf(talk)); writableDatabase.delete("talk", "id=?", arrayOf(talk)) }
     fun dropLine(id: Long) = writableDatabase.delete("line", "id=?", arrayOf("$id"))
 
-    /** What someone in a group looks like. */
+    /** Saves the picture of a group member. */
     fun face(talk: String, who: String, b: Bitmap) { writableDatabase.replace("face", null, ContentValues().apply { put("talk", talk); put("who", who); put("face", bytes(b)) }) }
     private fun faces(talk: String): Map<String, Bitmap?> = readableDatabase.rawQuery("SELECT who, face FROM face WHERE talk=?", arrayOf(talk)).use { c -> buildMap { while (c.moveToNext()) put(c.getString(0), picture(c.getBlob(1))) } }
 

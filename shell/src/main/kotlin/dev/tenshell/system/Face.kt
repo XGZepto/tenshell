@@ -31,18 +31,18 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** What the lock screen shows: the time and the day, what came in by app, the next event or the music, the camera. Placed as on a BlackBerry Classic. */
+/** Lock screen content: time, date, notifications, next event or music, and camera, as on a BlackBerry Classic. */
 class Face(context: Context) : View(context) {
     private val guard = context.getSystemService(KeyguardManager::class.java)
     private val bright = Look.wallpaper != null
 
-    // ---- what came in, by app
+    // ---- Notifications by app
 
     class Group(val name: String, val icon: Drawable?, val items: List<StatusBarNotification>)
     var groups = listOf<Group>(); private set
-    /** The app whose messages are open beside its icon. */
+    /** The app whose messages are shown beside its icon. */
     var shown: Group? = null; private set
-    /** The message pressed once: a second press opens it. */
+    /** The message pressed once. A second press opens it. */
     var asked: String? = null; private set
     private var rows = listOf<Row>()
     private var missed = 0
@@ -53,7 +53,7 @@ class Face(context: Context) : View(context) {
             val sorted = l.sortedByDescending { it.postTime }
             Group(key, try { sorted[0].notification.smallIcon?.loadDrawable(context)?.mutate()?.apply { setTint(WHITE) } } catch (e: Exception) { null }, sorted)
         }.sortedByDescending { it.items[0].postTime }.take(5)
-        // Android puts all missed calls in one note, without their number.
+        // Android's missed call notification has no count, so read it from the call log.
         if (groups.any { g -> g.items.any { it.notification.category == Notification.CATEGORY_MISSED_CALL } }) Desk.work.execute {
             val n = try { context.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI, arrayOf("_id"), "type=3 AND new=1", null, null)?.use { it.count } ?: 0 } catch (e: SecurityException) { 0 }
             post { if (n != missed) { missed = n; invalidate() } }
@@ -62,14 +62,14 @@ class Face(context: Context) : View(context) {
         invalidate()
     }
 
-    /** The middle of the icon [n]: the column stands in the middle between the clock's top and the camera. */
+    /** The vertical position of icon [n]. The column is centred between the top of the clock and the camera. */
     private fun iconY(n: Int) = 369f - (groups.size - 1) * PITCH / 2 + n * PITCH - 23f
 
     fun iconAt(x: Float, y: Float) = if (x > 128f) null else groups.withIndex().firstOrNull { (n, _) -> y in iconY(n) - 35f..iconY(n) + 82f }?.value
     fun messageAt(x: Float, y: Float) = if (shown == null || x < 128f) null else rows.firstOrNull { y in it.top..it.bottom }?.item
 
     private var words: ValueAnimator? = null
-    /** The words beside the line: how much of them shows, and how far they have gone behind it. */
+    /** The opacity of the messages and how far they have slid behind the line. */
     private var ink = 1f; private var gone = 0f
 
     fun open(g: Group?) {
@@ -92,13 +92,13 @@ class Face(context: Context) : View(context) {
     private fun hidden(n: StatusBarNotification) = guard.isDeviceSecure && n.notification.visibility != Notification.VISIBILITY_PUBLIC &&
         Settings.Secure.getInt(context.contentResolver, "lock_screen_allow_private_notifications", 1) == 0
 
-    // ---- the next event, and the music
+    // ---- Next event and music
 
     private var event: List<String>? = null
     private val playing get() = ShellService.playing
     val music get() = playing?.now != null
 
-    /** Asked each minute and when the screen comes on. */
+    /** Reloads the next event. Called every minute and when the screen turns on. */
     fun look() {
         Desk.work.execute {
             val next = try { nextEvent() } catch (e: Exception) { Log.w(TAG, "event: $e"); null }
@@ -124,15 +124,15 @@ class Face(context: Context) : View(context) {
         }
     }
 
-    /** Previous, play or pause, next: 0, 1, 2 under the finger. */
+    /** The music button at this point. 0 is previous, 1 is play or pause, 2 is next. */
     fun playAt(x: Float, y: Float): Int? = if (!music || shown != null || y !in 408f..492f) null else (0..2).firstOrNull { x in PLAY + it * 88f - 44f..PLAY + it * 88f + 44f }
     fun play(n: Int) { when (n) { 0 -> playing?.back(); 2 -> playing?.next(); else -> playing?.turn() } }
 
-    // ---- the trackpad: icons, their messages (100 on), the music (200 on), the camera
+    // ---- Trackpad focus: icons, messages (from 100), music buttons (from 200) and camera
 
     var at = NONE
         set(n) { if (field != n) { field = n; invalidate() } }
-    /** One step with the trackpad; false where there is nothing further. */
+    /** Moves focus one trackpad step. */
     fun step(dx: Int, dy: Int) {
         val icons = groups.indices.toList(); val texts = if (shown != null) rows.indices.map { 100 + it } else emptyList(); val plays = if (music && shown == null) listOf(200, 201, 202) else emptyList()
         at = when {
@@ -147,11 +147,11 @@ class Face(context: Context) : View(context) {
         }
     }
 
-    // ---- held for the camera: all goes dim, and a ring fills
+    // ---- Holding for the camera dims the screen and fills a ring
 
     private var hold = 0L; private var dim = 0f; private var let: ValueAnimator? = null
     var holding = false; private set
-    /** How dim it is for the ring, and who else must know. */
+    /** The current dimming, with [dims] called when it changes. */
     val dimmed get() = dim
     var dims: () -> Unit = {}
     fun hold(on: Boolean) {
@@ -160,7 +160,7 @@ class Face(context: Context) : View(context) {
         else { val from = dim; hold = 0L; let = ValueAnimator.ofFloat(from, 0f).apply { duration = 100; addUpdateListener { dim = it.animatedValue as Float; dims(); invalidate() }; start() } }
     }
 
-    // ---- drawing
+    // ---- Drawing
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = WHITE; strokeWidth = 3f }
@@ -216,7 +216,7 @@ class Face(context: Context) : View(context) {
         }
     }
 
-    /** The line with its point at the icon, and the messages to the right of it. */
+    /** Draws the line pointing at the icon, with the messages to its right. */
     private fun messages(c: Canvas, now: Long) {
         val list = shown!!.items; val iy = iconY(groups.indexOfFirst { it.name == shown?.name }.coerceAtLeast(0))
         val top = minOf(189f, iy - 32f); val found = ArrayList<Row>(); var y = 189f; var foot = iy + 32f
@@ -226,7 +226,7 @@ class Face(context: Context) : View(context) {
             val text = if (private) "Unlock to view" else (e.getCharSequence(Notification.EXTRA_TEXT) ?: "").toString().trim()
             val told = StaticLayout.Builder.obtain(text, 0, text.length, body, 554).setMaxLines(2).setEllipsize(TextUtils.TruncateAt.END).setIncludePad(false).build()
             val tall = 60f + 29f * told.lineCount.coerceAtLeast(1)
-            // The last one that fits is followed by how many more there are.
+            // Show how many more messages there are after the last one that fits.
             val more = list.size - n
             if (n >= 8 || y + tall > (if (more > 1) 672f else 712f)) { hint.alpha = alpha(1f); c.drawText(if (more == 1) "One more message" else "$more more messages", 153f, y + 8f, hint); foot = maxOf(foot, y + 20f); break }
             if (at == 100 + n) { fill.color = Look.FOCUS; fill.alpha = alpha(1f); c.drawRect(140f, y, 720f, y + tall, fill) }
@@ -245,7 +245,7 @@ class Face(context: Context) : View(context) {
     }
     private fun alpha(k: Float) = (ink * k * 255).toInt()
 
-    /** Beside the icons: the music with its keys, else the next event. */
+    /** Draws the music and its buttons beside the icons, or else the next event. */
     private fun beside(c: Canvas) {
         val m = playing?.takeIf { it.now != null }
         if (m != null) {
@@ -285,7 +285,7 @@ class Face(context: Context) : View(context) {
         const val WHITE = 0xFFF5F5F5.toInt()
         private const val PITCH = 120f; private const val PLAY = 180f
         const val NONE = -1; const val CAMERA = 300
-        /** The ring is full this long after the finger came down. */
+        /** How long a hold takes to fill the ring, in ms. */
         const val FULL = 1600L
     }
 }

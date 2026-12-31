@@ -12,9 +12,9 @@ import dev.tenshell.system.TAG
 
 class Frame(val taskId: Int, val name: String, val packageName: String, var picture: Bitmap?, var icon: Bitmap? = null)
 
-/** The apps that are open, newest first, as Android keeps them. */
+/** The open apps, newest first, from Android's recent tasks. */
 class Tasks(private val context: Context) {
-    /** An app that ended by Back keeps its frame, as on BlackBerry 10, and starts anew from it. */
+    /** An app closed with Back keeps its frame, as on BlackBerry 10, and restarts from it. */
     fun load(known: List<Frame>): List<Frame> = try {
         ActivityTaskManager.getInstance().getRecentTasks(20, ActivityManager.RECENT_IGNORE_UNAVAILABLE, context.userId)
             .filter { it.baseIntent?.component.let { c -> c?.packageName != context.packageName || Own.app(Own.id(c)) } && (it.numActivities > 0 || known.any { f -> f.taskId == it.taskId }) }

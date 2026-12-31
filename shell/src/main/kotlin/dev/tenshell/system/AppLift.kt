@@ -14,7 +14,7 @@ import dev.tenshell.home.HomeActivity
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
-/** One swipe: the app in front as a card under the finger, until it is an Active Frame, back, or gone for the Hub. */
+/** One swipe up. The app follows the finger, then becomes an Active Frame, returns or shows the Hub. */
 class AppLift(private val context: Context, private val main: Handler, private val began: Long, private val done: () -> Unit) : Lift {
     override var taken = false
         set(on) { field = on; ShellService.bar?.percent = on }
@@ -43,7 +43,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
         app = apps.firstOrNull { it.mode == RemoteAnimationTarget.MODE_CLOSING }
         Log.i(TAG, "app in hand ${SystemClock.uptimeMillis() - began} ms after asking, ${apps.size} targets")
         if (app == null) { finish(false); return }
-        // Home is handed over hidden, for its launcher to bring in: under a lifted app it simply stands there.
+        // Home arrives hidden, so show it behind the lifted app.
         SurfaceControl.Transaction().use { t ->
             apps.filter { it.mode == RemoteAnimationTarget.MODE_OPENING }.forEach { t.setAlpha(it.leash, 1f).show(it.leash) }
             t.apply()
@@ -115,7 +115,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
         slide.toHub { HomeActivity.view?.run { landing(id, pkg); showHub() }; finish(true) }
     }
 
-    /** The app's last picture, for its Active Frame. */
+    /** Takes a last screenshot of the app for its Active Frame. */
     private fun picture() {
         val id = app?.taskId ?: return
         work.execute {
@@ -126,7 +126,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
 
     private fun finish(home: Boolean) {
         val c = controller ?: return stop()
-        // One more frame, so home has drawn the frame the card lands on.
+        // Wait one frame, so home has drawn the Active Frame under the card.
         Choreographer.getInstance().postFrameCallback {
             work.execute { c.finish(home); main.post { stop() } }
         }
@@ -159,7 +159,7 @@ class AppLift(private val context: Context, private val main: Handler, private v
     }
 }
 
-/** Counts late frames while a swipe runs, for the log. */
+/** Counts late frames during a swipe, for the log. */
 private class Pace : Choreographer.FrameCallback {
     private var last = 0L; private var frames = 0; private var late = 0; private var worst = 0L; private var on = false
     fun start() { if (!on) { on = true; Choreographer.getInstance().postFrameCallback(this) } }

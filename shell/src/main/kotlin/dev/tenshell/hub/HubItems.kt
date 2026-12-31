@@ -25,7 +25,7 @@ import java.util.concurrent.Executors
 
 enum class Kind { TEXT, TALK, MAIL, LETTER, CALL, NOTICE }
 
-/** One thing in the Hub. [whose]: "text", "call", a mailbox, or the app it came through. */
+/** One item in the Hub. [whose] is "text", "call", a mailbox, or the app it came from. */
 class HubItem(
     val key: String, val kind: Kind, val whose: String, val icon: String, val glyph: Bitmap?, val ink: Int, val title: String, val text: String,
     val time: Long, val fresh: Int, val who: String, val dear: Boolean, val files: Boolean = false, val code: String? = null, val failed: Boolean = false,
@@ -35,7 +35,7 @@ class HubItem(
     val unread get() = fresh > 0
     fun talk(c: Context): Talk? = when (kind) { Kind.TEXT -> SmsTalk(c, id, numbers); Kind.TALK, Kind.MAIL -> AppTalk(c, kept!!); else -> null }
 
-    /** Not for the main thread. */
+    /** Do not call on the main thread. */
     fun read(c: Context, yes: Boolean) {
         when (kind) {
             Kind.TEXT -> if (yes) talk(c)!!.read() else SmsTalk.unread(c, id)
@@ -58,14 +58,14 @@ class HubItem(
     companion object { val seen: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet<String>()) }
 }
 
-/** Everything that came in: texts by conversation, calls, what other apps' people wrote, and what the apps have to say. Newest first. */
+/** Everything received, newest first: text conversations, calls, app messages and app notifications. */
 class HubItems(private val context: Context, private val changed: () -> Unit) {
     var all = listOf<HubItem>(); private set
     private val main = Handler(Looper.getMainLooper())
-    /** What goes on now. */
+    /** Ongoing items. */
     var going = listOf<Going>(); private set
     private var call: Any? = null
-    /** The user's mailboxes, and their folders. */
+    /** The user's mailboxes and their folders. */
     var boxes = listOf<Pair<Box, List<Shelved>>>(); private set
     private val desk = Executors.newSingleThreadExecutor()
     private val load = Runnable { desk.execute { val list = read(); val on = part("going") { Notices.going().sortedBy { it.key }.map { Going(context, it) } }; val post = part("boxes") { Letters.of(context).let { s -> s.boxes().map { it to s.folders(it.id) } } }; main.post { all = list; going = on; boxes = post; changed() } } }
@@ -79,7 +79,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
         soon()
     }
 
-    /** One entry an app with news, newest first: its icon and how many. */
+    /** One entry for each app with unread items, newest first: its icon and the count. */
     fun stacks(): List<Pair<String, Int>> = all.filter { it.unread }.groupBy { it.whose }.values.map { it[0].icon to it.sumOf { i -> i.fresh } }.take(5)
 
     fun soon() { main.removeCallbacks(load); main.postDelayed(load, 60) }
@@ -139,7 +139,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
 
     companion object {
         const val RED = 0xFFD9282D.toInt(); const val BLUE = 0xFF0092CC.toInt(); const val GOLD = 0xFFF5B800.toInt()
-        /** Letters as they stand in a list: those of one conversation in one row. Not for the main thread. */
+        /** Email list rows, one row per conversation. Do not call on the main thread. */
         fun letters(c: Context, l: List<Letter>): List<HubItem> {
             val dear = Store.of(c).dear(); val counts = Letters.of(c).counts()
             return l.groupBy { if (it.out || it.role == Role.DRAFTS) "${it.id}" else "${it.box} ${it.thread}" }.values.map { some ->

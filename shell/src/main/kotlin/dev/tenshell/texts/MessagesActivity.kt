@@ -26,7 +26,7 @@ import dev.tenshell.kit.ListPage
 import dev.tenshell.kit.Row
 import java.util.Date
 
-/** Text Messages. */
+/** The Text Messages app. */
 class MessagesActivity : AppActivity() {
     override fun first() = MessagesPage(this)
     override fun asked(i: Intent) {

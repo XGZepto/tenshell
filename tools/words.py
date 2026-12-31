@@ -1,9 +1,9 @@
-"""Packs the keyboard's word lists so that the phone can read them where they lie.
+"""Packs the keyboard word lists into the binary format that the app reads.
 
     words.py EN.lex FR.lex DE.lex ES.lex ZH.pinyin OUTDIR
 
-The .lex and .pinyin files come from Marathon's build-lexicon.py and build-pinyin.py (AOSP's word lists,
-Apache 2.0; jieba and mozillazg's pinyin data, MIT). See typing/Words.kt and typing/Pinyin.kt for the readers.
+See assets/words/NOTICE for the sources and licences of the word lists.
+See typing/Words.kt and typing/Pinyin.kt for the code that reads the files.
 """
 import re, struct, sys, unicodedata
 from array import array
@@ -24,7 +24,7 @@ def ints(xs): return array("i", xs).tobytes()
 
 
 def text(rows):
-    """Where each begins, and all of them end to end."""
+    """Returns the start offset of each row and the joined bytes."""
     at, out = [0], bytearray()
     for r in rows:
         out += r.encode("utf-8"); at.append(len(out))
@@ -55,13 +55,13 @@ def lex(src, out):
     folded = [r[0].decode("utf-8") for r in rows]
     fa, fb = text(folded); wa, wb = text([r[2] for r in rows])
     size = bytes(min(255, len(f)) for f in folded); freq = bytes(-r[1] for r in rows); bad = bytes(int(r[3]) for r in rows)
-    # The words by first letter and length, and where each such run begins.
+    # Word IDs sorted by first letter and length, and where each group starts.
     order = sorted(range(len(rows)), key=lambda n: (folded[n][0], size[n], n)); runs = []
     for at, n in enumerate(order):
         k = (ord(folded[n][0]), size[n])
         if not runs or (runs[-1][0], runs[-1][1]) != k: runs.append([*k, at, 0])
         runs[-1][3] += 1
-    # What follows each: only of the words that are at all common, the four likeliest.
+    # The four most likely next words, only for reasonably common words.
     nexts = [[] for _ in rows]
     for a, b in follow:
         n = ids.get(a)

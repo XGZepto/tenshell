@@ -30,16 +30,16 @@ import javax.mail.event.MessageCountEvent
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Brings and takes the mail: keeps each mailbox in step with its server, waits at it for news, and does there what was done here. */
+/** Syncs each mailbox with its server, waits for new mail and applies local changes on the server. */
 object Post {
     private lateinit var app: Context
     private val main = Handler(Looper.getMainLooper())
     private val store get() = Letters.of(app)
     private val men = ConcurrentHashMap<Long, Mailman>()
     private var begun = false
-    /** Told on the main thread when letters have come, gone or changed. */
+    /** Called on the main thread when messages arrive, change or are removed. */
     val changed = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
-    /** Mailboxes being looked at just now. */
+    /** Mailboxes being synced now. */
     val busy: MutableSet<Long> = ConcurrentHashMap.newKeySet()
 
     fun start(c: Context) {
@@ -56,22 +56,22 @@ object Post {
     private fun say() { main.removeCallbacks(tell); main.postDelayed(tell, 50) }
     private val tell = Runnable { for (f in changed) f(); Notices.changed.toList().forEach { it() } }
 
-    // Asleep, a phone hears only of what comes to an open line; every so often the line itself is tried.
+    // A sleeping phone may miss new mail on an open connection, so the connection is checked regularly.
     private fun alarm() = app.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 15 * 60_000L, PendingIntent.getBroadcast(app, 0, Intent(app, PostReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
     fun tick(c: Context) { start(c); alarm(); for (b in men.values) { b.look(); b.tryLine() } }
 
-    /** Kept on while something is brought. */
+    /** Holds a wake lock while downloading. */
     private fun <T> awake(run: () -> T): T { val w = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tenshell:mail"); w.acquire(120_000); try { return run() } finally { if (w.isHeld) w.release() } }
 
-    // ---- what the pages ask for; all of it from any thread
+    // ---- Requests from the pages, from any thread
 
     fun added(box: Long) { men.remove(box)?.stop(); man(box).wake(); say() }
     fun gone(box: Long) { men.remove(box)?.stop(); store.drop(box); say() }
     fun refresh(box: Long? = null) { for (m in men.values) if (box == null || m.box == box) m.look() }
-    /** Brings [folder] up to date. */
+    /** Syncs [folder]. */
     fun look(folder: Shelved) = man(folder.box).folder(folder)
 
-    /** What a letter says: at once when it is here. */
+    /** A message's content, returned at once if it is stored. */
     fun read(l: Letter, got: (Body?, String?) -> Unit) = man(l.box).near {
         val b = store.body(l.id) ?: try { bring(l); store.body(l.id) } catch (e: Exception) { Log.w(TAG, "letter", e); val why = if (online) Wire.why(e) else "Not Connected"; main.post { got(null, why) }; return@near }
         main.post { got(b, null) }
@@ -91,7 +91,7 @@ object Post {
     fun seen(l: List<Letter>, yes: Boolean) { val x = l.filter { it.seen != yes }; if (x.isEmpty()) return; store.seen(x.map { it.id }, yes); for (i in x) Told.gone(app, i.id); each(x, "mark") { put("flag", "seen"); put("on", yes) } }
     fun flag(l: List<Letter>, yes: Boolean) { val x = l.filter { it.flag != yes }; if (x.isEmpty()) return; store.flag(x.map { it.id }, yes); each(x, "mark") { put("flag", "flag"); put("on", yes) } }
     fun move(l: List<Letter>, to: Shelved) { val x = l.filter { it.uid > 0 && it.folder != to.id }; each(x, "move") { put("to", to.path) }; store.drop(x.map { it.id }); for (i in x) Told.gone(app, i.id) }
-    /** To the trash; for good from there, or where there is none. */
+    /** Moves to the trash. Deletes permanently if already there or if there is no trash. */
     fun delete(l: List<Letter>) {
         for ((box, some) in l.groupBy { it.box }) { val bin = store.folder(box, Role.TRASH); val (a, b) = some.filter { it.uid > 0 }.partition { bin != null && it.folder != bin.id && it.role != Role.DRAFTS }; if (a.isNotEmpty()) each(a, "move") { put("to", bin!!.path) }; if (b.isNotEmpty()) each(b, "erase") {} }
         store.drop(l.map { it.id }); for (i in l) Told.gone(app, i.id); say()
@@ -102,8 +102,8 @@ object Post {
     }
 
     /**
-     * Sends [m], or keeps it among the drafts. It lies here until the server has it. [was]: the draft it was made of;
-     * [answers]: the letter it answers, or [on] passes on. Null, or why not.
+     * Sends [m] or saves it as a draft, kept locally until on the server. [was] is its old draft.
+     * [answers] is replied to, or forwarded if [on]. Returns null or an error.
      */
     fun write(box: Long, m: Mime.Letter, draft: Boolean, was: Letter? = null, answers: Letter? = null, on: Boolean = false): String? {
         val f = store.folder(box, if (draft) Role.DRAFTS else Role.OUT) ?: return "Not Connected"
@@ -119,7 +119,7 @@ object Post {
         if (was != null) { if (was.uid > 0) each(listOf(was), "erase") {}; store.drop(listOf(was.id)) }
         man(box).work(); say(); return null
     }
-    /** Tries again what could not be sent. */
+    /** Retries a message that could not be sent. */
     fun again(l: Letter) { store.stuck(l.id, ""); store.job(l.box, "send", JSONObject().put("letter", l.id).toString()); man(l.box).work(); say() }
 
     private fun Wire.message(l: Letter): Message = if (l.uid < 0) Mime.read(File(store.folder(l.id), "letter.eml")) else find(store.folders(l.box).first { it.id == l.folder }.path, l.uid) ?: throw javax.mail.MessageRemovedException()
@@ -137,7 +137,10 @@ object Post {
         part.renameTo(f); store.brought(k.id, f); return f
     }
 
-    /** One mailbox's own: a hand for what is due, one that answers at once, and a line open for news. */
+    /**
+     * One mailbox's workers: one for pending jobs, one for quick requests and one connection that waits
+     * for new mail.
+     */
     private class Mailman(val box: Long) {
         private val far = ScheduledThreadPoolExecutor(1); private val close = ScheduledThreadPoolExecutor(1)
         private var wires = arrayOfNulls<Wire>(2)
@@ -146,7 +149,7 @@ object Post {
         private var wait = 15L
 
         private fun wire(n: Int): Wire = wires[n] ?: store.box(box)!!.let { b -> Wire.to(app, b.user, store.secret(box), b.incoming, b.outgoing) }.also { wires[n] = it }
-        /** Once more on a new line when the old one had died. */
+        /** Retries once on a new connection if the old one has dropped. */
         private fun <T> on(n: Int, run: Wire.() -> T): T = try { wire(n).run() } catch (e: Exception) {
             wires[n]?.close(); wires[n] = null
             if (e is javax.mail.AuthenticationFailedException || e is SendFailedException || e is javax.mail.MessageRemovedException || over || !online) throw e
@@ -191,7 +194,7 @@ object Post {
             val here = store.uids(f.id)
             store.drop(store.named(f.id, (here.keys - there.keys).toList()).map { it.id })
             for ((u, s) in there) here[u]?.let { h -> if (h.seen != s.seen || h.flag != s.flag || h.answered != s.answered || h.forwarded != s.forwarded) { store.state(f.id, u, s); if (s.seen) store.named(f.id, listOf(u)).forEach { Told.gone(app, it.id) } } }
-            // The newest first, a few at a time, each seen as soon as it is here.
+            // Newest first, in small batches that are shown as they arrive.
             for (some in (there.keys - here.keys).sortedDescending().chunked(25)) { for (h in heads(f.path, some)) store.add(box, f.id, h); say() }
             if (f.role == Role.INBOX) {
                 val new = store.at(f.id)
@@ -217,7 +220,7 @@ object Post {
                     store.done(j.id)
                 } catch (e: Exception) {
                     if (Wire.never(e)) { store.stuck(d.optLong("letter"), "Not Sent"); store.done(j.id); say(); Told.failed(app) }
-                    // What the server will never do is not asked of it for ever.
+                    // A command that the server rejects is not retried.
                     else if (generateSequence<Throwable>(e) { it.cause }.any { it is com.sun.mail.iap.CommandFailedException || it is com.sun.mail.iap.BadCommandException } || e is javax.mail.FolderNotFoundException) { Log.w(TAG, "job ${j.what}", e); store.done(j.id) }
                     else throw e
                 }
@@ -226,7 +229,7 @@ object Post {
         private fun Wire.send(d: JSONObject) {
             val id = d.getLong("letter"); store.letter(id) ?: return; val m = Mime.read(File(store.folder(id), "letter.eml"))
             send(m)
-            // Sent: nothing after this may send it a second time.
+            // The message is sent. Nothing after this may send it again.
             val sent = store.folder(box, Role.SENT); store.drop(listOf(id)); say()
             try {
                 if (sent != null) { if (!store.box(box)!!.incoming.host.contains("gmail", true) && !store.box(box)!!.incoming.host.contains("googlemail", true)) add(sent.path, m, Flags(Flags.Flag.SEEN)); folder(this, sent) }
@@ -234,7 +237,7 @@ object Post {
             } catch (e: Exception) { Log.w(TAG, "sent", e) }
         }
 
-        /** Waits at the inbox until the server says that something has changed. */
+        /** Waits at the inbox until the server reports a change. */
         private inner class Watch : Thread("mail $box") {
             private var line: Wire? = null; private val lock = Object(); private var pause = 15_000L
             @Volatile private var in_: com.sun.mail.imap.IMAPFolder? = null
@@ -252,7 +255,7 @@ object Post {
                 }
             }
             private fun nap(ms: Long) = synchronized(lock) { try { lock.wait(ms) } catch (e: InterruptedException) {} }
-            /** The line is tried; a dead one is given up for a new one. */
+            /** Tests the connection and replaces it if it is dead. */
             fun try_() { val f = in_ ?: return again(); val t = Thread { try { f.doCommand { p -> p.simpleCommand("NOOP", null); null } } catch (e: Exception) { line?.close() } }; t.start(); close.schedule({ if (t.isAlive) line?.close() }, 25, TimeUnit.SECONDS) }
             fun again() { pause = 15_000L; if (in_ != null) Thread { line?.close() }.start(); synchronized(lock) { lock.notifyAll() } }
             fun end() { Thread { line?.close() }.start(); synchronized(lock) { lock.notifyAll() } }

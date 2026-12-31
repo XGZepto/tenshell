@@ -22,29 +22,29 @@ import kotlin.math.pow
 import kotlin.math.sin
 
 /**
- * BlackBerry's bedside clock, drawn down over the lock screen by its tab: dim numbers on black,
- * and after five seconds only the clock itself. A touch lights it, a finger going up puts it away.
+ * BlackBerry's bedside clock, pulled down over the lock screen. It shows dim numbers on black, and
+ * after five seconds only the clock. A touch lights it and a swipe up closes it.
  */
 class Bedside(context: Context, private val stay: (on: Boolean, light: Float) -> Unit) : View(context) {
-    /** Where the black ends: 0 is away, 720 all of it. */
+    /** The bottom of the black area. 0 is closed and 720 covers the whole screen. */
     var edge = 0f
         set(v) { field = v; visibility = if (v > 0f || tab > -TAB) VISIBLE else GONE; invalidate() }
-    /** The tab under the edge, how far it has come out of the top. */
+    /** The position of the pull tab at the top of the screen. */
     private var tab = -TAB
     val on get() = edge >= 720f
     private var move: ValueAnimator? = null
     private var lit = 1f; private var lighting: ValueAnimator? = null
     private val sleep = Runnable { light(0f); stay(true, .02f) }
 
-    /** What the trackpad stands on, while it is lit. */
+    /** The item with trackpad focus while the clock is lit. */
     private enum class On { NONE, ROW, LIST }
     private var at = On.NONE; private var pressed = On.NONE
-    /** Opens the clock's alarms. */
+    /** Opens the alarm list of the Clock app. */
     var alarms: (() -> Unit)? = null
 
-    // ---- an alarm that rings here
+    // ---- Ringing alarm
 
-    /** The name of the alarm that rings, null when none does. */
+    /** The name of the ringing alarm, or null. */
     var ringing: String? = null
         set(name) {
             if (field == name) return
@@ -59,9 +59,9 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
 
     fun rest() { move?.cancel(); removeCallbacks(sleep); if (ringing != null) ringing = null; removeCallbacks(sleep); at = On.NONE; tab = -TAB; edge = 0f; stay(false, -1f) }
 
-    /** With the finger, which holds the tab. */
+    /** Moves the clock with the finger that holds the tab. */
     fun pull(y: Float) { move?.cancel(); tab = 0f; edge = (y - 112f).coerceIn(0f, 720f) }
-    /** The finger goes up from the foot, the clock with it. */
+    /** Moves the clock up with a finger swiping from the bottom. */
     fun lift(by: Float) { move?.cancel(); edge = (720f - by).coerceIn(0f, 720f) }
 
     fun end(open: Boolean) {
@@ -73,14 +73,14 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         }
     }
 
-    /** The tab stands at the top for a moment and goes back into it. */
+    /** Shows the tab briefly at the top and hides it again. */
     fun peek() {
         if (edge > 0f) return
         move?.cancel()
         move = ValueAnimator.ofFloat(1f, -57f).apply { duration = 1050; interpolator = DecelerateInterpolator(.9f); addUpdateListener { tab = if (it.animatedFraction >= 1f) -TAB else it.animatedValue as Float; edge = 0f }; start() }
     }
 
-    /** True if it only woke, or put an alarm off. */
+    /** Lights the clock. Returns true if the touch only woke it or silenced an alarm. */
     fun touched(): Boolean {
         if (ringing != null) { ShellService.reminder?.quiet(); return true }
         val woke = lit < 1f; light(1f); stay(true, -1f); removeCallbacks(sleep); postDelayed(sleep, 5000); return woke
@@ -92,11 +92,11 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     fun press(x: Float, y: Float) { pressed = of(x, y); invalidate() }
     fun release(x: Float, y: Float, tap: Boolean) { val was = pressed; pressed = On.NONE; invalidate(); if (tap && was != On.NONE && of(x, y) == was) alarms?.invoke() }
 
-    /** The trackpad on the lit clock. */
+    /** Moves trackpad focus on the lit clock. */
     fun step(by: Int) { at = if (by < 0) On.LIST else if (next != null) On.ROW else at; invalidate() }
     fun click() { if (at != On.NONE) alarms?.invoke() }
 
-    // ---- drawing
+    // ---- Drawing
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
@@ -104,7 +104,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     private val half = Look.text(26f, Look.regular, INK, Paint.Align.CENTER)
     private val row = Look.text(37f, Look.regular, 0xFFFAFAFA.toInt()); private val name = Look.text(33f, Look.semibold, Color.BLACK, Paint.Align.CENTER)
 
-    /** A point of the rail's rounded square, 0 at twelve. */
+    /** A point on the rounded square ring, with 0 degrees at twelve o'clock. */
     private fun at(a: Float, deg: Float, then: (Float, Float) -> Unit) {
         val t = deg * PI / 180; val r = a / (abs(sin(t)).pow(4.0) + abs(cos(t)).pow(4.0)).pow(.25)
         then(360f + (r * sin(t)).toFloat(), MID - (r * cos(t)).toFloat())
@@ -120,7 +120,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         if (edge <= 0f) return
         c.save(); c.clipRect(0f, 0f, 720f, edge); c.translate(0f, edge - 720f)
         val rung = if (ringing != null) SystemClock.uptimeMillis() - since else -1L
-        // The bright face comes over a second, the dark goes at once.
+        // While ringing, the bright face fades in over one second.
         val day = if (rung < 0) 0f else (rung / 1000f).coerceAtMost(1f)
         if (rung >= 0) dawn(c, rung)
         if (day < 1f) face(c, NIGHT, 1f - day)
@@ -131,7 +131,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         if (edge >= 720f) { if (rung in 0..15_300L) postInvalidateOnAnimation() else postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000) }
     }
 
-    /** White, seen through a round hole in the dark that opens in ten seconds, and the dark itself fades in fifteen. */
+    /** A white light in a round hole that grows for ten seconds while the dark fades over fifteen. */
     private fun dawn(c: Canvas, ms: Long) {
         fill.color = Color.WHITE; c.drawRect(0f, 0f, 720f, 720f, fill)
         val k = 1f + 19f * (if (ms >= 10_000) 1f else 1f - 2f.pow(-10f * ms / 10_000f)); val dark = 1f - ((ms - 300f) / 15_000f).coerceIn(0f, 1f)
@@ -158,7 +158,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         val now = Calendar.getInstance(); val h = now[Calendar.HOUR_OF_DAY]; val m = now[Calendar.MINUTE]; val s = now[Calendar.SECOND]
         half.color = t.words; if (!DateFormat.is24HourFormat(context)) c.drawText(if (h < 12) "AM" else "PM", 360f, MID - 91f, half)
         c.save(); c.rotate(h % 12 * 30f + m / 2f, 360f, MID)
-        // Its tip is open: a slot three wide.
+        // The hour hand has an open slot, 3 wide, in its tip.
         slot.reset(); slot.fillType = Path.FillType.EVEN_ODD; slot.addRoundRect(356f, MID - 104.5f, 364f, MID - 33f, floatArrayOf(4f, 4f, 4f, 4f, 0f, 0f, 0f, 0f), Path.Direction.CW); slot.addRect(358.5f, MID - 101.5f, 361.5f, MID - 84.5f, Path.Direction.CW)
         fill.color = t.hour; c.drawPath(slot, fill); fill.color = t.hourFoot; c.drawRect(356f, MID - 33f, 364f, MID, fill); c.drawCircle(360f, MID, 12.5f, fill); c.restore()
         c.save(); c.rotate(m * 6f + s / 10f, 360f, MID)
@@ -168,7 +168,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     }
     private val slot = Path()
 
-    /** The next alarm at the foot, and the way to them all at the top right. */
+    /** Draws the next alarm at the bottom and the alarm list button at the top right. */
     private fun lit(c: Canvas) {
         val n = next
         c.save(); c.translate(0f, 600f * (1f - lit) * (1f - lit))

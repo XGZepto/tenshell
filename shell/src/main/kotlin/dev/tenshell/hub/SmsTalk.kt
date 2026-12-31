@@ -16,7 +16,7 @@ import dev.tenshell.texts.Mms
 import dev.tenshell.texts.SentReceiver
 import dev.tenshell.texts.Told
 
-/** Texts and picture messages with one or several numbers, as Android keeps them. */
+/** A text and picture message conversation with one or more numbers, stored by Android. */
 class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String>) : Talk {
     override val key = "sms$thread"
     override val app: String? = null
@@ -87,7 +87,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
     }
 
     companion object {
-        /** Sends, and writes it down where Android's messages are kept. */
+        /** Sends a text and saves it in Android's message database. */
         fun sms(c: Context, thread: Long, to: String, text: String) {
             val uri = c.contentResolver.insert(Telephony.Sms.CONTENT_URI, ContentValues().apply {
                 put("address", to); put("body", text); put("type", Telephony.Sms.MESSAGE_TYPE_OUTBOX); put("read", 1); put("seen", 1); put("date", System.currentTimeMillis()); if (thread > 0) put("thread_id", thread)
@@ -95,7 +95,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
             val m = c.getSystemService(SmsManager::class.java)
             val parts = m.divideMessage(text)
             fun back(what: String, n: Int) = PendingIntent.getBroadcast(c, n, Intent(c, SentReceiver::class.java).setAction(what).setData(uri), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            // Only the last part's word counts for the whole.
+            // Delivery is reported by the last part only.
             m.sendMultipartTextMessage(to, null, parts, ArrayList(List(parts.size) { back("sent", it) }), ArrayList(List(parts.size) { if (it == parts.size - 1) back("delivered", 1000) else null }))
         }
 
@@ -116,7 +116,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
 
         class Thread(val id: Long, val numbers: List<String>, val text: String, val time: Long, val unread: Int, val files: Boolean, val mine: Boolean, val failed: Boolean)
 
-        /** Every conversation, newest first. */
+        /** All conversations, newest first. */
         fun all(c: Context): List<Thread> {
             val list = ArrayList<Thread>(); val drafts = Store.of(c).drafts().filterKeys { it.startsWith("sms") }
             c.contentResolver.query(Uri.parse("content://mms-sms/conversations?simple=true"), arrayOf("_id", "recipient_ids", "snippet", "date", "read", "has_attachment", "error", "message_count"), null, null, "date DESC LIMIT 200")?.use { q ->
@@ -131,7 +131,7 @@ class SmsTalk(private val c: Context, val thread: Long, val numbers: List<String
                         new?.mine ?: ((last?.third ?: 1) != 1), last?.third == Telephony.Sms.MESSAGE_TYPE_FAILED)
                 }
             }
-            // One that has only been begun.
+            // Conversations that only have a draft.
             for ((k, d) in drafts) if (d.to.isNotEmpty() && list.none { "sms${it.id}" == k }) {
                 val id = Telephony.Threads.getOrCreateThreadId(c, d.to.toSet()); if ("sms$id" != k) { Store.of(c).draft(k, null); Store.of(c).draft("sms$id", d) }
                 if (list.none { it.id == id }) list += Thread(id, d.to, d.brief, d.time, 0, d.files.isNotEmpty(), true, false)

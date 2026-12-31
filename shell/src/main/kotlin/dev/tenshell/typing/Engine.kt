@@ -2,11 +2,11 @@ package dev.tenshell.typing
 
 import kotlin.math.ln
 
-/** What one types: how often each word and each pair, so that the bar knows their words and phrases. */
+/** The user's counts of words and word pairs, used for word predictions. */
 class History(text: String = "", private val lex: Lexicon) {
     private val words = HashMap<String, Int>()
     private val pairs = HashMap<String, HashMap<String, Int>>()
-    /** Words the language does not have, as typed, with their folded letters. */
+    /** Words not in the dictionary, as typed, with their folded letters. */
     val extra = ArrayList<Pair<String, CharArray>>()
     var fresh = false; private set
 
@@ -16,25 +16,25 @@ class History(text: String = "", private val lex: Lexicon) {
     }
     override fun toString() = buildString { fresh = false; for ((w, n) in words) append("w\t$w\t$n\n"); for ((a, m) in pairs) for ((b, n) in m) append("p\t$a\t$b\t$n\n") }
 
-    /** As the language spells it, so that "The" and "the" count together; else as typed. */
+    /** The dictionary spelling, so "The" and "the" count together, or else the word as typed. */
     fun key(word: String): String { val id = lex.lookup(word); return if (id >= 0) lex.word(id).takeIf { it.equals(word, true) } ?: word else word }
     fun learn(before: String?, word: String) {
         val k = key(word); val n = (words[k] ?: 0) + 1; words[k] = n; fresh = true
         if (n == NEW && lex.find(Fold.fold(word)).isEmpty()) extra += k to Fold.fold(word).toCharArray()
         if (before != null) pairs.getOrPut(key(before)) { HashMap() }.merge(k, 1, Int::plus)
     }
-    /** Not wanted after all. */
+    /** Removes a learned word. */
     fun forget(word: String) { val k = key(word); words.remove(k); extra.removeAll { it.first == k }; pairs.values.forEach { it.remove(k) }; fresh = true }
     fun count(key: String) = words[key] ?: 0
     fun after(key: String): Map<String, Int> = pairs[key] ?: emptyMap()
     fun knows(word: String) = count(word) >= NEW
-    /** Typed so often a new word is one: a typo left standing once is not. */
+    /** A new word counts after being typed this many times, so a single typo does not. */
     private companion object { const val NEW = 2 }
 }
 
-/** The words the keys pressed could be, weighed by how common each is, what came before it and what one types. */
+/** Suggests words for the pressed keys, ranked by frequency, the previous word and the user's history. */
 class Engine(val lex: Lexicon, val history: History = History("", lex)) {
-    /** [words]: the likeliest first, what was typed among them. [correction]: what Space leaves in place of it. */
+    /** [words] are the best matches, including the typed word. [correction] is what Space would put instead. */
     class Guess(val words: List<String>, val correction: String?)
     private class Scored(val word: String, val score: Float, val whole: Boolean)
     private class Before(val next: Map<Int, Int>, val pairs: Map<String, Int>)
@@ -73,7 +73,7 @@ class Engine(val lex: Lexicon, val history: History = History("", lex)) {
                 if (keys >= FLOOR && (!lex.offensive(id) || lex.folded(id) == folded)) { val word = lex.word(id); out += Scored(word, keys + likely(id, word, b) - capital(word), true) }
             }
         }
-        // Words that begin as typed: the commonest are weighed whole.
+        // Completions: only the most common are scored.
         val common = java.util.PriorityQueue<Int>(17) { x, y -> lex.freq(x) - lex.freq(y) }; val asNext = ArrayList<Int>()
         for (id in lex.prefix(folded)) if (lex.length(id) > n && !lex.offensive(id)) { common += id; if (common.size > 16) common.poll(); if (b != null && id in b.next) asNext += id }
         (common + asNext).distinct().map { likely(it, lex.word(it), b) to it }.sortedByDescending { it.first }.take(5).forEach { (l, id) -> out += Scored(lex.word(id), own + l - COMPLETING, false) }
@@ -84,7 +84,7 @@ class Engine(val lex: Lexicon, val history: History = History("", lex)) {
         out.sortByDescending { it.score }; return out
     }
 
-    /** What Space leaves: a real word stays; anything else becomes the likeliest, if it clearly leads. */
+    /** What Space puts in: a known word stays. Otherwise the best match is used if it is clearly ahead. */
     private fun keep(typed: String, folded: String, letters: CharArray, own: Float, scored: List<Scored>, b: Before?): String {
         val id = lex.lookup(typed).let { if (it >= 0 && lex.offensive(it) && lex.folded(it) != folded) -1 else it }
         if (id >= 0) { val w = lex.word(id); return if (w.length > 1 && w == w.uppercase() && typed != typed.uppercase()) typed else w }
@@ -95,7 +95,7 @@ class Engine(val lex: Lexicon, val history: History = History("", lex)) {
         return if (best.score > own + likely(-1, history.key(typed), b) && clear) best.word else typed
     }
 
-    /** The likeliest to come next. */
+    /** The most likely next words. */
     fun next(word: String, show: Int = 3): List<String> {
         val k = history.key(word); val out = history.after(k).filter { it.value >= 2 }.entries.sortedWith(compareBy({ -it.value }, { it.key })).mapTo(ArrayList()) { it.key }
         val id = lex.lookup(k); if (id >= 0) for (n in lex.next(id)) if (!lex.offensive(n)) lex.word(n).let { if (it !in out) out += it }
@@ -107,7 +107,7 @@ class Engine(val lex: Lexicon, val history: History = History("", lex)) {
     companion object {
         private const val PER_FREQ = .05f; private const val UNKNOWN = 45f; private const val LEARNT = .9f; private const val NEXT = 2.5f; private const val PAIR = 1.5f
         private const val COMPLETING = 1f; private const val CLEAR = 1f; private const val CAPITAL = 1.5f; private const val FLOOR = -12f
-        /** In the capitals typed: Teh, The; TEH, THE. One the language capitalises keeps its own. */
+        /** Applies the typed capitals, as in Teh to The or TEH to THE. Dictionary capitals are kept. */
         fun cased(typed: String, word: String) = when {
             typed.length > 1 && typed == typed.uppercase() && typed != typed.lowercase() -> word.uppercase()
             typed.firstOrNull()?.isUpperCase() == true && word.firstOrNull()?.isLowerCase() == true -> word.replaceFirstChar { it.uppercaseChar() }

@@ -15,12 +15,12 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** An entry of the side panel. */
+/** A side panel entry. */
 class Entry(val key: String, val icon: String, val name: String, val sub: String = "", val fresh: Int = 0, val glyph: android.graphics.Bitmap? = null, val ticked: Boolean? = null, val go: () -> Unit)
 
 /**
- * A page that is a list, as BB10 makes them: title, rows under their bands, the side panel under it all,
- * a menu for a held row, Select More, a search in place of the title, and every bit of it by trackpad and keys.
+ * A BlackBerry 10 list page with a title, rows under headers, a side panel, a long press menu,
+ * Select More and search. Everything also works with the trackpad and keys.
  */
 abstract class ListPage(context: Context) : Page(context) {
     abstract val name: String
@@ -30,26 +30,26 @@ abstract class ListPage(context: Context) : Page(context) {
     protected val scroll = Scroll()
     var lit: String? = null; private set
     protected open val empty = "Nothing here yet"
-    /** At the title's right, behind a line. */
+    /** The button at the right of the title bar. */
     protected open val corner: Act? = null
     protected open val cornerOn get() = false
-    /** The title opens something: its mark at the right. */
+    /** Called when the title is pressed, if [unfolds] adds an arrow to it. */
     protected open fun unfold() {}
     protected open val unfolds get() = false
     protected var unfolded = false
         set(on) { field = on; turn.go(if (on) 1f else 0f, 250f) }
     private val turn = Glide { unfolding(); invalidate() }
-    /** How far it is open, 0 to 1. */
+    /** How far the title's panel is open, 0 to 1. */
     protected val unfoldAt get() = turn.at
     protected open fun unfolding() {}
     protected open fun searched(words: String) {}
     protected open val searches get() = true
     protected open fun entries(): List<Entry> = emptyList()
     protected open val entry: String? = null
-    /** What can be done with several at once; the first two stand in the bar. */
+    /** Actions for several selected rows. The first two are shown in the bottom bar. */
     protected open fun picked(keys: Set<String>): List<Act> = emptyList()
     protected open val top get() = TOP
-    /** Where the list ends. */
+    /** The bottom of the list area. */
     protected open val foots get() = (if (searching && !footStays || unfoldAt > 0f) H else FOOT) - lift
 
     private val none = Look.words(28f, Look.regular, 0, Paint.Align.CENTER)
@@ -58,7 +58,7 @@ abstract class ListPage(context: Context) : Page(context) {
     private val count = Look.text(17f, Look.semibold, Color.WHITE, Paint.Align.CENTER)
     private val cancel = Look.text(28f, Look.semibold, Look.ACCENT, Paint.Align.RIGHT)
 
-    /** The list as it is now; what one looks at stays where it is. */
+    /** Replaces the rows and keeps the visible position. */
     fun show(list: List<Row>) {
         val at = if (scroll.at > 0f) rows.indices.firstOrNull { tops[it] + rows[it].tall > scroll.at } else null
         val key = at?.let { rows[it].key }; val off = at?.let { scroll.at - tops[it] } ?: 0f
@@ -75,7 +75,7 @@ abstract class ListPage(context: Context) : Page(context) {
 
     override fun lift(px: Int) { super.lift(px); scroll.end = max(0f, (if (rows.isEmpty()) 0f else tops.last() + rows.last().tall) - (foots - top)); if (scroll.at > scroll.end) scroll.to(scroll.end) }
 
-    // ---- drawing
+    // ---- Drawing
 
     override fun onDraw(c: Canvas) {
         fill.color = Color.BLACK; c.drawRect(0f, 0f, W, H, fill)
@@ -89,7 +89,7 @@ abstract class ListPage(context: Context) : Page(context) {
     }
 
     protected open fun ground(c: Canvas) { fill.color = colors.surface; c.drawRect(0f, 0f, W, H, fill) }
-    /** Between the list and the title. */
+    /** Draws over the list and title bar. */
     protected open fun over(c: Canvas) {}
 
     override fun dispatchDraw(c: Canvas) {
@@ -125,7 +125,7 @@ abstract class ListPage(context: Context) : Page(context) {
         }
     }
 
-    /** Where the rows begin: a panel unfolded from the title pushes them down. */
+    /** How far the rows are pushed down by a panel opened from the title. */
     protected open val drop get() = 0f
 
     private fun list(c: Canvas) {
@@ -139,7 +139,7 @@ abstract class ListPage(context: Context) : Page(context) {
             if (y > foots + r.tall) break
             if (y + r.tall >= top) row(c, n, r, y)
         }
-        // The band stays at the top while its rows pass under it.
+        // The current header stays at the top while its rows scroll under it.
         val b = rows.indices.lastOrNull { rows[it].stays && tops[it] <= scroll.at } ?: -1
         if (b >= 0 && scroll.at > tops[b]) {
             val next = (b + 1 until rows.size).firstOrNull { rows[it].stays }?.let { tops[it] - scroll.at - rows[b].tall } ?: 0f
@@ -149,7 +149,7 @@ abstract class ListPage(context: Context) : Page(context) {
         c.translate(0f, -drop)
     }
 
-    /** How far a row is from its place, making room. */
+    /** A row's vertical offset while other content makes room. */
     protected open fun shift(key: String) = 0f
 
     private fun row(c: Canvas, n: Int, r: Row, y: Float) {
@@ -177,7 +177,7 @@ abstract class ListPage(context: Context) : Page(context) {
 
     private val press get() = if (colors.bright) 0x1A000000 else 0x26FFFFFF
 
-    /** BB10's line at the right while the list moves. */
+    /** The BlackBerry 10 scroll bar, shown while the list scrolls. */
     private var seen = 0L
     private fun line(c: Canvas) {
         if (scroll.end <= 0f) return
@@ -190,7 +190,7 @@ abstract class ListPage(context: Context) : Page(context) {
         postInvalidateOnAnimation()
     }
 
-    // ---- the side panel, which the page slides off
+    // ---- Side panel, which the page slides aside to show
 
     protected val panel: Glide = Glide { foot.translationX = panelX; unfolding(); pick?.translationX = panelX; field?.translationX = panelX; invalidate() }
     protected val panelX: Float get() = panel.at
@@ -221,12 +221,12 @@ abstract class ListPage(context: Context) : Page(context) {
     private fun entriesTop(n: Int, tall: Float) = BAR + max(0f, (H - BAR - n * tall) / 2) - panelScroll
     private fun entryAt(y: Float): Entry? { val l = entries(); val tall = (88f * Type.k).roundToInt().toFloat(); val t = entriesTop(l.size, tall); return if (y < t) null else l.getOrNull(((y - t) / tall).toInt()) }
 
-    // ---- the finger
+    // ---- Touch
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var last = 0f; private var p0 = 0f
     protected var dragging = false; private set
-    private var way = 0     // 1 the list, 2 the panel, 3 what lies to the right, 4 only taps, 5 a menu, 6 the panel's own list
+    private var way = 0     // 1 list, 2 panel, 3 left swipe, 4 taps only, 5 menu, 6 panel scroll
     protected var held: String? = null
     private var heldCell: Act? = null
     private var pressedRow: String? = null
@@ -234,7 +234,7 @@ abstract class ListPage(context: Context) : Page(context) {
     private var pressedAt = 0L
     fun presses(key: String) = pressed == key && (SystemClock.uptimeMillis() - pressedAt >= 100 || run { postInvalidateDelayed(100); false })
     var pressedCell: Act? = null; private set
-    /** The cell of the lit row the trackpad is on; -1: the row itself. It stays as one goes down the rows. */
+    /** The focused cell in the focused row, or -1 for the row. It is kept when moving between rows. */
     private var cell = -1
     private var kindLit: Any? = null
     private val litCell: Act? get() {
@@ -247,7 +247,7 @@ abstract class ListPage(context: Context) : Page(context) {
     private var faded: String? = null; private val fade = Glide { invalidate() }
     private val hold = Runnable { holding() }
 
-    /** To the left, where there is something: how far, then how fast it was let go. */
+    /** Handles a swipe to the left. Return true to use it. */
     protected open fun aside(dx: Float): Boolean = false
     protected open fun asideEnd(vx: Float) {}
 
@@ -301,7 +301,7 @@ abstract class ListPage(context: Context) : Page(context) {
         }
         return true
     }
-    /** The list is dragged; let go. */
+    /** Called while the list is dragged and when it is let go. */
     protected open fun moved() {}
     protected open fun released() {}
 
@@ -332,7 +332,7 @@ abstract class ListPage(context: Context) : Page(context) {
     }
     protected open fun hit(r: Row) { if (picking != null) { if (r.ticks) tick(r.key) } else r.open() }
 
-    // ---- several at once
+    // ---- Multiple selection
 
     val choosing get() = picking != null
     private var picking: String? = null
@@ -363,16 +363,16 @@ abstract class ListPage(context: Context) : Page(context) {
         slid.getOrPut(key) { Glide { invalidate() } }.go(if (on) 1f else 0f, 150f); picks()
     }
 
-    /** A row folds away to its top edge before it goes. */
+    /** Animates a row shrinking upward, then calls [then]. */
     private val leaving = HashMap<String, Glide>()
     fun fold(key: String, then: () -> Unit) {
         val g = Glide(1f) { invalidate() }; leaving[key] = g
         g.go(0f, 200f, ease = Glide::outQuart) { then(); postDelayed({ leaving.remove(key) }, 400) }
     }
 
-    // ---- the search
+    // ---- Search
 
-    /** Where one types it, and whether the foot stays under it. */
+    /** The search field's x, y, width and height, and whether the bottom bar stays visible. */
     protected open val place = intArrayOf(94, 52, 480, 56)
     protected open val footStays get() = false
     protected open val hint = "Search"
@@ -384,7 +384,7 @@ abstract class ListPage(context: Context) : Page(context) {
         if (on) {
             val f = Field(context, hint) { scroll.to(0f); searched(it.trim()) }
             f.enter = { at = On.LIST; rows.firstOrNull { it.lights }?.let { light(it.key) }; pages.requestFocus(); true }
-            // BB10 offers no words where one searches; what is typed is looked for as it stands.
+            // No suggestions in search, as in BlackBerry 10. The typed text is searched as is.
             f.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             f.way = { code -> when (code) {
                 KeyEvent.KEYCODE_DPAD_DOWN -> { pages.requestFocus(); at = On.NONE; move(1); if (at == On.NONE) f.requestFocus(); true }
@@ -400,7 +400,7 @@ abstract class ListPage(context: Context) : Page(context) {
         scroll.to(0f); lift(lift); invalidate()
     }
 
-    /** From what one types to what stands at either side of it. */
+    /** Moves focus from the search field to a button beside it. */
     private fun atSearch(n: Int) { at = On.HEAD; headAt = n; pages.requestFocus(); invalidate() }
 
     override fun restyle() { super.restyle(); field?.restyle() }
@@ -417,7 +417,7 @@ abstract class ListPage(context: Context) : Page(context) {
         return true
     }
 
-    // ---- trackpad and keys
+    // ---- Trackpad and keys
 
     protected enum class On { NONE, HEAD, LIST, FOOT }
     protected var at = On.NONE
@@ -450,9 +450,9 @@ abstract class ListPage(context: Context) : Page(context) {
         if (to < 0) toHead() else if (to >= list.size) toFoot() else light(list[to].key)
     }
     fun toTabs() = toFoot()
-    /** Slides just so far that the row is seen whole. */
-    /** What is lit does what a click does. */
+    /** Clicks the focused row or cell. */
     fun press() { if (at == On.LIST) litCell?.run?.invoke() ?: litRow?.let(::hit) }
+    /** Scrolls just far enough to show the whole row. */
     protected fun reveal(key: String) {
         val n = rows.indexOfFirst { it.key == key }; if (n < 0) return
         val low = tops[n] + rows[n].tall - (foots - top); if (low > scroll.at) { scroll.glide(low); invalidate() }
@@ -476,7 +476,7 @@ abstract class ListPage(context: Context) : Page(context) {
                 if (e.repeatCount == 0) clicked = e.eventTime
                 else if (clicked > 0 && at == On.LIST) { clicked = 0; litActs()?.takeIf { it.acts.isNotEmpty() && !selecting }?.let { pages.menu.open(it, acts()) } }
             }
-            // Letters go on into the search.
+            // Typed letters go to the search field.
             else -> if (searching) { if (e.unicodeChar < 32) return false; at = On.NONE; field!!.requestFocus(); return field!!.dispatchKeyEvent(e) } else if (e.repeatCount == 0) return letter(code, e) else return false
         }
         return true
@@ -509,7 +509,7 @@ abstract class ListPage(context: Context) : Page(context) {
         invalidate(); return true
     }
 
-    /** T top, B bottom, N and P the next and last band, S search, Space a screenful; the rest is the page's. */
+    /** Shortcuts: T top, B bottom, N next header, P previous header, S search, Space scrolls a screen. */
     protected open fun letter(code: Int, e: KeyEvent): Boolean {
         val list = rows.filter { it.lights }
         when (code) {
