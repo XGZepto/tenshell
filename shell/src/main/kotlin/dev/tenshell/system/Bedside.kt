@@ -77,7 +77,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     fun peek() {
         if (edge > 0f) return
         move?.cancel()
-        move = ValueAnimator.ofFloat(0f, -TAB).apply { duration = 1050; interpolator = DecelerateInterpolator(1.3f); addUpdateListener { tab = it.animatedValue as Float; edge = 0f }; start() }
+        move = ValueAnimator.ofFloat(1f, -57f).apply { duration = 1050; interpolator = DecelerateInterpolator(.9f); addUpdateListener { tab = if (it.animatedFraction >= 1f) -TAB else it.animatedValue as Float; edge = 0f }; start() }
     }
 
     /** True if it only woke, or put an alarm off. */
@@ -114,9 +114,8 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         fill.color = Color.BLACK; c.drawRect(0f, 0f, 720f, edge, fill)
         if (edge < 720f) {
             val y = if (edge > 0f) edge else tab
-            Look.icon(c, "cloud-moon-fill", 360f, y + 35f, 38f, 0xFF4D4D4D.toInt())
-            line.color = 0xFF4D4D4D.toInt(); line.strokeWidth = 3f; line.strokeCap = Paint.Cap.BUTT
-            val p = Path(); p.moveTo(349f, y + 62f); p.lineTo(360f, y + 72f); p.lineTo(371f, y + 62f); c.drawPath(p, line); line.strokeCap = Paint.Cap.ROUND
+            c.save(); c.translate(310f, y); fill.color = 0xFF4D4D4D.toInt(); c.drawPath(MOON, fill)
+            line.color = 0xFF404040.toInt(); line.strokeWidth = 2.6f; c.drawPath(ARROW, line); c.restore()
         }
         if (edge <= 0f) return
         c.save(); c.clipRect(0f, 0f, 720f, edge); c.translate(0f, edge - 720f)
@@ -192,6 +191,13 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         const val TAB = 76f; const val INK = 0xFF7F2205.toInt(); const val MID = 305f
         val NIGHT = Tint(0xFF1F1F1F.toInt(), INK, INK, INK, 0xFFFF5400.toInt(), 0xFF282828.toInt(), 0xFFFF3C00.toInt(), 0xFF353535.toInt(), 0xFF282828.toInt())
         val DAY = 0xFF646464.toInt().let { Tint(0xFFF5F5F5.toInt(), 0xFFFF3333.toInt(), 0xFF969696.toInt(), it, it, it, it, it, 0xFF0092CC.toInt()) }
+        val MOON = Path().apply {
+            addCircle(48.5f, 34.7f, 15.4f, Path.Direction.CW); op(Path().apply { addCircle(56.4f, 30.5f, 14.9f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
+            op(Path().apply { addRoundRect(50f, 36.2f, 67.2f, 40.5f, 2.1f, 2.1f, Path.Direction.CW) }, Path.Op.UNION)
+            op(Path().apply { addCircle(58f, 35.7f, 4.2f, Path.Direction.CW) }, Path.Op.UNION); op(Path().apply { addCircle(64.2f, 37.1f, 3.1f, Path.Direction.CW) }, Path.Op.UNION)
+            moveTo(51.3f, 24.6f); lineTo(52.1f, 26f); lineTo(53f, 26.7f); lineTo(52.1f, 27.4f); lineTo(51.3f, 28.8f); lineTo(50.5f, 27.4f); lineTo(49.6f, 26.7f); lineTo(50.5f, 26f); close()
+        }
+        val ARROW = Path().apply { moveTo(39.4f, 62.6f); lineTo(49.8f, 73.4f); lineTo(60f, 62.6f) }
         val LINES = listOf(12.5f to 40f, 21.5f to 40f, 30f to 16f, 39f to 18f)
     }
 }
