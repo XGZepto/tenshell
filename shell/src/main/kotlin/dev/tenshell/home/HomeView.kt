@@ -256,7 +256,7 @@ class HomeView(context: Context) : View(context) {
     /** The keys go to what is in front. */
     var toHub: (Boolean) -> Unit = {}
     private var there = false
-    private fun place() { if (atHub != there) { there = atHub; toHub(there) }; if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
+    private fun place() { if (atHub != there) { there = atHub; toHub(there); if (there) dev.tenshell.system.ShellService.preview?.aside() }; if (side > 0f) HomeActivity.hub?.shade(true) else if (!held) HomeActivity.hub?.shade(false); translationX = when { side > 0f -> side; pane < 0f && side < 0f -> -pane * W; else -> 0f }; invalidate() }
 
     private var leaving = -1f
     /** An app grows out of its frame since [ms]: the others shrink away to the middle, the dock sinks. */
