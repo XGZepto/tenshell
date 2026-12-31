@@ -51,12 +51,21 @@ class CardActivity : AppActivity() {
         return when (i.action) {
             Intent.ACTION_PICK, Intent.ACTION_GET_CONTENT -> pick(i.resolveType(this).orEmpty() + (d?.path ?: ""))
             Intent.ACTION_INSERT -> EditPage(this, null, given(i)) { id -> setResult(RESULT_OK, Intent().setData(Book.uri(id)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-            Intent.ACTION_INSERT_OR_EDIT -> ChoosePage(this, "Add to Contact", { true }, new = { pages.push(EditPage(this, null, given(i)) { finish() }) }, stays = true) { p -> pages.push(EditPage(this, p.id, given(i)) { finish() }) }
+            Intent.ACTION_INSERT_OR_EDIT -> add(given(i))
+            ContactsContract.Intents.SHOW_OR_CREATE_CONTACT -> { val g = given(i); val it = Uri.decode(d?.schemeSpecificPart.orEmpty().substringBefore('?')); val mail = d?.scheme == "mailto"
+                known(it, mail)?.let { id -> CardPage(this, id) } ?: add(if (it.isBlank()) g else if (mail) g.copy(mails = listOf(it to Email.TYPE_HOME) + g.mails) else g.copy(numbers = listOf(it to Phone.TYPE_MOBILE) + g.numbers)) }
             Intent.ACTION_EDIT -> EditPage(this, d?.let { Card.idOf(this, it) } ?: -1, given(i))
             else -> if (i.type in CARDS || d?.scheme in setOf("file") || d != null && contentResolver.getType(d) in CARDS) FilePage(this, d) else CardPage(this, d?.let { Card.idOf(this, it) } ?: -1)
         }
     }
     override fun onCreate(saved: android.os.Bundle?) { super.onCreate(saved); pages.out = { finish() } }
+
+    private fun add(g: Given) = ChoosePage(this, "Add to Contact", { true }, new = { pages.push(EditPage(this, null, g) { finish() }) }, stays = true) { p -> pages.push(EditPage(this, p.id, g) { finish() }) }
+    private fun known(it: String, mail: Boolean): Long? {
+        if (it.isBlank()) return null
+        val u = Uri.withAppendedPath(if (mail) Email.CONTENT_LOOKUP_URI else ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(it))
+        return try { contentResolver.query(u, arrayOf(if (mail) Email.CONTACT_ID else ContactsContract.PhoneLookup._ID), null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else null } } catch (e: SecurityException) { null }
+    }
 
     private fun pick(what: String): ListPage {
         val number = "phone" in what; val mail = "email" in what

@@ -45,7 +45,7 @@ import dev.tenshell.ui.Look
 import java.time.LocalDate
 
 /** What a new contact starts with. */
-class Given(val name: String = "", val company: String = "", val job: String = "", val numbers: List<Pair<String, Int>> = emptyList(), val mails: List<Pair<String, Int>> = emptyList(), val place: String = "", val note: String = "", val web: String = "", val days: List<Pair<LocalDate, Int>> = emptyList(), val picture: Bitmap? = null) {
+data class Given(val name: String = "", val company: String = "", val job: String = "", val numbers: List<Pair<String, Int>> = emptyList(), val mails: List<Pair<String, Int>> = emptyList(), val place: String = "", val note: String = "", val web: String = "", val days: List<Pair<LocalDate, Int>> = emptyList(), val picture: Bitmap? = null) {
     val first get() = name.trim().substringBeforeLast(' ', name.trim()); val last get() = name.trim().substringAfterLast(' ', "")
 }
 
