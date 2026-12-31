@@ -7,6 +7,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.os.SystemClock
 import android.text.format.DateFormat
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -33,9 +36,28 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     private var lit = 1f; private var lighting: ValueAnimator? = null
     private val sleep = Runnable { light(0f); stay(true, .02f) }
 
+    /** What the trackpad stands on, while it is lit. */
+    private enum class On { NONE, ROW, LIST }
+    private var at = On.NONE; private var pressed = On.NONE
+    /** Opens the clock's alarms. */
+    var alarms: (() -> Unit)? = null
+
+    // ---- an alarm that rings here
+
+    /** The name of the alarm that rings, null when none does. */
+    var ringing: String? = null
+        set(name) {
+            if (field == name) return
+            val begins = field == null; field = name
+            if (name != null && begins) { since = SystemClock.uptimeMillis(); removeCallbacks(sleep); lighting?.cancel(); lit = 1f; stay(true, -1f) }
+            else if (name == null) { since = 0L; touched() }
+            invalidate()
+        }
+    private var since = 0L
+
     init { visibility = GONE }
 
-    fun rest() { move?.cancel(); removeCallbacks(sleep); tab = -TAB; edge = 0f; stay(false, -1f) }
+    fun rest() { move?.cancel(); removeCallbacks(sleep); if (ringing != null) ringing = null; removeCallbacks(sleep); at = On.NONE; tab = -TAB; edge = 0f; stay(false, -1f) }
 
     /** With the finger, which holds the tab. */
     fun pull(y: Float) { move?.cancel(); tab = 0f; edge = (y - 112f).coerceIn(0f, 720f) }
@@ -46,7 +68,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         move?.cancel(); val from = edge
         move = ValueAnimator.ofFloat(from, if (open) 720f else 0f).apply {
             duration = 250; interpolator = DecelerateInterpolator(); addUpdateListener { edge = it.animatedValue as Float }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { move = null; if (open) touched() else { removeCallbacks(sleep); stay(false, -1f); peek() } } })
+            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { move = null; if (open) { ShellService.reminder?.look(); touched() } else { removeCallbacks(sleep); at = On.NONE; stay(false, -1f); peek(); ShellService.reminder?.look() } } })
             start()
         }
     }
@@ -58,11 +80,21 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         move = ValueAnimator.ofFloat(0f, -TAB).apply { duration = 1050; interpolator = DecelerateInterpolator(1.3f); addUpdateListener { tab = it.animatedValue as Float; edge = 0f }; start() }
     }
 
-    /** True if it only woke. */
+    /** True if it only woke, or put an alarm off. */
     fun touched(): Boolean {
+        if (ringing != null) { ShellService.reminder?.quiet(); return true }
         val woke = lit < 1f; light(1f); stay(true, -1f); removeCallbacks(sleep); postDelayed(sleep, 5000); return woke
     }
-    private fun light(to: Float) { lighting?.cancel(); lighting = ValueAnimator.ofFloat(lit, to).apply { duration = 200; addUpdateListener { lit = it.animatedValue as Float; invalidate() }; start() } }
+    private fun light(to: Float) { if (to == 0f) at = On.NONE; lighting?.cancel(); lighting = ValueAnimator.ofFloat(lit, to).apply { duration = 200; addUpdateListener { lit = it.animatedValue as Float; invalidate() }; start() } }
+
+    private val next get() = context.getSystemService(AlarmManager::class.java).nextAlarmClock
+    private fun of(x: Float, y: Float) = if (lit < 1f || ringing != null) On.NONE else if (x > 635f && y < 85f) On.LIST else if (y > 610f && next != null) On.ROW else On.NONE
+    fun press(x: Float, y: Float) { pressed = of(x, y); invalidate() }
+    fun release(x: Float, y: Float, tap: Boolean) { val was = pressed; pressed = On.NONE; invalidate(); if (tap && was != On.NONE && of(x, y) == was) alarms?.invoke() }
+
+    /** The trackpad on the lit clock. */
+    fun step(by: Int) { at = if (by < 0) On.LIST else if (next != null) On.ROW else at; invalidate() }
+    fun click() { if (at != On.NONE) alarms?.invoke() }
 
     // ---- drawing
 
@@ -70,12 +102,12 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val number = Look.text(50f, Look.semibold, INK, Paint.Align.CENTER)
     private val half = Look.text(26f, Look.regular, INK, Paint.Align.CENTER)
-    private val row = Look.text(30f, Look.regular, INK, Paint.Align.CENTER)
+    private val row = Look.text(37f, Look.regular, 0xFFFAFAFA.toInt()); private val name = Look.text(33f, Look.semibold, Color.BLACK, Paint.Align.CENTER)
 
     /** A point of the rail's rounded square, 0 at twelve. */
     private fun at(a: Float, deg: Float, then: (Float, Float) -> Unit) {
         val t = deg * PI / 180; val r = a / (abs(sin(t)).pow(4.0) + abs(cos(t)).pow(4.0)).pow(.25)
-        then(360f + (r * sin(t)).toFloat(), 340f - (r * cos(t)).toFloat())
+        then(360f + (r * sin(t)).toFloat(), MID - (r * cos(t)).toFloat())
     }
 
     override fun onDraw(c: Canvas) {
@@ -88,32 +120,78 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         }
         if (edge <= 0f) return
         c.save(); c.clipRect(0f, 0f, 720f, edge); c.translate(0f, edge - 720f)
-        if (lit > 0f) {
-            line.color = 0xFF1F1F1F.toInt(); line.alpha = (lit * 255).toInt(); line.strokeWidth = 12f
+        val rung = if (ringing != null) SystemClock.uptimeMillis() - since else -1L
+        // The bright face comes over a second, the dark goes at once.
+        val day = if (rung < 0) 0f else (rung / 1000f).coerceAtMost(1f)
+        if (rung >= 0) dawn(c, rung)
+        if (day < 1f) face(c, NIGHT, 1f - day)
+        if (day > 0f) face(c, DAY, day)
+        if (rung >= 0) { name.alpha = 255; Look.short(ringing!!, name, 680f).let { c.drawText(it, 0, it.length, 360f, 56f, name) } }
+        else if (lit > 0f) lit(c)
+        c.restore()
+        if (edge >= 720f) { if (rung in 0..15_300L) postInvalidateOnAnimation() else postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000) }
+    }
+
+    /** White, seen through a round hole in the dark that opens in ten seconds, and the dark itself fades in fifteen. */
+    private fun dawn(c: Canvas, ms: Long) {
+        fill.color = Color.WHITE; c.drawRect(0f, 0f, 720f, 720f, fill)
+        val k = 1f + 19f * (if (ms >= 10_000) 1f else 1f - 2f.pow(-10f * ms / 10_000f)); val dark = 1f - ((ms - 300f) / 15_000f).coerceIn(0f, 1f)
+        if (dark <= 0f) return
+        val edge = 44f * k
+        hole.shader = RadialGradient(360f, 325f, edge, intArrayOf(0, 0, 0x7A000000, Color.BLACK), floatArrayOf(0f, .59f, .795f, 1f), Shader.TileMode.CLAMP); hole.alpha = (dark * 255).toInt()
+        c.drawRect(0f, 0f, 720f, 720f, hole)
+    }
+    private val hole = Paint()
+
+    private class Tint(val rail: Int, val hours: Int, val minutes: Int, val words: Int, val hour: Int, val hourFoot: Int, val minute: Int, val minuteFoot: Int, val second: Int)
+
+    private fun face(c: Canvas, t: Tint, alpha: Float) {
+        val layer = if (alpha < 1f) c.saveLayerAlpha(0f, 0f, 720f, 720f, (alpha * 255).toInt()) else -1
+        val rail = if (t === NIGHT) lit else 1f
+        if (rail > 0f) {
+            line.color = t.rail; line.alpha = (rail * 255).toInt(); line.strokeWidth = 12f
             val p = Path(); for (a in 0..360 step 2) at(210f, a.toFloat()) { x, y -> if (a == 0) p.moveTo(x, y) else p.lineTo(x, y) }; p.close(); c.drawPath(p, line)
         }
-        line.strokeCap = Paint.Cap.BUTT; line.color = INK
-        for (m in 0 until 60) if (m % 15 != 0) at(196f, m * 6f) { x0, y0 -> at(if (m % 5 == 0) 172f else 186f, m * 6f) { x1, y1 -> line.strokeWidth = if (m % 5 == 0) 5f else 2f; c.drawLine(x0, y0, x1, y1, line) } }
+        line.strokeCap = Paint.Cap.BUTT
+        for (m in 0 until 60) if (m % 15 !in setOf(0, 1, 14)) at(196f, m * 6f) { x0, y0 -> at(if (m % 5 == 0) 172f else 186f, m * 6f) { x1, y1 -> line.color = if (m % 5 == 0) t.hours else t.minutes; line.strokeWidth = if (m % 5 == 0) 6f else 2.5f; c.drawLine(x0, y0, x1, y1, line) } }
         line.strokeCap = Paint.Cap.ROUND
-        for (n in intArrayOf(12, 3, 6, 9)) at(170f, n % 12 * 30f) { x, y -> c.drawText("$n", x, y + 18f, number) }
+        number.color = t.words; c.drawText("12", 361f, MID - 155f, number); c.drawText("6", 360f, MID + 192f, number); c.drawText("3", 540f, MID + 18f, number); c.drawText("9", 181f, MID + 18f, number)
         val now = Calendar.getInstance(); val h = now[Calendar.HOUR_OF_DAY]; val m = now[Calendar.MINUTE]; val s = now[Calendar.SECOND]
-        if (!DateFormat.is24HourFormat(context)) c.drawText(if (h < 12) "AM" else "PM", 360f, 249f, half)
-        hand(c, h % 12 * 30f + m / 2f, 100f, 11f, 12.5f, 0xFF282828.toInt(), hollow = true)
-        hand(c, m * 6f + s / 10f, 150f, 8f, 12.5f, 0xFF353535.toInt())
-        hand(c, s * 6f, 193f, 2.5f, 6.5f, 0xFF282828.toInt(), tail = 20f)
-        if (lit > 0f) context.getSystemService(AlarmManager::class.java).nextAlarmClock?.let {
-            row.alpha = (lit * 255).toInt(); val (t, a) = Bar.clock(context, it.triggerTime); val x = 360f - row.measureText("$t $a".trim()) / 2 - 24f
-            Look.icon(c, "alarm-fill", x, 634f, 32f, INK, lit); c.drawText("$t $a".trim(), 380f, 645f, row)
+        half.color = t.words; if (!DateFormat.is24HourFormat(context)) c.drawText(if (h < 12) "AM" else "PM", 360f, MID - 91f, half)
+        c.save(); c.rotate(h % 12 * 30f + m / 2f, 360f, MID)
+        // Its tip is open: a slot three wide.
+        slot.reset(); slot.fillType = Path.FillType.EVEN_ODD; slot.addRoundRect(356f, MID - 104.5f, 364f, MID - 33f, floatArrayOf(4f, 4f, 4f, 4f, 0f, 0f, 0f, 0f), Path.Direction.CW); slot.addRect(358.5f, MID - 101.5f, 361.5f, MID - 84.5f, Path.Direction.CW)
+        fill.color = t.hour; c.drawPath(slot, fill); fill.color = t.hourFoot; c.drawRect(356f, MID - 33f, 364f, MID, fill); c.drawCircle(360f, MID, 12.5f, fill); c.restore()
+        c.save(); c.rotate(m * 6f + s / 10f, 360f, MID)
+        fill.color = t.minute; c.drawRoundRect(358f, MID - 153.5f, 362f, MID - 43.5f, 2f, 2f, fill); fill.color = t.minuteFoot; c.drawRect(358f, MID - 43.5f, 362f, MID, fill); c.drawCircle(360f, MID, 12.5f, fill); c.restore()
+        c.save(); c.rotate(s * 6f, 360f, MID); fill.color = t.second; c.drawRect(359f, MID - 193.5f, 361f, MID + 32.5f, fill); c.drawCircle(360f, MID, 6.5f, fill); c.restore()
+        if (layer >= 0) c.restoreToCount(layer)
+    }
+    private val slot = Path()
+
+    /** The next alarm at the foot, and the way to them all at the top right. */
+    private fun lit(c: Canvas) {
+        val n = next
+        c.save(); c.translate(0f, 600f * (1f - lit) * (1f - lit))
+        if (n != null) {
+            if (at == On.ROW || pressed == On.ROW) { fill.color = Look.FOCUS; c.drawRect(0f, 611f, 720f, 720f, fill) }
+            fill.color = 0xFF3C3C3C.toInt(); c.drawRect(0f, 610f, 720f, 612f, fill)
+            val (t, a) = Bar.clock(context, n.triggerTime); val time = "$t $a".trim()
+            row.typeface = Look.bold; c.drawText(time, 20f, 679f, row); val x = 20f + row.measureText(time); row.typeface = Look.regular; c.drawText("Alarm", x + 25f, 679f, row)
         }
         c.restore()
-        if (edge >= 720f) postInvalidateDelayed(1000 - System.currentTimeMillis() % 1000)
+        val b = (lit * 255).toInt(); fill.color = 0xFF282828.toInt(); fill.alpha = b; c.drawRect(645f, 10f, 710f, 75f, fill)
+        if (at == On.LIST || pressed == On.LIST) { fill.color = 0xFF006D91.toInt(); fill.alpha = b * 186 / 255; c.drawRect(645f, 10f, 710f, 75f, fill) }
+        if (n == null) { Look.icon(c, "plus", 677.5f, 42.5f, 44f, Color.WHITE, lit); return }
+        fill.color = Color.WHITE; fill.alpha = b
+        for ((y, w) in LINES) c.drawRect(656.5f, 10f + y, 656.5f + w, 14f + y, fill)
+        Look.icon(c, "alarm-fill", 692f, 51f, 34f, Color.WHITE, lit)
     }
 
-    private fun hand(c: Canvas, angle: Float, long: Float, wide: Float, knob: Float, color: Int, tail: Float = 0f, hollow: Boolean = false) {
-        c.save(); c.rotate(angle, 360f, 340f); fill.color = color
-        if (hollow) { line.color = color; line.strokeWidth = 2.5f; c.drawRoundRect(360f - wide / 2, 340f - long, 360f + wide / 2, 340f, wide / 2, wide / 2, line) } else c.drawRoundRect(360f - wide / 2, 340f - long, 360f + wide / 2, 340f + tail, wide / 2, wide / 2, fill)
-        c.drawCircle(360f, 340f, knob, fill); c.restore()
+    private companion object {
+        const val TAB = 76f; const val INK = 0xFF7F2205.toInt(); const val MID = 305f
+        val NIGHT = Tint(0xFF1F1F1F.toInt(), INK, INK, INK, 0xFFFF5400.toInt(), 0xFF282828.toInt(), 0xFFFF3C00.toInt(), 0xFF353535.toInt(), 0xFF282828.toInt())
+        val DAY = 0xFF646464.toInt().let { Tint(0xFFF5F5F5.toInt(), 0xFFFF3333.toInt(), 0xFF969696.toInt(), it, it, it, it, it, 0xFF0092CC.toInt()) }
+        val LINES = listOf(12.5f to 40f, 21.5f to 40f, 30f to 16f, 39f to 18f)
     }
-
-    private companion object { const val TAB = 76f; const val INK = 0xFF7F2205.toInt() }
 }

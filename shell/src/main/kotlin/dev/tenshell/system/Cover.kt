@@ -64,6 +64,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     init {
         visibility = GONE; isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false; descendantFocusability = FOCUS_BLOCK_DESCENDANTS
+        bedside.alarms = { bedside.end(false); open(page = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         for (v in listOf(pass, face, top, hint, bedside)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         pass.visibility = GONE
         window = Overlay(context, this, "TenShellCover", WindowManager.LayoutParams.MATCH_PARENT, touch = true)
@@ -87,12 +88,14 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     fun lock(showing: Boolean, covered: Boolean, pin: Boolean) {
         when {
             !showing -> { if (asking || !leaving) open(0); leaving = false }
-            covered -> up(false)
+            // An alarm brings its own page over the lock: the bedside clock shows it itself and stays.
+            covered -> if (bed && dev.tenshell.phone.Lines.ringing == null && !dev.tenshell.phone.CallActivity.front) { removeCallbacks(other); if (bedside.ringing == null) postDelayed(other, 700) } else up(false)
             shape -> {}
-            !leaving -> { up(true); if (pin && asking) pad.look() }
+            !leaving -> { removeCallbacks(other); up(true); if (pin && asking) pad.look() }
         }
     }
 
+    private val other = Runnable { if (bedside.ringing == null) up(false) }
     private var first = !context.getSystemService(android.os.UserManager::class.java).isUserUnlocked
     /** After a restart home is only being made: the cover stays until it stands. */
     private fun open(n: Int) {
@@ -103,7 +106,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private fun up(on: Boolean) {
         if (on == up) return
-        if (on) rest() else { removeCallbacks(lost); bedside.rest() }
+        if (on) rest() else { removeCallbacks(lost); removeCallbacks(other); bedside.rest() }
         visibility = if (on) VISIBLE else GONE
         window.keys = on
         if (on) { face.notes(); face.look(); top.look() }
@@ -215,14 +218,18 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         override fun letGo(speed: Float) = bedside.end(at > 360f)
     }
 
+    /** The bedside clock is all there is to see. */
+    val bed get() = up && bedside.on
+    fun ring(name: String?) { bedside.ringing = name }
+
     /** On the bedside clock: a touch lights it, a finger going up from the foot takes it away. */
     private fun night(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; dragging = false; bedside.touched() }
-            MotionEvent.ACTION_MOVE -> if (y0 > 540f && y0 - e.y > 16f) { dragging = true; bedside.lift(y0 - e.y) }
+            MotionEvent.ACTION_DOWN -> { x0 = e.x; y0 = e.y; dragging = false; if (!bedside.touched()) bedside.press(x0, y0) }
+            MotionEvent.ACTION_MOVE -> if (y0 > 540f && y0 - e.y > 16f) { dragging = true; bedside.press(0f, 0f); bedside.lift(y0 - e.y) }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val done = e.actionMasked == MotionEvent.ACTION_UP
-                if (dragging) bedside.end(!done || e.y > 360f)
+                if (dragging) bedside.end(!done || e.y > 360f) else bedside.release(e.x, e.y, done)
                 dragging = false
             }
         }
@@ -256,7 +263,14 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean { if (loud(code)) return false; if (face.holding && code == KeyEvent.KEYCODE_DPAD_CENTER) { hold(false); hint.show() }; return true }
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (loud(code)) return false
-        if (bedside.on) { if (e.repeatCount == 0 && !bedside.touched() && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_CALL || code == KeyEvent.KEYCODE_ENDCALL)) bedside.end(false); return true }
+        if (bedside.on) {
+            if (e.repeatCount == 0 && !bedside.touched()) when (code) {
+                KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_ENDCALL -> bedside.end(false)
+                KeyEvent.KEYCODE_DPAD_UP -> bedside.step(-1); KeyEvent.KEYCODE_DPAD_DOWN -> bedside.step(1)
+                KeyEvent.KEYCODE_DPAD_CENTER -> bedside.click()
+            }
+            return true
+        }
         if (asking) return if (pass.page >= 1f) pass.key(code, e) else true
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> face.step(0, -1); KeyEvent.KEYCODE_DPAD_DOWN -> face.step(0, 1); KeyEvent.KEYCODE_DPAD_LEFT -> face.step(-1, 0); KeyEvent.KEYCODE_DPAD_RIGHT -> face.step(1, 0)

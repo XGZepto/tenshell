@@ -67,13 +67,19 @@ class Reminder(context: Context) : View(context) {
         // On a locked phone only an alarm speaks up; the rest waits for the unlock.
         // A call comes before them all.
         val now = if (Lines.ringing != null || CallActivity.front) emptyList() else if (ShellService.cover?.up == true) list.filter { it.alarm } else list
-        val was = all; all = now.sortedBy { if (it.alarm) 0L else it.start }
+        // On the bedside clock an alarm rings in the clock itself.
+        val night = ShellService.cover?.bed == true; bed = if (night) now.filter { it.alarm && !it.timer && own(it, "snooze", "dismiss", "stop") != null } else emptyList()
+        ShellService.cover?.ring(bed.firstOrNull()?.title)
+        val was = all; all = (now - bed.toSet()).sortedBy { if (it.alarm) 0L else it.start }
         if (all.none { it.n.key == choosing?.n?.key }) choosing = null
         if (all.size < 2 || all.none { it.n.key == open }) open = null
         if (was.isEmpty() && all.isNotEmpty()) { visibility = VISIBLE; lit = null; slid = 0f; window.keys = true; shown.set(0f); shown.go(1f, 200f, 50); ShellService.preview?.aside(); removeCallbacks(tick); postDelayed(tick, 5000) }
         else if (was.isNotEmpty() && all.isEmpty()) { window.keys = false; removeCallbacks(tick); gone = was; shown.go(0f, 170f, ease = Swipe::outQuad) }
         invalidate()
     }
+    private var bed = listOf<Due>()
+    /** The bedside clock was touched while they rang: put off, or stopped where there is no putting off. */
+    fun quiet() { val l = bed; bed = emptyList(); ShellService.cover?.ring(null); val (later, over) = l.partition { own(it, "snooze") != null }; if (later.isNotEmpty()) snooze(later); if (over.isNotEmpty()) dismiss(over) }
     private var gone = listOf<Due>()
     private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 5000) } }
 
