@@ -15,7 +15,7 @@ import android.view.VelocityTracker
 interface Drawn { fun pull(y: Float); fun letGo(speed: Float) }
 
 /** Watches the status bar for a finger coming down out of it. */
-class TopEdge(private val what: () -> Drawn?) {
+class TopEdge(private val inside: () -> Drawn? = { null }, private val what: () -> Drawn?) {
     private var drawn: Drawn? = null
     private val monitor = InputManagerGlobal.getInstance().monitorGestureInput("tenshell-top", Display.DEFAULT_DISPLAY)
     private val receiver = object : BatchedInputEventReceiver(monitor.inputChannel, Looper.getMainLooper(), Choreographer.getInstance()) {
@@ -35,7 +35,12 @@ class TopEdge(private val what: () -> Drawn?) {
         val moved = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }; speed.addMovement(moved); moved.recycle()
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
-                if (!taken && y - y0 > 16f) { taken = true; monitor.pilferPointers() }
+                if (!taken && y - y0 > 16f) {
+                    taken = true; monitor.pilferPointers()
+                    // What scrolls below comes first, unless the finger came in over the screen's edge: then its first touch is on it, or it moves so fast that it was outside one look before.
+                    speed.computeCurrentVelocity(1)
+                    if (y0 > EDGE && y0 > speed.yVelocity * LOOK) inside()?.let { drawn = it }
+                }
                 if (taken) drawn?.pull(y)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -44,4 +49,6 @@ class TopEdge(private val what: () -> Drawn?) {
             }
         }
     }
+
+    private companion object { const val EDGE = 10f; /** Two looks of the glass, ms. */ const val LOOK = 16f }
 }

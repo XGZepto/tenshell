@@ -35,7 +35,11 @@ object FrameLook {
             val s = b.width / 720f; val top = (BAR * s).roundToInt()
             src.set(0, top, b.width, (top + b.width * box.height() / box.width()).roundToInt().coerceAtMost(b.height))
             image.alpha = a(alpha); c.drawBitmap(b, src, box, image)
-        } else { fill.color = Color.BLACK; fill.alpha = a(alpha); c.drawRect(box, fill) }
+        } else {
+            fill.color = Color.BLACK; fill.alpha = a(alpha); c.drawRect(box, fill)
+            // After a restart Android has no picture of it: its icon stands for it.
+            f.icon?.takeIf { f.taskId >= 0 }?.let { i -> val x = box.centerX(); val y = box.centerY(); image.alpha = a(alpha); box.set(x - 45f, y - 45f, x + 45f, y + 45f); c.drawBitmap(i, null, box, image); box.set(r.left, r.top, r.right, r.bottom - FOOT) }
+        }
         if (lit) { fill.color = Look.FOCUS; fill.alpha = a(alpha * .2f); c.drawRect(box, fill) }
         else { line.color = 0xFFAAAAAA.toInt(); line.alpha = a(alpha * .5f); c.drawRect(r.left + .5f, r.top + .5f, r.right - .5f, r.bottom - .5f, line) }
         if (foot > 0f) foot(c, r.left, r.bottom - FOOT, f.name, f.icon, alpha * foot, lit)

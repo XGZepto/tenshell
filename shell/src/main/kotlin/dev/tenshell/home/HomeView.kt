@@ -32,6 +32,7 @@ import android.view.View
 import android.view.animation.PathInterpolator
 import android.window.SplashScreen
 import dev.tenshell.system.AppLift
+import dev.tenshell.system.Drawn
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.early
@@ -153,7 +154,7 @@ class HomeView(context: Context) : View(context) {
     private var grow: ValueAnimator? = null
     private var liftFrom = 0f
 
-    fun liftStart() { settle?.cancel(); grow?.cancel(); held = true; dragging = false; slipping = false; on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
+    fun liftStart() { settle?.cancel(); grow?.cancel(); held = true; dragging = false; drop(); on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
 
     fun held(up: Float, right: Float) {
         if (liftFrom < 0f) { pane = -1f + 122f / 720f * up; HomeActivity.hub?.shade(true) } else { small = up; if (right > 0f || side > 0f) side = if (right > 0f) right else -1f }
@@ -433,7 +434,7 @@ class HomeView(context: Context) : View(context) {
     private fun frames(c: Canvas) {
         val age = SystemClock.uptimeMillis() - landedAt
         if (frames.isEmpty() && going == null) { c.drawText(DateFormat.format(DateFormat.getBestDateTimePattern(resources.configuration.locales[0], "EEEMMMd"), System.currentTimeMillis()).toString(), W / 2, 167f, today); return }
-        val long = slip.end > 0f || going != null
+        val long = slip.end > 0f || slip.at != 0f || going != null
         if (long) c.saveLayer(0f, 0f, W, H, null)
         for ((n, f) in frames.withIndex()) {
             val r = frameRect(n)
@@ -467,7 +468,7 @@ class HomeView(context: Context) : View(context) {
             MotionEvent.ACTION_DOWN -> { on = On.NONE; x0 = x; y0 = y; dragging = settle?.isRunning == true; settle?.cancel(); from = pane }
             MotionEvent.ACTION_MOVE -> {
                 if (!dragging && !slipping && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0)) { dragging = true; x0 = x }
-                if (!dragging && !slipping && pane == 0f && slip.end > 0f && abs(y - y0) > SLOP) { slipping = true; slip.grab(); lastY = y }
+                if (!dragging && !slipping && pane == 0f && frames.isNotEmpty() && abs(y - y0) > SLOP) { slipping = true; slip.grab(); lastY = y }
                 if (slipping) { slip.drag(y - lastY); lastY = y; invalidate() }
                 if (dragging) { pane = (from - (x - x0) / W).coerceIn(-1f, lastPane.toFloat()); place() }
             }
@@ -479,10 +480,20 @@ class HomeView(context: Context) : View(context) {
                 val to = when { v > .6f -> kotlin.math.floor(pane) + 1; v < -.6f -> kotlin.math.ceil(pane) - 1; else -> pane.roundToInt().toFloat() }
                 slide(to.coerceIn(-1f, lastPane.toFloat()))
             } else if (abs(y - y0) < SLOP) tap(x, y)
-            MotionEvent.ACTION_CANCEL -> if (!held) { slipping = false; slide(pane.roundToInt().toFloat()) }
+            MotionEvent.ACTION_CANCEL -> if (!held) { drop(); slide(pane.roundToInt().toFloat()) }
         }
         return true
     }
+
+    private fun drop() { if (slipping) { slipping = false; slip.release(0f, System.nanoTime()); invalidate() } }
+
+    /** Frames scrolled down are drawn back by a finger that begins on the status bar, too. */
+    val drawnBack = object : Drawn {
+        private var last = Float.NaN
+        override fun pull(y: Float) { if (last.isNaN()) { settle?.cancel(); on = On.NONE; slip.grab() } else slip.drag(y - last); last = y; invalidate() }
+        override fun letGo(speed: Float) { last = Float.NaN; slip.release(if (speed == -1f) 0f else -speed * 1000, System.nanoTime()); invalidate() }
+    }
+    val scrolled get() = pane == 0f && slip.at > 0f
 
     private fun slide(to: Float, ms: Long = 250) {
         settle?.cancel()
