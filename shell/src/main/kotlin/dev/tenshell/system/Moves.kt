@@ -139,6 +139,7 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val to = home.frameOf(id, pkg)
         val from = Pose.taken(id) ?: Pose.of(to)
         val foot = if (before == null) Foot(leash, home.frame(pkg)) else null
+        val bar = ShellService.bar; bar?.leaving(before?.taskInfo?.let(::pkg).orEmpty()); var up = false
         // Home first gets to its frames, then the app grows.
         window = Move(main, GROW, start, wait = home.sliding(), step = grow@{ ms, x ->
             if (ms < 0f) { x.setAlpha(leash, 0f); return@grow }
@@ -146,6 +147,8 @@ class Moves(private val context: Context, private val shell: IBinder) {
             val t = (ms / GROW).coerceAtMost(1f)
             val k = if (t < .5f) 4 * t * t * t else 1 - (2 - 2 * t) * (2 - 2 * t) * (2 - 2 * t) / 2
             from.towards(Pose.FULL, k).put(id, leash, x)
+            // Our bar is on the screen two frames after a window's own movement: its ink starts before the edge is there.
+            if (ms > 70f && !up) { up = true; bar?.coming(pkg) }
             foot?.put(x, Pose.last!!.height, 1 - ms / 50f)
             if (before == null) home.leaving(ms)
         }) { seen(leash); foot?.close(); done(); home.rest(); main.postDelayed({ homeUnder(id) }, 50) }
@@ -194,8 +197,10 @@ class Moves(private val context: Context, private val shell: IBinder) {
         val foot = Foot(leash, home.frame(id)); val ground = ground(info, start)
         var picture = false; val began = SystemClock.uptimeMillis()
         home.refresh(id) { picture = true }
+        val bar = ShellService.bar; bar?.leaving(pkg(app.taskInfo!!)); var up = false
         window = Move(main, Swipe.FLIGHT_MS, start, { ms, x ->
             from.towards(to, Swipe.inOut((ms / Swipe.FLIGHT_MS).coerceAtMost(1f))).put(id, leash, x)
+            if (ms > 20f && !up) { up = true; bar?.coming("") }
             foot.put(x, Pose.last!!.height, (ms - 60f) / 38f)
         }, until = { picture || SystemClock.uptimeMillis() - began > 400 }) { home.rest(); done(); main.postDelayed({ foot.close(); ground?.let { g -> SurfaceControl.Transaction().use { it.remove(g).apply() } } }, 100) }
     }

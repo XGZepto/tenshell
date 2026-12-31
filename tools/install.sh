@@ -17,7 +17,7 @@ up() { until [ "$($A shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
 case ${1:-all} in
 quick) $A install -r -d "$apk"; allow; exit;;
 undo)
-	$A remount >/dev/null; $A shell 'ime reset; pm enable com.android.dialer/.main.impl.MainActivity; pm enable com.android.contacts; pm enable com.android.messaging; for f in /system/etc/fonts.xml /system/etc/font_fallback.xml /product/etc/fonts_customization.xml; do [ ! -f $f.before ] || mv $f.before $f; done; rm -f /system/fonts/TenShellSans-*.ttf /product/fonts/TenShellSans-*.ttf; rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop; settings put system font_scale 1.0'
+	$A remount >/dev/null; $A shell 'ime reset; pm enable com.android.dialer/.main.impl.MainActivity; pm enable com.android.contacts; pm enable com.android.messaging; for f in /system/etc/fonts.xml /system/etc/font_fallback.xml /product/etc/fonts_customization.xml; do [ ! -f $f.before ] || mv $f.before $f; done; rm -f /system/fonts/TenShellSans-*.ttf /product/fonts/TenShellSans-*.ttf; rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop; sed -i "/region_sampling/d" /vendor/build.prop; settings put system font_scale 1.0'
 	$A reboot; exit;;
 esac
 if ! $A remount 2>&1 | tee /dev/stderr | grep -qi "remount succeeded"; then
@@ -51,6 +51,8 @@ for f in $lists; do $A push "$t/${f##*/}" "$f" >/dev/null; $A shell "chmod 644 $
 # Android spaces its rows and buttons wider than BlackBerry 10: 240 dpi brings those down, and the
 # normal text step, 1.3, keeps the type at BlackBerry 10's size.
 $A shell 'sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=240/" /vendor/build.prop; wm density reset; settings put system font_scale 1.3'
+# The status bar's ink follows what is under it: Android looks ten times a second, too seldom to keep up with a page.
+$A shell 'sed -i "/region_sampling/d" /vendor/build.prop; printf "debug.sf.region_sampling_period_ns=16000000\ndebug.sf.region_sampling_timer_timeout_ns=32000000\n" >> /vendor/build.prop'
 # The End key hangs up or goes home, the BlackBerry key is a menu key.
 $A shell 'sed -i -E "s/^key 172 .*/key 172   ENDCALL/; s/^key 580 .*/key 580   MENU/" /vendor/usr/keylayout/Q25_keyboard.kl'
 $A shell 'chmod 755 /system_ext/priv-app/TenShell; chmod 644 /system_ext/priv-app/TenShell/TenShell.apk /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; restorecon -R /system_ext/priv-app/TenShell /system_ext/overlay /system_ext/etc/permissions'

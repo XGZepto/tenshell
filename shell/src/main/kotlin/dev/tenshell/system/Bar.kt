@@ -13,6 +13,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.text.format.DateFormat
+import android.os.SystemClock
 import android.view.CompositionSamplingListener
 import android.view.Display
 import android.view.SurfaceControl
@@ -40,16 +41,30 @@ class Bar(context: Context, private val status: Status) : View(context) {
     private val shades = floatArrayOf(1f, 1f, 1f)
     private inner class Part(val n: Int, val from: Int, val to: Int) : CompositionSamplingListener(context.mainExecutor) {
         private var turn: ValueAnimator? = null
-        private var goal = 1f
+        private var goal = 1f; private var seen = -1f; private val had = HashMap<String, Float>()
+        private val look = Runnable { onSampleCollected(seen) }
         override fun onSampleCollected(luma: Float) {
+            seen = luma
+            if (SystemClock.uptimeMillis() < known) return
             // Apart, so a middling colour does not make it flicker.
-            val to = if (luma > .6f) 0f else if (luma < .5f) 1f else return
+            go(if (luma > .6f) 0f else if (luma in 0f..<.5f) 1f else return)
+        }
+        private fun go(to: Float) {
             if (goal == to) return
             goal = to; turn?.cancel()
             turn = ValueAnimator.ofFloat(shades[n], to).apply { duration = 60; addUpdateListener { shades[n] = it.animatedValue as Float; invalidate() }; start() }
         }
+        fun keep(who: String) { had[who] = goal }
+        fun knows(who: String) = who in had
+        fun expect(who: String) { go(had[who] ?: return); removeCallbacks(look); postDelayed(look, 210) }
         fun stop() { unregister(this); turn?.cancel() }
     }
+    private var known = 0L
+    private fun inks(who: String) = "$who ${resources.configuration.uiMode}"
+    /** What stood under it is left, an app or home (""): its ink is remembered. */
+    fun leaving(who: String) = parts.forEach { it.keep(inks(who)) }
+    /** What comes is brought by our own hand: its ink comes with it, not once the pixels have been looked at. */
+    fun coming(who: String) { if (parts.any { it.knows(inks(who)) }) known = SystemClock.uptimeMillis() + 200; parts.forEach { it.expect(inks(who)) } }
     private val parts = listOf(Part(0, 0, 200), Part(1, 280, 460), Part(2, 600, 720))
     private var sampled: SurfaceControl? = null
 
