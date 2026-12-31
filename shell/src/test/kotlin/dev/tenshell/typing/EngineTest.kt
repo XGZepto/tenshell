@@ -25,7 +25,7 @@ class EngineTest {
         h.learn(null, "tenshellish"); assertTrue("tenshellish" in e.suggest("tenshel", null).words); assertEquals(null, e.suggest("tenshellish", null).correction)
         val again = Engine(e.lex, History(h.toString(), e.lex)); assertTrue("tenshellish" in again.suggest("tenshel", null).words)
     }
-    @Test fun otherLanguages() { for ((l, t, w) in listOf(Triple("fr", "etre", "être"), Triple("de", "fuer", "für"), Triple("es", "manana", "mañana"))) { val g = Engine(Lexicon(data(l))).suggest(t, null); assertTrue(w in g.words, "$l $t ${g.words}") } }
+    @Test fun otherLanguages() { for ((l, t, w) in listOf(Triple("fr", "etre", "être"), Triple("de", "fuer", "für"), Triple("de", "strasse", "Straße"), Triple("de", "gross", "groß"), Triple("fr", "coeur", "cœur"), Triple("es", "manana", "mañana"))) { val g = Engine(Lexicon(data(l))).suggest(t, null); assertTrue(w in g.words, "$l $t ${g.words}") } }
     @Test fun quick() {
         val words = "the quick brown fox jumps over because tomorrow something keyboard".split(" "); for (w in words) e.suggest(w, null)
         val t = System.nanoTime(); repeat(10) { for (w in words) for (n in 1..w.length) e.suggest(w.take(n), null) }

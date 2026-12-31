@@ -178,18 +178,28 @@ class Board(context: Context, private val t: Typist) : View(context) {
     }
 }
 
-/** At the top right while Shift or Alt counts for the next letter, or for all of them; and the language, as it changes. */
+/** In the screen's top right corner, over the status bar, while Shift or Alt counts for the next letter, or for all of them; and the language, as it changes. */
 class Mark(context: Context) : View(context) {
     var shift = Hold.OFF; var alt = Hold.OFF; var language = ""
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val name = Look.text(16f, Look.bold, -1, Paint.Align.CENTER)
-    private val arrow = android.graphics.Path().apply { moveTo(20f, 5f); lineTo(28f, 14f); lineTo(23.5f, 14f); lineTo(23.5f, 26f); lineTo(16.5f, 26f); lineTo(16.5f, 14f); lineTo(12f, 14f); close() }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val name = Look.text(18f, Look.semibold, -1, Paint.Align.CENTER)
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply { setShadowLayer(26f, 0f, 9f, 0x66000000) }
+    private val square = android.graphics.RectF(0f, 0f, 40f, 40f)
+    private val arrow = outline(30f, 27f); private val low = outline(25f, 22f)
+    /** An arrow's outline, three wide: its foot and the inside of it. */
+    private fun outline(foot: Float, inner: Float) = android.graphics.Path().apply {
+        fillType = android.graphics.Path.FillType.EVEN_ODD
+        moveTo(20.5f, 6.8f); lineTo(30.4f, 20f); lineTo(25f, 20f); lineTo(25f, foot); lineTo(16f, foot); lineTo(16f, 20f); lineTo(10.6f, 20f); close()
+        moveTo(20.5f, 12.3f); lineTo(24.3f, 17.8f); lineTo(22f, 17.8f); lineTo(22f, inner); lineTo(19f, inner); lineTo(19f, 17.8f); lineTo(16.7f, 17.8f); close()
+    }
     val any get() = shift != Hold.OFF || alt != Hold.OFF || language.isNotEmpty()
     override fun onDraw(c: Canvas) {
         if (!any) return
         val locked = language.isEmpty() && (shift == Hold.LOCKED || alt == Hold.LOCKED)
-        c.translate(width - 48f, 11f); fill.color = if (locked) 0xCC0092CC.toInt() else 0xCC000000.toInt(); c.drawRect(0f, 0f, 40f, 40f, fill)
+        c.translate(width - 48f, 8f)
+        c.save(); c.clipOutRect(square); c.drawRect(square, shade); c.restore()
+        fill.color = if (locked) 0xCC0092CC.toInt() else 0xCC000000.toInt(); c.drawRect(square, fill)
         if (language.isNotEmpty() || alt != Hold.OFF) { c.drawText(language.ifEmpty { "ALT" }, 20f, 26f, name); return }
-        fill.color = if (locked) -1 else Look.ACCENT
-        if (locked) { c.save(); c.translate(0f, -1.5f); c.drawPath(arrow, fill); c.restore(); c.drawRect(12f, 28f, 28f, 31f, fill) } else c.drawPath(arrow, fill)
+        fill.color = if (locked) -1 else Look.ACCENT; c.drawPath(if (locked) low else arrow, fill)
+        if (locked) c.drawRect(16f, 27f, 25f, 30f, fill)
     }
 }

@@ -45,7 +45,7 @@ class Typing : InputMethodService(), Typist.Host {
     override fun onCreate() {
         super.onCreate(); Look.load(this)
         board = Board(this, typist).apply { grown = { move(look(), SystemClock.uptimeMillis() - Slide.MS.toLong()) }; moved = { if (!slide.moving && target == 0) gone() } }
-        mark = Mark(applicationContext); corner = Overlay(applicationContext, mark, "TenShell mark", 84, false).apply { top = 40 }; mark.visibility = View.GONE
+        mark = Mark(applicationContext); corner = Overlay(applicationContext, mark, "TenShell mark", 84, false); mark.visibility = View.GONE
         typist.language = tongue(currentInputMethodSubtype()); brain.execute { engine(typist.language) }
     }
     override fun onDestroy() { super.onDestroy(); corner.close(); brain.shutdown() }
@@ -126,6 +126,7 @@ class Typing : InputMethodService(), Typist.Host {
     }
     override fun onFinishInput() {
         super.onFinishInput(); typist.begin(Kind.NONE, "", false, false, false); field = null
+        if (choice >= 0) { choice = -1; main.removeCallbacks(listed); if (listing) list.leave() }
         brain.execute { for (e in engines.values) if (e.second.history.fresh) try { e.first.writeText(e.second.history.toString()) } catch (x: java.io.IOException) { Log.w("TenShell", "words: $x") } }
     }
     private fun kindOf(i: EditorInfo): Kind = when (i.inputType and InputType.TYPE_MASK_CLASS) {
@@ -215,7 +216,8 @@ class Typing : InputMethodService(), Typist.Host {
 
     // ---- languages
 
-    private fun currentInputMethodSubtype(): InputMethodSubtype? = getSystemService(android.view.inputmethod.InputMethodManager::class.java).currentInputMethodSubtype
+    private fun currentInputMethodSubtype(): InputMethodSubtype? = manager.currentInputMethodSubtype
+    private val manager by lazy { getSystemService(android.view.inputmethod.InputMethodManager::class.java) }
     private fun tongue(s: InputMethodSubtype?): String = (s?.languageTag?.ifEmpty { null } ?: resources.configuration.locales[0].language).take(2).takeIf { it in listOf("en", "fr", "de", "es", "zh") } ?: "en"
     override fun onCurrentInputMethodSubtypeChanged(s: InputMethodSubtype) {
         super.onCurrentInputMethodSubtypeChanged(s); val was = typist.language; typist.language = tongue(s); if (was == typist.language) return
@@ -223,5 +225,17 @@ class Typing : InputMethodService(), Typist.Host {
         mark.language = l.uppercase(); marked(); main.removeCallbacks(named); main.postDelayed(named, 1200)
     }
     private val named = Runnable { mark.language = ""; marked() }
-    override fun language(done: Boolean) { if (!done) switchToNextInputMethod(true) }
+    private var choice = -1; private val list by lazy { Tongues(applicationContext).also { Overlay(applicationContext, it, "TenShell languages", 720, false) } }
+    private val offered get() = manager.inputMethodList.firstOrNull { it.packageName == packageName }?.let { m -> m to manager.getEnabledInputMethodSubtypeList(m, true) }
+    private val listed = Runnable { list.show(offered!!.second.map { it.getDisplayName(this, packageName, applicationInfo).toString() }, choice) }
+    /** Alt held: each Enter goes one on, in their order; letting go of Alt takes it. A short press needs no list. */
+    override fun language(done: Boolean) {
+        val (method, all) = offered ?: return
+        if (all.size < 2) return
+        if (!done) {
+            val again = choice >= 0; val now = if (again) choice else all.indexOfFirst { tongue(it) == typist.language }
+            choice = (now + 1) % all.size; main.removeCallbacks(listed); main.postDelayed(listed, if (again) 0 else 200)
+        } else if (choice >= 0) { val s = all[choice % all.size]; choice = -1; main.removeCallbacks(listed); if (listing) list.leave(); switchInputMethod(method.id, s) }
+    }
+    private val listing get() = list.visibility == View.VISIBLE
 }

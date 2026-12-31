@@ -45,7 +45,7 @@ object Fold {
         for ((to, them) in mapOf('a' to "àáâãäåāăą", 'c' to "çćčĉ", 'd' to "ďđð", 'e' to "èéêëēėęě", 'g' to "ğģ", 'i' to "ìíîïīįı", 'k' to "ķ", 'l' to "łľļĺ", 'n' to "ñńňņ",
             'o' to "òóôõöøōő", 'r' to "řŕ", 's' to "śšşș", 't' to "ťţțþ", 'u' to "ùúûüūůűų", 'y' to "ýÿ", 'z' to "źżž")) for (c in them) put(c, to)
     }
-    fun fold(word: String) = buildString(word.length) { for (c in word) { val s = c.lowercaseChar(); if (s !in "'’-.") append(table[s] ?: s) } }
+    fun fold(word: String) = buildString(word.length) { for (c in word) { val s = c.lowercaseChar(); if (s !in "'’-.") when (s) { 'ß' -> append("ss"); 'œ' -> append("oe"); 'æ' -> append("ae"); else -> append(table[s] ?: s) } } }
 }
 
 /** A language's words, how common each is, and what tends to follow it. */
