@@ -47,17 +47,19 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
     }
     init { for (id in InputDevice.getDeviceIds()) InputDevice.getDevice(id)?.let { if (it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC && !it.isVirtual) hint(it.keyCharacterMap) } }
 
+    /** Twice refused in a row: the PIN may have another length by now, no longer a slip of the finger. */
+    private var slips = 0
     /** The length of the PIN that opened it last, if it was six: then the sixth figure sends by itself, as with Android's own. */
     private val kept = context.createDeviceProtectedStorageContext().getSharedPreferences("lock", 0)
     private var sent = 0
     /** It was the right one. */
-    fun done() { if (figures && sent > 0) kept.edit().putBoolean("six", sent == 6).apply(); sent = 0; typed.clear() }
+    fun done() { slips = 0; if (figures && sent > 0) kept.edit().putBoolean("six", sent == 6).apply(); sent = 0; typed.clear() }
     private var struck = -1; private var struckAt = 0L
 
     fun fresh() { pad.fresh(); typed.clear(); seen = false; wrong = null; waiting = false; at = FIELD; rolling = false; shift = false; alt = false; lit = System.currentTimeMillis(); invalidate() }
 
     /** Android's word after the pad was asked. */
-    fun refused(word: String) { if (sent == 6) kept.edit().putBoolean("six", false).apply(); sent = 0; typed.clear(); waiting = false; wrong = word; lit = System.currentTimeMillis(); invalidate() }
+    fun refused(word: String) { if (sent == 6 && ++slips >= 2) kept.edit().putBoolean("six", false).apply(); sent = 0; typed.clear(); waiting = false; wrong = word; lit = System.currentTimeMillis(); invalidate() }
     fun told(word: String?) { if (word != null || waiting.not() && wrong != null && typed.isEmpty()) { wrong = word ?: wrong; invalidate() } }
 
     private fun send() {

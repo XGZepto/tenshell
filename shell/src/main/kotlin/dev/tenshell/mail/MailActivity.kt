@@ -22,6 +22,8 @@ class MailActivity : AppActivity() {
     override fun onCreate(saved: Bundle?) {
         Post.start(this)
         if (intent.action == Intent.ACTION_MAIN && Letters.of(this).boxes().isNotEmpty()) { super.onCreate(saved); startActivity(homeIntent(this).putExtra("talk", "mail")); finishAndRemoveTask(); return }
-        super.onCreate(saved); pages.out = { finish() }
+        super.onCreate(saved); pages.out = { finishAndRemoveTask() }
     }
+    /** The first mailbox is there: on to the letter that was asked for, if one was. */
+    fun ready(): Boolean { if (intent.action == Intent.ACTION_MAIN) return false; recreate(); return true }
 }

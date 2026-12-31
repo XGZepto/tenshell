@@ -55,7 +55,7 @@ private fun Named.code() = apply { field.inputType = InputType.TYPE_CLASS_TEXT o
 private fun Named.number() = apply { field.inputType = InputType.TYPE_CLASS_NUMBER }
 
 /** The Hub has it now; from outside one is taken there. */
-private fun added(p: FormPage) { if (p.pages.first !== p) { p.pages.pop(); return }; p.context.startActivity(dev.tenshell.system.homeIntent(p.context).putExtra("talk", "mail"), Go.plain()); p.pages.out() }
+private fun added(p: FormPage) { if (p.pages.first !== p) { p.pages.pop(); return }; if ((p.context as? MailActivity)?.ready() == true) return; p.context.startActivity(dev.tenshell.system.homeIntent(p.context).putExtra("talk", "mail"), Go.plain()); p.pages.out() }
 
 /** BB10's "Add Account": the address, the password, and what it is to be called. */
 class AddPage(context: Context) : FormPage(context) {
