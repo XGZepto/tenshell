@@ -14,6 +14,7 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
 import dev.tenshell.ui.Look
 
@@ -79,7 +80,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> shift = !shift
             KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT -> alt = !alt
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ENDCALL, KeyEvent.KEYCODE_ESCAPE -> leave()
-            KeyEvent.KEYCODE_DEL -> { if (e.isAltPressed || alt) typed.clear() else typed.removeLastOrNull(); last = 0; alt = false }
+            KeyEvent.KEYCODE_DEL -> { if (figures && e.repeatCount == 0) click(); if (e.isAltPressed || alt) typed.clear() else typed.removeLastOrNull(); last = 0; alt = false }
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> if (rolling && at != FIELD && at < ONE) press(at) else send()
             KeyEvent.KEYCODE_DPAD_CENTER -> if (at == FIELD) send() else press(at)
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -110,7 +111,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
 
     private fun put(own: Char, number: Char) {
         if (waiting) return
-        if (figures) wrong = null
+        if (figures) { wrong = null; click() }
         typed += own to number; last = System.currentTimeMillis(); lit = last
         if (figures && pad.kind == Pad.FIGURES && typed.size == 6 && kept.getBoolean("six", false)) send()
     }
@@ -124,7 +125,9 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
             else -> if (at == EYE) FIELD else if (at == OK) CANCEL else if (n >= 0 && n % 3 > 0 && n != 10) at - 1 else at
         }
     }
-    private fun erase() { typed.removeLastOrNull(); last = 0; invalidate() }
+    /** Each figure as it is typed, as on Android's own pad; silent where the phone's touch sounds are off. */
+    private fun click() = playSoundEffect(SoundEffectConstants.CLICK)
+    private fun erase() { click(); typed.removeLastOrNull(); last = 0; invalidate() }
     private val empty = Runnable { typed.clear(); invalidate() }
 
     private fun press(what: Int) {

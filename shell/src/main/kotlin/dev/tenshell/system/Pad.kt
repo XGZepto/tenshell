@@ -11,6 +11,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -88,9 +89,11 @@ internal class PadKeys(private val service: AccessibilityService) {
             entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, String(typed)) })
             entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
         } else {
-            find("delete_button")?.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
-            for (d in typed) find("key$d")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            find("key_enter")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            hush {
+                find("delete_button")?.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)
+                for (d in typed) find("key$d")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                find("key_enter")?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
         }
         typed.fill(' ')
         // It asks its keeper, then opens, or empties itself and says so.
@@ -107,9 +110,21 @@ internal class PadKeys(private val service: AccessibilityService) {
         }
         say(Pad.NO, 0, "Try again")
     }
+    /** Android's keys click when they are pressed from here too, all at once: ours clicked already, each in its time. */
+    private fun hush(press: () -> Unit) {
+        val on = Settings.System.getInt(service.contentResolver, CLICKS, 1) != 0
+        if (on) { kept.edit().putBoolean(CLICKS, true).commit(); clicks(false) }
+        try { press() } finally { if (on) { SystemClock.sleep(25); loud() } }
+    }
+    private val kept = service.createDeviceProtectedStorageContext().getSharedPreferences("pad", 0)
+    private fun clicks(on: Boolean) { try { Settings.System.putInt(service.contentResolver, CLICKS, if (on) 1 else 0) } catch (e: RuntimeException) { Log.w(TAG, "clicks: $e") } }
+    private fun loud() { clicks(true); kept.edit().remove(CLICKS).apply() }
+    /** Stopped in the middle of it: the phone gets its clicks back. */
+    init { work.post { if (kept.getBoolean(CLICKS, false)) loud() } }
+
     /** What the pad says before anything was typed. */
     private var quiet = ""
     private fun count() { work.postDelayed({ service.clearCache(); if (shut()) { say(Pad.KIND, Pad.NONE, word()); count() } else say(Pad.KIND, Pad.NONE, null) }, 500) }
 
-    private companion object { const val UI = "com.android.systemui" }
+    private companion object { const val UI = "com.android.systemui"; const val CLICKS = Settings.System.SOUND_EFFECTS_ENABLED }
 }

@@ -7,7 +7,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TypistTest {
-    private val field = StringBuilder(); private var made = ""; private val waiting = ArrayList<Pair<Long, Runnable>>(); private val learnt = ArrayList<String>(); private var tongue = 0
+    private val field = StringBuilder(); private var made = ""; private val waiting = ArrayList<Pair<Long, Runnable>>(); private val learnt = ArrayList<String>(); private var tongue = 0; var ended = 0
     private val alted = mapOf('q' to '#', 'w' to '1', 'e' to '2', 'm' to '.', 'k' to '\'', 'n' to ',', 'b' to '!', 'v' to '?', 'a' to '*', 'x' to '8')
     private lateinit var t: Typist
     private val host = object : Typist.Host {
@@ -22,7 +22,7 @@ class TypistTest {
         override fun after(ms: Long, what: Runnable) { waiting += ms to what }
         override fun never(what: Runnable) { waiting.removeAll { it.second === what } }
         override fun changed() {}
-        override fun language(done: Boolean) { if (!done) tongue++ }
+        override fun language(done: Boolean) { if (done) ended++ else tongue++ }
     }
     private fun start(kind: Kind = Kind.WORDS, capitals: Boolean = false) { t = Typist(host); t.begin(kind, field.toString(), capitals, true, true) }
     private fun code(c: Char) = when (c) { in 'a'..'z' -> KEYCODE_A + (c - 'a'); ' ' -> KEYCODE_SPACE; else -> error("$c") }
@@ -52,7 +52,7 @@ class TypistTest {
     @Test fun altAndSpaceMoveThePickAndSpaceTakesIt() { start(); type("walk"); key(KEYCODE_ALT_LEFT, true); type("  "); key(KEYCODE_ALT_LEFT, false); assertEquals(1, t.lit); assertEquals(Hold.OFF, t.alt); type(" "); assertEquals("walks ", "$field") }
     @Test fun theSymPage() {
         start(); tap(KEYCODE_ALT_RIGHT); assertEquals(1, t.page); key(KEYCODE_C, true); assertEquals('c', t.pressed); assertEquals("", "$field"); key(KEYCODE_C, false); assertEquals("£", "$field"); assertEquals(0, t.page)
-        tap(KEYCODE_ALT_RIGHT, KEYCODE_ALT_RIGHT); assertEquals(2, t.page); type("p"); assertEquals("£@", "$field"); tap(KEYCODE_ALT_RIGHT, KEYCODE_ALT_RIGHT, KEYCODE_ALT_RIGHT); assertEquals(0, t.page)
+        tap(KEYCODE_ALT_RIGHT, KEYCODE_ALT_RIGHT); assertEquals(2, t.page); type("p"); assertEquals("£@", "$field"); repeat(7) { tap(KEYCODE_ALT_RIGHT) }; assertEquals(0, t.page)
         key(KEYCODE_ALT_RIGHT, true); type("qw"); assertEquals(1, t.page); key(KEYCODE_ALT_RIGHT, false); assertEquals(0, t.page); assertEquals("£@~`", "$field")
     }
     @Test fun figuresNeedNoAlt() { start(Kind.DIAL); type("wex"); assertEquals("128", "$field") }
@@ -60,5 +60,8 @@ class TypistTest {
     @Test fun noFieldNoKeys() { start(Kind.NONE); assertFalse(key(KEYCODE_A, true)); assertFalse(key(KEYCODE_SHIFT_LEFT, true)) }
     @Test fun signsCorrectTheWordToo() { start(); type("teh"); tap(KEYCODE_ALT_LEFT); type("n"); assertEquals("the,", "$field") }
     @Test fun chinese() { start(); t.language = "zh"; type("nihao"); assertEquals("nihao", made); tap(KEYCODE_DPAD_RIGHT); type(" "); assertEquals("你", "$field"); assertEquals("hao", made); type(" "); assertEquals("你好", "$field"); assertEquals("", made) }
+    @Test fun emoji() { start(); repeat(3) { tap(KEYCODE_ALT_RIGHT) }; type("q"); assertEquals("😀", "$field"); assertEquals(0, t.page); repeat(5) { tap(KEYCODE_ALT_RIGHT) }; type("z"); assertEquals("😀❤️", "$field") }
     @Test fun languageByAltAndEnter() { start(); key(KEYCODE_ALT_LEFT, true); tap(KEYCODE_ENTER, KEYCODE_ENTER); key(KEYCODE_ALT_LEFT, false); assertEquals(2, tongue); assertEquals(Hold.OFF, t.alt) }
+    /** The field goes while Alt is down: letting go afterwards ends nothing in the next one. */
+    @Test fun languageLeftBehind() { start(); key(KEYCODE_ALT_LEFT, true); tap(KEYCODE_ENTER); start(); key(KEYCODE_ALT_LEFT, false); assertEquals(1, tongue); assertEquals(0, ended); assertEquals(Hold.OFF, t.alt) }
 }

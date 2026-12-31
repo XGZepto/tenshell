@@ -4,13 +4,14 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.MotionEvent
 import android.view.View
 import dev.tenshell.kit.Glide
 import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 
-/** BB10's list of the languages, while Alt is held and Enter goes through them. White in both themes, as its dialogs. */
-class Tongues(context: Context) : View(context) {
+/** BB10's list of the languages, while Alt is held and Enter goes through them. White in both themes, as its dialogs. A tap takes one; beside them, none: [chosen] is told -1. */
+class Tongues(context: Context, private val chosen: (Int) -> Unit) : View(context) {
     private var names = listOf<String>(); private var lit = 0
     private val shown: Glide = Glide { faded() }
     private fun faded() { val v = if (shown.at > 0f || shown.to > 0f) VISIBLE else GONE; if (visibility != v) visibility = v; invalidate() }
@@ -21,6 +22,20 @@ class Tongues(context: Context) : View(context) {
 
     fun show(names: List<String>, lit: Int) { this.names = names; this.lit = lit; if (shown.to != 1f) shown.go(1f, 200f, 50); invalidate() }
     fun leave() { if (shown.to != 0f) shown.go(0f, 170f, ease = Swipe::outQuad) }
+
+    /** From the moment it is asked for, not from when it is first seen. */
+    val up get() = shown.to != 0f
+
+    private fun row(e: MotionEvent): Int { val y = e.y - (720f - names.size * ROW) / 2; return if (e.x in 50f..670f && y >= 0 && y < names.size * ROW) (y / ROW).toInt() else -1 }
+    private var under = -1
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!up) return true
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { under = row(e); if (under >= 0) { lit = under; invalidate() } }
+            MotionEvent.ACTION_UP -> if (row(e) == under) chosen(under)
+        }
+        return true
+    }
 
     override fun onDraw(c: Canvas) {
         val s = shown.at

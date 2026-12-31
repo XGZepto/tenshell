@@ -48,7 +48,7 @@ class Typing : InputMethodService(), Typist.Host {
         mark = Mark(applicationContext); corner = Overlay(applicationContext, mark, "TenShell mark", 84, false); mark.visibility = View.GONE
         typist.language = tongue(currentInputMethodSubtype()); brain.execute { engine(typist.language) }
     }
-    override fun onDestroy() { super.onDestroy(); corner.close(); brain.shutdown() }
+    override fun onDestroy() { super.onDestroy(); main.removeCallbacksAndMessages(null); corner.close(); pane?.close(); brain.shutdown() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); board.restyle() }
 
     // ---- the window
@@ -121,12 +121,12 @@ class Typing : InputMethodService(), Typist.Host {
         if (restarting && kind == typist.kind) { if (typist.composing.isEmpty()) typist.moved(before, inside); return }
         val type = info.inputType; val how = type and InputType.TYPE_MASK_VARIATION; val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
         val search = action == EditorInfo.IME_ACTION_SEARCH || how == InputType.TYPE_TEXT_VARIATION_FILTER; val name = how == InputType.TYPE_TEXT_VARIATION_PERSON_NAME || how == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS
-        typist.begin(kind, before, capitals = !search, corrects = !search && !name, learns = kind == Kind.WORDS && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0, each = type and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0, inside = inside)
+        unlist(); typist.begin(kind, before, capitals = !search, corrects = !search && !name, learns = kind == Kind.WORDS && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0, each = type and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0, inside = inside)
         if (ours && kind != Kind.NONE && !shown) requestShowSelf(0)
     }
     override fun onFinishInput() {
         super.onFinishInput(); typist.begin(Kind.NONE, "", false, false, false); field = null
-        if (choice >= 0) { choice = -1; main.removeCallbacks(listed); if (listing) list.leave() }
+        unlist()
         brain.execute { for (e in engines.values) if (e.second.history.fresh) try { e.first.writeText(e.second.history.toString()) } catch (x: java.io.IOException) { Log.w("TenShell", "words: $x") } }
     }
     private fun kindOf(i: EditorInfo): Kind = when (i.inputType and InputType.TYPE_MASK_CLASS) {
@@ -157,6 +157,7 @@ class Typing : InputMethodService(), Typist.Host {
     // ---- the keys
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (code == KeyEvent.KEYCODE_BACK && list?.up == true) { unlist(); return true }
         if (typist.key(Key(code, true, letter(e, 0), letter(e, KeyEvent.META_ALT_ON), e.repeatCount > 0))) return true
         if (code == KeyEvent.KEYCODE_DEL && typist.kind != Kind.NONE) { at = if (at == to) (at - 1).coerceAtLeast(0) else at; to = at; due += at }
         return false
@@ -225,9 +226,12 @@ class Typing : InputMethodService(), Typist.Host {
         mark.language = l.uppercase(); marked(); main.removeCallbacks(named); main.postDelayed(named, 1200)
     }
     private val named = Runnable { mark.language = ""; marked() }
-    private var choice = -1; private val list by lazy { Tongues(applicationContext).also { Overlay(applicationContext, it, "TenShell languages", 720, false) } }
+    private var choice = -1; private var list: Tongues? = null; private var pane: Overlay? = null
+    private fun made() = list ?: Tongues(applicationContext) { n -> val all = offered; unlist(); if (n >= 0 && all != null) all.second.getOrNull(n)?.let { switchInputMethod(all.first.id, it) } }.also { list = it; pane = Overlay(applicationContext, it, "TenShell languages", 720, true) }
+    /** Whatever became of Alt, the list never stays behind. */
+    private fun unlist() { choice = -1; main.removeCallbacks(listed); list?.leave() }
     private val offered get() = manager.inputMethodList.firstOrNull { it.packageName == packageName }?.let { m -> m to manager.getEnabledInputMethodSubtypeList(m, true) }
-    private val listed = Runnable { list.show(offered!!.second.map { it.getDisplayName(this, packageName, applicationInfo).toString() }, choice) }
+    private val listed = Runnable { if (choice >= 0) made().show(offered!!.second.map { it.getDisplayName(this, packageName, applicationInfo).toString() }, choice) }
     /** Alt held: each Enter goes one on, in their order; letting go of Alt takes it. A short press needs no list. */
     override fun language(done: Boolean) {
         val (method, all) = offered ?: return
@@ -235,7 +239,6 @@ class Typing : InputMethodService(), Typist.Host {
         if (!done) {
             val again = choice >= 0; val now = if (again) choice else all.indexOfFirst { tongue(it) == typist.language }
             choice = (now + 1) % all.size; main.removeCallbacks(listed); main.postDelayed(listed, if (again) 0 else 200)
-        } else if (choice >= 0) { val s = all[choice % all.size]; choice = -1; main.removeCallbacks(listed); if (listing) list.leave(); switchInputMethod(method.id, s) }
+        } else if (choice >= 0) { val s = all[choice % all.size]; unlist(); switchInputMethod(method.id, s) }
     }
-    private val listing get() = list.visibility == View.VISIBLE
 }

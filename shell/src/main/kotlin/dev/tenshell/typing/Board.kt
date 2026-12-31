@@ -115,7 +115,7 @@ class Board(context: Context, private val t: Typist) : View(context) {
                 when (k) {
                     '\b' -> Look.icon(c, "backspace", x, y + 58, 44f, ink)
                     '\n' -> Look.icon(c, "arrow-elbow-down-left", x, y + 58, 44f, ink)
-                    '\t' -> { word.color = ink; c.drawText("$page/2", x, y + 69, word) }
+                    '\t' -> { word.color = ink; c.drawText("$page/${Symbols.count}", x, y + 69, word) }
                     else -> {
                         large.color = ink; Symbols.of(page, k)?.let { c.drawText(it, x, y + 78, large) }
                         if (k != '$') { small.color = if (on) -1 else skin.letter; small.textAlign = if (i < 5) Paint.Align.LEFT else Paint.Align.RIGHT; c.drawText(k.uppercase(), if (i < 5) x0 + 4 else x1 - 4, y + 34, small) }

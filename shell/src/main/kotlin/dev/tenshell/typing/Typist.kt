@@ -70,7 +70,7 @@ class Typist(private val host: Host) {
     var picks: List<Pinyin.Pick> = emptyList(); private set
     var pick = 0; private set
 
-    /** The Sym page there is, 1 or 2, and the key down on it. */
+    /** The Sym page there is, from 1, and the key down on it. */
     var page = 0; private set
     var pressed: Char? = null; private set
     private var symDown = false; private var symUsed = false
@@ -199,7 +199,7 @@ class Typist(private val host: Host) {
         if (held != 0) { val a = Accents.of(heldChar.lowercaseChar(), language); if (a.isNotEmpty()) { accents = a + a.map { if (it[0].isLetter() && it != "ß") if (it == "ÿ") "Ÿ" else it.uppercase() else "" }.filter { it.isNotEmpty() }; accent = 0; host.changed() } }
     }
     private fun letGo() { if (held != 0) { held = 0; host.never(capital); host.never(accented) } }
-    private fun stop() { letGo(); accents = emptyList(); shiftDown = false; altDown = false }
+    private fun stop() { letGo(); accents = emptyList(); shiftDown = false; altDown = false; choosing = false }
     private fun accentsOff() { if (accents.isNotEmpty()) { accents = emptyList(); host.changed() } }
 
     private fun onAccents(k: Key): Boolean {
@@ -308,7 +308,7 @@ class Typist(private val host: Host) {
         return true
     }
     /** The next page; past the last one it goes, or by its own key on the page it begins again. */
-    fun turnPage(orGo: Boolean) { if (page == 1) page = 2 else if (orGo) { closePage(); return } else page = 1; host.changed() }
+    fun turnPage(orGo: Boolean) { if (page < Symbols.count) page++ else if (orGo) { closePage(); return } else page = 1; host.changed() }
     fun closePage() { if (page != 0) { page = 0; pressed = null; host.changed() } }
 
     private fun onPage(k: Key): Boolean {

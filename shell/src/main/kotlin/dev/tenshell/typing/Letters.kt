@@ -21,7 +21,14 @@ object Symbols {
     /** Three rows of ten: the letters' keys, then Backspace and Enter; the first of the last row turns the page. */
     val rows = listOf("qwertyuiop", "asdfghjkl\b", "\tzxcvbnm$\n")
     private val pages = listOf(mapOf('$' to "$").plus(pairs("qwertyuiop", "~`{}[]<>^%", "asdfghjkl", "=÷±•\\|&“”", "zxcvbnm", "¥€£¿¡«»")),
-        mapOf('$' to "$").plus(pairs("qwertyuiop", "#123()_-+@", "asdfghjkl", "*456/:;'\"", "zxcvbnm", "789?!,.")))
+        mapOf('$' to "$").plus(pairs("qwertyuiop", "#123()_-+@", "asdfghjkl", "*456/:;'\"", "zxcvbnm", "789?!,."))) + listOf(
+        "😀 😃 😄 😁 😆 😅 😂 🤣 😊 🙂 😉 😍 😘 😗 😋 😜 😝 😎 🤓 🤩 🥳 🥰 😇 🤗 🤔 🤭 😏",
+        "😐 😑 😶 🙄 😬 😴 😪 😌 😔 😕 🙁 😟 😢 😭 😤 😠 😡 🤬 😱 😨 😰 😥 😳 🥺 😵 🤯 🤒",
+        "👍 👎 👌 ✌️ 🤞 🤙 👋 👏 🙏 💪 👊 ✊ 🤝 🙌 👀 🧠 🔥 ✨ 💯 ❤️ 🧡 💛 💚 💙 💜 💔 🖤",
+        "🎉 🎂 🎁 🎈 ⭐ ☀️ 🌙 ☁️ ☔ ❄️ ☕ 🍺 🍷 🍕 🍔 🍜 🍎 🐶 🐱 🚗 ✈️ 🏠 📱 💻 📷 🎵 ⏰",
+    ).map { p -> val all = p.split(' '); "qwertyuiopasdfghjklzxcvbnm$".withIndex().associate { (n, c) -> c to all[n] } }
+    /** The two of signs, then the faces and things. */
+    val count = pages.size
     fun of(page: Int, key: Char): String? = pages[page - 1][key]
     private fun pairs(vararg s: String) = buildMap { for (i in s.indices step 2) for ((n, c) in s[i].withIndex()) put(c, s[i + 1][n].toString()) }
 }

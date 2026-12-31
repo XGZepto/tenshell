@@ -28,7 +28,7 @@ class Keys : AccessibilityService() {
     private val pad by lazy { PadKeys(this) }
     /** A message stands over the app: the key goes to it. */
     private var band = false; private var mine = false
-    override fun onServiceConnected() = registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP); addAction(PAD); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS) }, RECEIVER_NOT_EXPORTED).let {}
+    override fun onServiceConnected() { pad; registerReceiver(asked, IntentFilter(LOCK).apply { addAction(BAND_UP); addAction(PAD); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS) }, RECEIVER_NOT_EXPORTED) }
     override fun onUnbind(i: Intent): Boolean { try { unregisterReceiver(asked) } catch (e: IllegalArgumentException) {}; pad.close(); menu.end(); return false }
 
     private val main = Handler(Looper.getMainLooper())
