@@ -23,7 +23,7 @@ import kotlin.math.max
  * The panel from the right. For a held row it comes as a strip of icons under the finger, which pulls
  * their names out; let go beside them and it opens whole. MORE swaps it for the other one.
  */
-class Menu(context: Context, private val pages: Pages) : View(context) {
+class Menu(context: Context, private val pages: Pages?) : View(context) {
     private inner class Panel(val acts: List<Act>, val name: String?, val text: String) {
         val shown = Glide { invalidate() }
         val wide = Glide(1f) { invalidate() }
@@ -76,19 +76,19 @@ class Menu(context: Context, private val pages: Pages) : View(context) {
         gone = null; other = with; front = p; held = false; pressed = -1
         p.rest(); with?.rest()
         p.lit = p.acts.indexOfFirst { it.on }.coerceAtLeast(0)
-        if (p.name == null) pages.top.foot.main?.let { m -> p.acts.indexOfFirst { it.name == m.name }.let { if (it >= 0) p.lit = it } }
+        if (p.name == null) pages?.top?.foot?.main?.let { m -> p.acts.indexOfFirst { it.name == m.name }.let { if (it >= 0) p.lit = it } }
         see(p); p.shown.set(0f); p.shown.go(1f, if (p.name != null) 260f else 300f, ease = if (p.name != null) Swipe::outCubic else Glide::outQuart)
-        pages.top.bottom.half = p.name != null
+        pages?.top?.bottom?.half = p.name != null
         requestFocus(); invalidate()
     }
 
-    fun close() { val p = front ?: return; front = null; other = null; held = false; gone = p; pages.top.bottom.half = false; p.shown.go(0f, 260f) { gone = null }; closed(); invalidate() }
+    fun close() { val p = front ?: return; front = null; other = null; held = false; gone = p; pages?.top?.bottom?.half = false; p.shown.go(0f, 260f) { gone = null }; closed(); invalidate() }
 
     private fun swap() {
         val p = front ?: return; val o = other ?: return
         front = o; other = p; gone = p; o.rest(); o.wide.set(1f); o.lit = o.acts.indexOfFirst { it.on }.coerceAtLeast(0); see(o)
         p.shown.go(0f, 300f) { gone = null }; o.shown.set(0f); o.shown.go(1f, 300f, ease = Glide::outQuart)
-        pages.top.bottom.half = o.name != null
+        pages?.top?.bottom?.half = o.name != null
     }
 
     private fun run(n: Int) {

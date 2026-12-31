@@ -30,6 +30,8 @@ abstract class AppActivity : Activity(), Attaches, Asks {
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); pages.restyle(); ink() }
     private fun ink() = window.insetsController?.setSystemBarsAppearance(if (Look.colors(this).bright) WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS else 0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
 
+    private val tap = Tap()
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (e.keyCode == KeyEvent.KEYCODE_MENU) tap.of(e) { super.dispatchKeyEvent(it) } else super.dispatchKeyEvent(e)
     override fun onKeyDown(code: Int, e: KeyEvent) = pages.key(code, e) || super.onKeyDown(code, e)
     override fun onKeyUp(code: Int, e: KeyEvent) = pages.key(code, e) || super.onKeyUp(code, e)
 
