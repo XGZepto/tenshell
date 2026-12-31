@@ -92,7 +92,7 @@ class Crowd(val name: String, val ids: List<Long>, val members: List<Long>)
 object Crowds {
     fun all(c: Context): List<Crowd> {
         val by = LinkedHashMap<String, ArrayList<Long>>()
-        c.contentResolver.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id", "title"), "deleted=0 AND favorites=0 AND auto_add=0", null, "title COLLATE LOCALIZED")?.use { while (it.moveToNext()) by.getOrPut(it.getString(1) ?: continue) { ArrayList() } += it.getLong(0) }
+        c.contentResolver.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id", "title"), "deleted=0 AND favorites=0 AND auto_add=0", null, "title COLLATE LOCALIZED")?.use { while (it.moveToNext()) by.getOrPut(it.getString(1)?.removePrefix(GOOGLE) ?: continue) { ArrayList() } += it.getLong(0) }
         val who = HashMap<Long, ArrayList<Long>>()
         c.contentResolver.query(ContactsContract.Data.CONTENT_URI, arrayOf("contact_id", "data1"), "mimetype=?", arrayOf(GroupMembership.CONTENT_ITEM_TYPE), null)?.use { while (it.moveToNext()) who.getOrPut(it.getLong(1)) { ArrayList() } += it.getLong(0) }
         return by.map { (n, l) -> Crowd(n, l, l.flatMap { who[it].orEmpty() }.distinct()) }
@@ -100,12 +100,21 @@ object Crowds {
     /** Named [name] and with just these in it; made where [old] is none. */
     fun keep(c: Context, old: Crowd?, name: String, members: List<Long>) {
         val r = c.contentResolver
-        val id = if (old == null) ContentUris.parseId(r.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply { put("title", name); put("group_visible", 1) })!!)
-            else { for (g in old.ids) r.update(ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, g), android.content.ContentValues().apply { put("title", name) }, null, null); old.ids[0] }
+        if (old == null) r.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply { put("title", name); put("group_visible", 1) })
+        else if (old.name != name) for (g in old.ids) r.update(ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, g), android.content.ContentValues().apply { put("title", name) }, null, null)
         val had = old?.members.orEmpty()
-        for (p in members - had.toSet()) join(c, id, p)
+        for (p in members - had.toSet()) join(c, name, p)
         for (p in had - members.toSet()) for (g in old!!.ids) r.delete(ContactsContract.Data.CONTENT_URI, "contact_id=$p AND mimetype=? AND data1=$g", arrayOf(GroupMembership.CONTENT_ITEM_TYPE))
     }
-    fun join(c: Context, group: Long, person: Long) { val raw = Card.raws(c, person).firstOrNull() ?: return; c.contentResolver.insert(ContactsContract.Data.CONTENT_URI, android.content.ContentValues().apply { put("raw_contact_id", raw.id); put("mimetype", GroupMembership.CONTENT_ITEM_TYPE); put("data1", group) }) }
+    /** Each account has groups of its own, and takes nobody from another's: the one of this name with the person's account, made if there is none. */
+    fun join(c: Context, name: String, person: Long) {
+        val r = c.contentResolver; val l = Card.raws(c, person); val raw = l.firstOrNull { Accounts.writes(c, it) } ?: l.firstOrNull() ?: return
+        val at = if (raw.type == null) "account_type IS NULL" else "account_type=? AND account_name=?"; val by = arrayOf(name, GOOGLE + name) + if (raw.type == null) emptyArray() else arrayOf(raw.type, raw.account.orEmpty())
+        val id = r.query(ContactsContract.Groups.CONTENT_URI, arrayOf("_id"), "deleted=0 AND title IN (?,?) AND $at", by, "_id")?.use { if (it.moveToFirst()) it.getLong(0) else null }
+            ?: ContentUris.parseId(r.insert(ContactsContract.Groups.CONTENT_URI, android.content.ContentValues().apply { put("title", name); put("group_visible", 1); put("account_name", raw.account); put("account_type", raw.type) }) ?: return)
+        r.insert(ContactsContract.Data.CONTENT_URI, android.content.ContentValues().apply { put("raw_contact_id", raw.id); put("mimetype", GroupMembership.CONTENT_ITEM_TYPE); put("data1", id) })
+    }
+    /** How Google's own groups are named. */
+    private const val GOOGLE = "System Group: "
     fun drop(c: Context, g: Crowd) { for (i in g.ids) c.contentResolver.delete(ContentUris.withAppendedId(ContactsContract.Groups.CONTENT_URI, i), null, null) }
 }

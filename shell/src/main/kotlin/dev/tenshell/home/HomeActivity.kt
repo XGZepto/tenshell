@@ -74,7 +74,12 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
     // The hang-up and home keys: to the first page of apps, or the Active Frames when some are open. An open message stays where it is.
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; if (!home.isLaidOut) home.showHub(); home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome() }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // End behind the lock: Android makes it "home"; for the PIN page it is "leave".
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && !intent.hasExtra("talk") && getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) sendBroadcast(Intent(dev.tenshell.system.Keys.END).setPackage(packageName).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+        val talk = intent.getStringExtra("talk"); if (talk != null) { val there = inFront && home.atHub; if (!home.isLaidOut) home.showHub(); home.hubFrom(inFront); hub?.talk(talk, !there) } else if (inFront) home.goHome()
+    }
 
     private val tap = dev.tenshell.kit.Tap()
     override fun dispatchKeyEvent(e: KeyEvent): Boolean = if (e.keyCode == KeyEvent.KEYCODE_MENU) tap.of(e) { super.dispatchKeyEvent(it) } else super.dispatchKeyEvent(e)

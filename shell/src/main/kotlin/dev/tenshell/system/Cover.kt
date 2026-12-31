@@ -59,6 +59,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private val ticks = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            if (i.action == Keys.END) { if (up && asking && !opened) back(); return }
             if (i.action == Intent.ACTION_SCREEN_OFF) { rest(); if (guard.isKeyguardLocked) up(true) }
             if (up) { face.look(); top.look(); face.invalidate(); top.invalidate(); if (i.action == Intent.ACTION_SCREEN_ON) below.look() }
         }
@@ -78,7 +79,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         for (v in listOf(below, pass, face, top, hint, bedside)) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         pass.visibility = GONE; below.visibility = INVISIBLE; edge.visibility = GONE
         window = Overlay(context, this, "TenShellCover", WindowManager.LayoutParams.MATCH_PARENT, touch = true)
-        context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON) })
+        context.registerReceiver(ticks, IntentFilter().apply { addAction(Intent.ACTION_TIME_TICK); addAction(Intent.ACTION_TIME_CHANGED); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Keys.END) }, Context.RECEIVER_NOT_EXPORTED)
         if (guard.isKeyguardLocked) up(true)
     }
 
@@ -190,7 +191,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
 
     private fun end(open: Boolean, then: PendingIntent? = null, page: Intent? = null) {
         move?.cancel(); val from = lift
-        if (open && guard.isDeviceLocked) { asking = true; plain = then != null || page != null; brink(true) /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); top.normal = true; postDelayed(lost, 4000) }
+        if (open && guard.isDeviceLocked) { asking = true; plain = then != null || page != null; brink(true) /* Android's pad must not be wholly under us, or its keys are out of reach. */; pass.fresh(); pass.visibility = VISIBLE; ask(then, page); pad.look() /* It may stand there already, from a page that was left with Back: no word comes then. */; top.normal = true; postDelayed(lost, 4000) }
         move = ValueAnimator.ofFloat(from, if (open) 1f else 0f).apply {
             duration = if (open) 300 else 200; interpolator = LinearInterpolator()
             addUpdateListener { rise(it.animatedValue as Float); if (open && !asking) top.alpha = 1 - it.animatedFraction }
@@ -327,6 +328,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
         }
         // The first figures count while the page still opens.
         if (asking) return pass.key(code, e)
+        if (guard.isDeviceLocked && pass.figure(code, e)) { open(atOnce = true); return pass.key(code, e) }
         when (code) {
             KeyEvent.KEYCODE_DPAD_UP -> face.step(0, -1); KeyEvent.KEYCODE_DPAD_DOWN -> face.step(0, 1); KeyEvent.KEYCODE_DPAD_LEFT -> face.step(-1, 0); KeyEvent.KEYCODE_DPAD_RIGHT -> face.step(1, 0)
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ENDCALL -> { face.at = Face.NONE; face.open(null) }

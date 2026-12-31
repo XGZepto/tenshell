@@ -70,6 +70,10 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
 
     // ---- keys
 
+    /** A key that types a figure, while a PIN is asked for: it opens the page from the clock and is the first one. */
+    fun figure(code: Int, e: KeyEvent): Boolean = figures && e.repeatCount == 0 && !e.isAltPressed && e.isPrintingKey &&
+        (e.keyCharacterMap.getNumber(code).isDigit() || e.keyCharacterMap.get(code, KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON).toChar().isDigit())
+
     fun key(code: Int, e: KeyEvent): Boolean {
         when (code) {
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> shift = !shift

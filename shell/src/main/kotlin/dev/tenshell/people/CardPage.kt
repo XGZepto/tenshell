@@ -143,7 +143,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
     }
     private fun groups() = Desk.work.execute {
         val l = Crowds.all(context)
-        post { pages.menu.open(Held("Add to Group", name, l.map { g -> Act(g.name, if (id in g.members) "check" else "users", on = id !in g.members) { Desk.work.execute { Crowds.join(context, g.ids[0], id) } } } + Act("New Group", "plus") { pages.push(GroupEdit(context, null, listOf(id))) }), emptyList()) }
+        post { pages.menu.open(Held("Add to Group", name, l.map { g -> Act(g.name, if (id in g.members) "check" else "users", on = id !in g.members) { Desk.work.execute { Crowds.join(context, g.name, id) } } } + Act("New Group", "plus") { pages.push(GroupEdit(context, null, listOf(id))) }), emptyList()) }
     }
 
     // ---- the picture and the two sides

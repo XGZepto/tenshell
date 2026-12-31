@@ -73,7 +73,8 @@ object Vcard {
     }
 
     fun keep(c: Context, g: Given) {
-        val ops = arrayListOf(ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI).withValue("account_name", null).withValue("account_type", null).build())
+        val at = Accounts.all(c).first()
+        val ops = arrayListOf(ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI).withValue("account_name", at.name).withValue("account_type", at.type).build())
         fun put(mime: String, vararg v: Pair<String, Any?>) { if (v[0].second != "") ops += ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI).withValueBackReference("raw_contact_id", 0).withValue("mimetype", mime).apply { for ((k, x) in v) withValue(k, x) }.build() }
         put(StructuredName.CONTENT_ITEM_TYPE, "data1" to g.name)
         if (g.company.isNotEmpty() || g.job.isNotEmpty()) put(Organization.CONTENT_ITEM_TYPE, "data1" to g.company.ifEmpty { null }, "data4" to g.job.ifEmpty { null })

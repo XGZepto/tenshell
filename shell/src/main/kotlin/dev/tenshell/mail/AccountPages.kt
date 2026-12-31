@@ -69,18 +69,32 @@ class AddPage(context: Context) : FormPage(context) {
     override val ready get() = when (at) { At.ADDRESS -> Whose.good(address.words); At.PASSWORD -> secret.field.text.isNotEmpty(); At.BUSY -> false; At.NAMES -> true }
     init { foot.visibility = INVISIBLE; edge() }
     override val bottomEdge get() = H - lift
-    override fun came() { address.done = { if (ready) save() }; secret.done = { if (ready) save() }; turn(At.ADDRESS) }
+    override fun came() { address.done = { if (ready) save() }; secret.done = { if (ready) save() }; turn(At.ADDRESS)
+        Desk.work.execute { val have = Letters.of(context).boxes().map { it.address.lowercase() }; val l = Google.all(context).filter { it.lowercase() !in have }; if (l.isNotEmpty()) post { ours = l; if (at == At.ADDRESS) turn(At.ADDRESS) } }
+    }
 
     private fun turn(to: At) {
         at = to; parts.clear(); why?.let { parts += Note(it, true) }
         when (to) {
-            At.ADDRESS -> { parts += address; parts += Gap(20f); parts += Button("Advanced") { manual() } }
-            At.PASSWORD -> { parts += Note(address.words); parts += secret; parts += Gap(20f); Finder.page(address.words)?.let { u -> parts += Button("Get an App Password") { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)), Go.plain()) } catch (e: Exception) { pages.toast.say("No browser") } }; parts += Gap(12f) }; parts += Button("Advanced") { manual() } }
+            At.ADDRESS -> { parts += address; parts += Gap(20f); for (g in ours) { parts += Button(g) { google(g) }; parts += Gap(12f) }; parts += Button("Advanced") { manual() } }
+            At.PASSWORD -> { parts += Note(address.words); parts += secret; parts += Gap(20f); (found?.page ?: Finder.page(address.words))?.let { u -> parts += Button("Get an App Password") { try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)), Go.plain()) } catch (e: Exception) { pages.toast.say("No browser") } }; parts += Gap(12f) }; parts += Button("Advanced") { manual() } }
             At.BUSY -> parts += Busy("Looking up connection information")
             At.NAMES -> { parts += label!!; parts += me!! }
         }
         arrange(); when (to) { At.ADDRESS -> stand(address.field); At.PASSWORD -> stand(secret.field); At.NAMES -> stand(me!!.field); At.BUSY -> pages.requestFocus() }
     }
+    /** The phone's own Google accounts that have no mailbox here yet. */
+    private var ours = listOf<String>(); private var key = ""
+    private fun google(at: String) {
+        address.field.setText(at); val n = ++turn; why = null; turn(At.BUSY); val a = context as? android.app.Activity
+        Thread {
+            val f = Finder.find("x@gmail.com")!!.let { Found(it.incoming, it.outgoing, at, page = it.page) }
+            val good = a != null && Google.ask(a, at) != null && try { Wire.to(context, at, Google.SIGN, f.incoming, f.outgoing).use { it.check() }; true } catch (e: Exception) { android.util.Log.w(dev.tenshell.system.TAG, "account", e); false }
+            // No key for us: an app password does it as well.
+            post { if (n == turn) { found = f; if (good) { key = Google.SIGN; names() } else turn(At.PASSWORD) } }
+        }.start()
+    }
+    private fun names() { val d = address.words.substringAfter('@').substringBefore('.').replaceFirstChar { it.uppercase() }; label = Named(context, "Description", d); me = Named(context, "Your Name", me?.words.orEmpty()); turn(At.NAMES) }
     private fun manual() = pages.swap(AccountPage(context, null, address.words, secret.field.text.toString(), found))
 
     override fun save() {
@@ -89,7 +103,7 @@ class AddPage(context: Context) : FormPage(context) {
             At.PASSWORD -> look()
             At.BUSY -> {}
             At.NAMES -> {
-                val f = found!!; val b = Box(0, address.words, me!!.words, label!!.words.ifEmpty { address.words }, f.user, f.incoming, f.outgoing, "", true, 30, "", 0); val s = secret.field.text.toString()
+                val f = found!!; val b = Box(0, address.words, me!!.words, label!!.words.ifEmpty { address.words }, f.user, f.incoming, f.outgoing, "", true, 30, "", 0); val s = key
                 Desk.work.execute { val id = Letters.of(context).put(b, s); Post.added(id); post { pages.toast.say("Your ${b.label} account was added."); added(this) } }
             }
         }
@@ -106,7 +120,7 @@ class AddPage(context: Context) : FormPage(context) {
             post {
                 if (n != turn) return@post
                 found = f; if (no != null) { why = if (no == "Password Required") "The email address or password is not right" else no; turn(At.PASSWORD) }
-                else { val d = a.substringAfter('@').substringBefore('.').replaceFirstChar { it.uppercase() }; label = Named(context, "Description", d); me = Named(context, "Your Name", me?.words.orEmpty()); turn(At.NAMES) }
+                else { key = s; names() }
             }
         }.start()
     }
@@ -153,7 +167,7 @@ class AccountPage(context: Context, private val b: Box?, at: String = "", secret
         val n = Box(b?.id ?: 0, address.words, me.words, label.words.ifEmpty { address.words }, user.words.ifEmpty { address.words }, Place(server.words, port.words.toInt(), safe), Place(out.words, gate.words.toInt(), close), sign.words, push.on, days, "", b?.told ?: 0); val s = pass.field.text.toString()
         busy = true; lay(); pages.requestFocus()
         Thread {
-            val no = try { Wire(n.user, s.ifEmpty { Letters.of(context).secret(n.id) }, n.incoming, n.outgoing).use { it.check() }; null } catch (e: Exception) { android.util.Log.w(dev.tenshell.system.TAG, "account", e); Wire.why(e) }
+            val no = try { Wire.to(context, n.user, s.ifEmpty { Letters.of(context).secret(n.id) }, n.incoming, n.outgoing).use { it.check() }; null } catch (e: Exception) { android.util.Log.w(dev.tenshell.system.TAG, "account", e); Wire.why(e) }
             fun keep() = Desk.work.execute { val id = Letters.of(context).put(n, s); Post.added(id); post { pages.toast.say(if (b == null) "Your ${n.label} account was added." else "Saved"); added(this) } }
             post { if (no == null) keep() else { busy = false; whyNot = if (no == "Password Required") "The username or password is not right" else no; lay(); pages.dialog.ask(whyNot!!, "Save it anyway?", Act("Cancel") {}, Act("Save") { keep() }) } }
         }.start()

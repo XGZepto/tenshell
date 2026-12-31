@@ -145,7 +145,7 @@ object Post {
         @Volatile private var over = false
         private var wait = 15L
 
-        private fun wire(n: Int): Wire = wires[n] ?: store.box(box)!!.let { b -> Wire(b.user, store.secret(box), b.incoming, b.outgoing) }.also { wires[n] = it }
+        private fun wire(n: Int): Wire = wires[n] ?: store.box(box)!!.let { b -> Wire.to(app, b.user, store.secret(box), b.incoming, b.outgoing) }.also { wires[n] = it }
         /** Once more on a new line when the old one had died. */
         private fun <T> on(n: Int, run: Wire.() -> T): T = try { wire(n).run() } catch (e: Exception) {
             wires[n]?.close(); wires[n] = null
@@ -243,7 +243,7 @@ object Post {
                     val b = store.box(box) ?: return
                     if (!b.push || !online || b.trouble == "Password Required") { nap(3_600_000); continue }
                     try {
-                        val w = Wire(b.user, store.secret(box), b.incoming, b.outgoing, true); line = w; val f = w.folder("INBOX"); in_ = f
+                        val w = Wire.to(app, b.user, store.secret(box), b.incoming, b.outgoing, true); line = w; val f = w.folder("INBOX"); in_ = f
                         f.addMessageCountListener(object : MessageCountAdapter() { override fun messagesAdded(e: MessageCountEvent) = look(); override fun messagesRemoved(e: MessageCountEvent) = look() })
                         f.addMessageChangedListener(MessageChangedListener { look() }); look(); pause = 15_000L
                         while (!over && f.isOpen) f.idle(true)

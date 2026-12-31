@@ -34,7 +34,9 @@ enum class Role { INBOX, DRAFTS, SENT, OUT, ARCHIVE, JUNK, TRASH, ANY }
 class Shelf(val path: String, val name: String, val role: Role, val opens: Boolean, val mark: Char)
 
 /** The way to one mailbox: brings letters, files them, sends them. One thread at a time. */
-class Wire(private val user: String, private val secret: String, private val incoming: Place, private val outgoing: Place, private val patient: Boolean = false) : AutoCloseable {
+class Wire(private val user: String, private val secret: String, private val incoming: Place, private val outgoing: Place, private val patient: Boolean = false,
+    /** Where there is no password but a key that runs out: gives a new one for the one refused. */
+    private val renew: ((String?) -> String)? = null) : AutoCloseable {
     /** The name on the certificate must be the one asked for: the mail library alone would not look. */
     private class Sure(private val by: SSLSocketFactory) : SSLSocketFactory() {
         private fun java.net.Socket.sure() = apply { (this as SSLSocket).sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" } }
@@ -58,11 +60,17 @@ class Wire(private val user: String, private val secret: String, private val inc
         }
         set("imap", incoming); set("smtp", outgoing)
         put("mail.imap.connectionpoolsize", "1"); put("mail.imap.fetchsize", "262144"); put("mail.imap.partialfetch", "true"); put("mail.imap.peek", "true"); put("mail.imap.statuscachetimeout", "0")
+        if (renew != null) { put("mail.imap.auth.mechanisms", "XOAUTH2"); put("mail.smtp.auth.mechanisms", "XOAUTH2") }
         put("mail.smtp.auth", "true"); put("mail.smtp.localhost", "localhost"); put("mail.mime.address.strict", "false"); put("mail.mime.decodetext.strict", "false")
     })
     private var store: IMAPStore? = null
     private var open: IMAPFolder? = null
-    private fun store(): IMAPStore { store?.let { if (it.isConnected) return it; close() }; return (session.getStore("imap") as IMAPStore).also { it.connect(incoming.host, incoming.port, user, secret); store = it } }
+    private fun store(): IMAPStore { store?.let { if (it.isConnected) return it; close() }; return signed { k -> (session.getStore("imap") as IMAPStore).also { it.connect(incoming.host, incoming.port, user, k) } }.also { store = it } }
+    private var key: String? = null
+    private fun <T> signed(run: (String) -> T): T {
+        val r = renew ?: return run(secret); val k = key ?: r(null).also { key = it }
+        return try { run(k) } catch (e: AuthenticationFailedException) { run(r(k).also { key = it }) }
+    }
 
     /** The folder [path], open; it stays so for the next to ask. */
     fun folder(path: String): IMAPFolder {
@@ -113,7 +121,7 @@ class Wire(private val user: String, private val secret: String, private val inc
     }
 
     fun check() { store(); post().close() }
-    private fun post() = session.getTransport("smtp").also { it.connect(outgoing.host, outgoing.port, user, secret) }
+    private fun post() = signed { k -> session.getTransport("smtp").also { it.connect(outgoing.host, outgoing.port, user, k) } }
     fun send(m: MimeMessage) {
         val all: Array<Address> = m.allRecipients; val hidden = m.getHeader("Bcc")
         // Those hidden stay hidden.
@@ -121,6 +129,9 @@ class Wire(private val user: String, private val secret: String, private val inc
     }
 
     companion object {
+        fun to(c: android.content.Context, user: String, secret: String, incoming: Place, outgoing: Place, patient: Boolean = false) =
+            if (secret == Google.SIGN) c.applicationContext.let { a -> Wire(user, "", incoming, outgoing, patient) { old -> Google.key(a, user, old) } } else Wire(user, secret, incoming, outgoing, patient)
+
         /** The server will not have this letter, now or later. A 4xx answer only means: not just now. */
         fun never(e: Throwable): Boolean {
             val all = ArrayList<Throwable>(); var x: Throwable? = e

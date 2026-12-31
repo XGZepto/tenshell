@@ -13,10 +13,10 @@ import android.content.Intent
 import android.content.SyncResult
 import android.os.Bundle
 
-/** A made-up account that keeps contacts: am broadcast -n dev.tester/.Signed -a on | off */
+/** A made-up account that keeps contacts, of the one kind besides Google that this phone takes as the default for new ones: am broadcast -n dev.tester/.Signed -a on | off */
 class Signed : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        val m = AccountManager.get(c); val a = Account("me@made.test", "dev.tester")
+        val m = AccountManager.get(c); val a = Account("me@made.test", "at.bitfire.davdroid.address_book")
         if (i.action == "on") m.addAccountExplicitly(a, null, null) else m.removeAccountExplicitly(a)
     }
 }

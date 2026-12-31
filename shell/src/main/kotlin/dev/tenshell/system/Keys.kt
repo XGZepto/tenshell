@@ -85,5 +85,5 @@ class Keys : AccessibilityService() {
     companion object {
         private val LOUD = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
         private val LEAVE = setOf(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_ENDCALL, KeyEvent.KEYCODE_CALL, KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_APP_SWITCH)
-        const val LOCK = "dev.tenshell.LOCK"; const val PAD = "dev.tenshell.PAD"; const val BAND = "dev.tenshell.BAND"; const val BAND_UP = "dev.tenshell.BAND_UP" }
+        const val LOCK = "dev.tenshell.LOCK"; const val PAD = "dev.tenshell.PAD"; const val BAND = "dev.tenshell.BAND"; const val BAND_UP = "dev.tenshell.BAND_UP"; const val END = "dev.tenshell.END" }
 }
