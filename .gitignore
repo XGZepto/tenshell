@@ -4,4 +4,4 @@
 build/
 .kotlin/
 *.jks
-/originals/
+__pycache__/

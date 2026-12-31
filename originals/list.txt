@@ -1,0 +1,324 @@
+# What the importer takes, and where BlackBerry 10 keeps it: apps/ID/... in the apps, usr/... in the system.
+# icon: name, path, white or colour, then the size and middle of our own icon in its square.
+# mark: name, path; taken as it is. app: the Android app that wears it, path.
+icon	gear	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_settings.png	white	0.818359	0.500000	0.500000
+icon	gear-six	apps/sys.settings/native/assets/12ppd/images/support/ic_settings.png	white	0.875000	0.500000	0.500000
+icon	cell-signal-high	usr/hmi/sys.navigator/assets/as_1440x1440/images/indicator_signal_4.png	white	0.562500	0.390625	0.531250
+icon	cell-signal-full	usr/hmi/sys.navigator/assets/as_1440x1440/images/indicator_signal_5.png	white	0.718750	0.468750	0.453125
+icon	cell-signal-medium	usr/hmi/sys.navigator/assets/as_1440x1440/images/indicator_signal_3.png	white	0.406250	0.312500	0.609375
+icon	cell-signal-low	usr/hmi/sys.navigator/assets/as_1440x1440/images/indicator_signal_1.png	white	0.250000	0.234375	0.687500
+icon	wifi	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_wifi.png	white	0.875000	0.500000	0.515625
+icon	wifi-high	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_wifi.png	white	0.875000	0.500000	0.515625
+icon	flashlight	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_flashlight.png	white	0.875000	0.500000	0.500000
+icon	bell	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_notifications.png	white	0.812500	0.500000	0.500000
+icon	bell-slash	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_notifications_active_white.png	white	0.812500	0.490234	0.500000
+icon	bluetooth	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_bluetooth.png	white	0.812500	0.500000	0.500000
+icon	battery-low	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_powersave.png	white	0.968750	0.515625	0.500000
+icon	leaf	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_powersave.png	white	0.750326	0.500163	0.499837
+icon	airplane-tilt	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_airplane.png	white	0.781250	0.484375	0.515625
+icon	broadcast	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_mobilehotspot.png	white	0.937500	0.500000	0.500000
+icon	map-pin	apps/sys.settings/native/assets/12ppd/images/location/ic_location.png	white	0.875000	0.500000	0.500000
+icon	moon	apps/sys.weather/native/assets/images/WeatherIcons/33.png	white	0.796875	0.522949	0.476562
+icon	device-rotate	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_rotationlock.png	white	0.937500	0.500000	0.500000
+icon	sun	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_brightness.png	white	0.937500	0.500000	0.500000
+icon	cursor	apps/sys.settings/native/assets/12ppd/images/wifi/ic_mouse.png	white	0.750000	0.500000	0.500000
+icon	arrows-clockwise	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_progress_icon.png	white	0.750000	0.500000	0.500000
+icon	camera	apps/sys.settings/native/assets/12ppd/images/wifi/ic_camera.png	white	0.812500	0.500000	0.484375
+icon	alarm	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_alarm.png	white	0.875000	0.500000	0.500000
+icon	note-pencil	apps/sys.pim.messages/native/assets/12ppd/images/ic_compose.png	white	0.781250	0.515625	0.484375
+icon	calendar-blank	apps/sys.settings/native/assets/images/search/ic_sb_calendar.png	white	0.812500	0.500000	0.468750
+icon	calendar	apps/sys.settings/native/assets/images/search/ic_sb_calendar.png	white	0.812500	0.500000	0.468750
+icon	speaker-high	apps/sys.phone/native/assets/12ppd/images/phone/ic_speaker.png	white	0.906250	0.515625	0.500000
+icon	speaker-x	usr/hmi/sys.dialogservice/native/assets/images/volume/mute.png	white	0.906250	0.515625	0.500000
+icon	power	usr/hmi/sys.navigator/assets/as_1440x1440/images/ic_shutdown.png	white	0.750000	0.500000	0.515625
+icon	rotate-ccw	usr/hmi/sys.navigator/assets/as_default/images/shutdown_button_restart.png	white	0.812500	0.468750	0.500000
+icon	lock	usr/hmi/sys.navigator/assets/as_1440x1440/images/ic_lock.png	white	0.843750	0.500000	0.453125
+icon	headphones	apps/sys.settings/native/assets/12ppd/images/wifi/ic_headphones.png	white	0.812500	0.500000	0.453125
+icon	usb	apps/sys.pictures/native/assets/12ppd/imports/mm/extension/internal/images/core/ic_usb.png	white	1.000000	0.500000	0.500000
+icon	hard-drive	apps/sys.pictures/native/assets/12ppd/images/common/ic_sd_card.png	white	0.750000	0.500000	0.500000
+icon	envelope	apps/sys.pim.messages/native/assets/images/envelope.png	white	0.812500	0.500000	0.500000
+icon	envelope-simple	apps/sys.pim.messages/native/assets/images/envelope.png	white	0.812500	0.500000	0.500000
+icon	envelope-open	apps/sys.pim.messages/native/assets/images/message_list/ca_email_read.png	white	0.812500	0.500000	0.468750
+icon	envelope-simple-open	apps/sys.pim.messages/native/assets/12ppd/images/ic_mark_opened.png	white	0.812500	0.500000	0.468750
+icon	chat-text	apps/sys.pim.messages/native/assets/12ppd/images/ic_textmessage.png	white	0.812500	0.500000	0.562500
+icon	message-circle	apps/sys.pim.messages/native/assets/12ppd/images/ic_textmessage.png	white	0.812500	0.500000	0.500000
+icon	chat-circle	apps/sys.pim.messages/native/assets/12ppd/images/ic_textmessage.png	white	0.812500	0.500000	0.500000
+icon	phone	apps/sys.phone/native/assets/12ppd/images/ic_phone.png	white	0.781250	0.515625	0.484375
+icon	phone-x	apps/sys.pim.messages/native/assets/12ppd/images/message_list/ca_phone_missed.png	colour	0.781250	0.484375	0.515625
+icon	phone-incoming	apps/sys.pim.messages/native/assets/12ppd/images/message_list/ca_phone_incoming.png	colour	0.781250	0.484375	0.515625
+icon	phone-outgoing	apps/sys.pim.messages/native/assets/12ppd/images/message_list/ca_phone_outgoing.png	colour	0.781250	0.484375	0.515625
+icon	paperclip	apps/sys.pim.messages/native/assets/12ppd/images/ic_attach.png	white	0.812500	0.484375	0.500000
+icon	trash	apps/sys.pim.messages/native/assets/12ppd/images/ic_delete.png	white	0.812500	0.500000	0.468750
+icon	x	apps/sys.camera/native/assets/12ppd/images/on_screen_buttons/ic_suggestion_cancel.png	white	0.625000	0.500000	0.500000
+icon	x-circle	apps/sys.browser/native/chrome/assets/dark/design-units-12/core_textinput_icon_delete_d.png	white	0.812500	0.500000	0.500000
+icon	check	apps/sys.pim.messages/native/assets/12ppd/images/ic_done.png	white	0.781250	0.515625	0.531250
+icon	check-square	apps/sys.pim.messages/native/assets/12ppd/images/message_list/ic_accept.png	white	0.750000	0.500000	0.500000
+icon	arrow-counter-clockwise	apps/sys.dxtg.launcher/native/assets/12ppd/common/images/cc_undo_inactive.png	white	0.812500	0.468750	0.500000
+icon	arrow-bend-up-left	apps/sys.pim.messages/native/assets/12ppd/images/ic_reply.png	white	0.812500	0.500000	0.500000
+icon	tray	apps/sys.pim.messages/native/assets/12ppd/images/ic_hub.png	white	0.750000	0.500000	0.500000
+icon	inbox	apps/sys.pim.messages/native/assets/12ppd/images/ic_hub.png	white	0.750000	0.500000	0.500000
+icon	list-checks	apps/sys.pim.messages/native/assets/12ppd/images/message_list/ic_triage_dk.png	white	0.750000	0.500000	0.500000
+icon	sliders-horizontal	apps/sys.pim.messages/native/assets/chat/images/ic_advanced.png	white	0.750000	0.500000	0.500000
+icon	user	apps/sys.pim.messages/native/assets/12ppd/images/ic_contact.png	white	0.812500	0.500000	0.484863
+icon	address-book	apps/sys.phone/native/assets/images/action_overflowlist.png	white	0.812500	0.484375	0.500000
+icon	list-magnifying-glass	apps/sys.pim.messages/native/assets/12ppd/images/ic_search.png	white	0.812500	0.531250	0.500000
+icon	magnifying-glass	apps/sys.pim.messages/native/assets/12ppd/images/ic_search.png	white	0.813477	0.499512	0.499512
+icon	search	apps/sys.pim.messages/native/assets/12ppd/images/ic_search.png	white	0.813477	0.499512	0.499512
+icon	clock-counter-clockwise	apps/sys.settings/native/assets/12ppd/images/support/ic_history.png	white	0.781250	0.484375	0.500000
+icon	clock	apps/sys.clock/native/assets/images/Clock_ActionBarIcons_Clock.png	white	0.812500	0.500000	0.500000
+icon	star	apps/sys.settings/native/assets/12ppd/images/support/ic_favorite.png	white	0.875000	0.500000	0.484375
+icon	paper-plane-tilt	apps/sys.pim.email.card/native/assets/12ppd/images/ic_send.png	white	0.875000	0.468750	0.531250
+icon	archive	usr/share/icons/bb_action_archive.png	white	0.875000	0.500000	0.500000
+icon	warning-octagon	usr/share/icons/bb_action_markspam.png	white	0.812500	0.500000	0.500000
+icon	folder	apps/sys.pim.messages/native/assets/12ppd/images/ic_folder.png	white	0.812500	0.500000	0.500000
+icon	folder-simple	apps/sys.pim.messages/native/assets/12ppd/images/ic_folder.png	white	0.812500	0.500000	0.515625
+icon	push-pin-simple	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutPin.png	white	0.843750	0.500000	0.546875
+icon	info	apps/sys.settings/native/assets/12ppd/images/support/ic_info.png	white	0.812500	0.500000	0.500000
+icon	warning	apps/sys.camera/native/assets/10ppd/images/toasts/ic_toast_warning_general.png	white	0.875000	0.500000	0.484375
+icon	house	apps/sys.settings/native/assets/12ppd/images/location/ic_home.png	white	0.781250	0.500000	0.484375
+icon	home	apps/sys.settings/native/assets/12ppd/images/location/ic_home.png	white	0.781250	0.500000	0.484375
+icon	file-text	usr/lib/search/plugins/images/search-docs-bright.png	white	0.812500	0.500000	0.500000
+icon	download-simple	apps/sys.browser/native/chrome/assets/ic_download.png	white	0.750000	0.500000	0.468750
+icon	image	apps/sys.pictures/native/assets/12ppd/images/tabIcons/ic_library.png	white	0.812500	0.500000	0.500000
+icon	music-notes	apps/sys.airtunes/native/assets/12ppd/images/core/ic_allsongs.png	white	0.843750	0.453125	0.484375
+icon	music-note	apps/sys.airtunes/native/assets/12ppd/images/core/ic_allsongs.png	white	0.781250	0.500000	0.515625
+icon	music	apps/sys.airtunes/native/assets/12ppd/images/core/ic_allsongs.png	white	0.781250	0.500000	0.515625
+icon	film-strip	apps/sys.pictures/native/assets/12ppd/images/actions/ic_video.png	white	0.812500	0.500000	0.500000
+icon	microphone	apps/sys.phone/native/assets/12ppd/images/phone/ic_microphone_unmute.png	white	0.906250	0.500000	0.515625
+icon	squares-four	apps/sys.browser/native/chrome/assets/ic_view_grid.png	white	0.687500	0.500000	0.500000
+icon	note	apps/sys.pim.remember/native/assets/12ppd/images/ic_entry.png	white	0.750000	0.500000	0.500000
+icon	skip-back	usr/hmi/sys.dialogservice/native/assets/images/volume/previous.png	white	0.750000	0.500000	0.500000
+icon	skip-forward	usr/hmi/sys.dialogservice/native/assets/images/volume/next.png	white	0.750000	0.500000	0.500000
+icon	play	usr/hmi/sys.dialogservice/native/assets/images/volume/play.png	white	0.812500	0.593750	0.500000
+icon	pause	usr/hmi/sys.dialogservice/native/assets/images/volume/pause.png	white	0.750000	0.500000	0.500000
+icon	plus	apps/sys.settings/native/assets/12ppd/images/support/ic_add.png	white	0.750000	0.500000	0.500000
+icon	plus-circle	usr/hmi/sys.dialogservice/native/assets/images/volume/plus.png	white	0.812500	0.500000	0.500000
+icon	minus-circle	usr/hmi/sys.dialogservice/native/assets/images/volume/minus.png	white	0.812500	0.500000	0.500000
+icon	caret-up	apps/sys.settings/native/assets/12ppd/images/support/cc_up.png	white	0.687500	0.500000	0.468750
+icon	chevron-up	apps/sys.settings/native/assets/12ppd/images/support/cc_up.png	white	0.687500	0.500000	0.468750
+icon	caret-down	apps/sys.settings/native/assets/12ppd/images/support/cc_down.png	white	0.687500	0.500000	0.531250
+icon	chevron-down	apps/sys.settings/native/assets/12ppd/images/support/cc_down.png	white	0.687500	0.500000	0.531250
+icon	caret-left	apps/sys.pim.messages/native/assets/12ppd/images/ic_previous.png	white	0.687500	0.468750	0.500000
+icon	caret-right	apps/sys.pim.messages/native/assets/12ppd/images/ic_next.png	white	0.687500	0.531250	0.500000
+icon	delete	apps/sys.phone/native/assets/12ppd/images/phone/ic_keypad_delete.png	white	0.875000	0.468750	0.500000
+icon	backspace	apps/sys.phone/native/assets/12ppd/images/phone/ic_keypad_delete.png	white	0.875000	0.468750	0.500000
+icon	corner-down-left	apps/sys.search/native/assets/12ppd/images/ic_enter.png	white	0.812500	0.468750	0.500000
+icon	arrow-elbow-down-left	apps/sys.search/native/assets/12ppd/images/ic_enter.png	white	0.812500	0.468750	0.500000
+icon	keyboard	apps/sys.bbm/native/assets/VisualStyle.dark/images/10_3/ConversationPane/QuickShare/ic_keyboard_enabled.png	white	0.875000	0.500000	0.500000
+icon	crosshair	apps/com.tcs.maps/native/assets/images/ic_user_current_location.png	white	0.875000	0.500000	0.500000
+icon	globe	apps/sys.settings/native/assets/images/search/ic_sb_network.png	white	0.812500	0.500000	0.500000
+icon	clipboard-text	apps/sys.pim.remember/native/assets/images/ic_task.png	white	0.843750	0.500000	0.484375
+icon	cloud	apps/sys.weather/native/assets/images/WeatherIcons/7.png	white	0.937500	0.500000	0.500000
+icon	cloud-rain	apps/sys.weather/native/assets/images/WeatherIcons/12.png	white	0.906250	0.500000	0.515625
+icon	cloud-snow	apps/sys.weather/native/assets/images/WeatherIcons/19.png	white	0.906250	0.500000	0.515625
+icon	cloud-lightning	apps/sys.weather/native/assets/images/WeatherIcons/15.png	white	0.906250	0.500000	0.515625
+icon	cloud-fog	apps/sys.weather/native/assets/images/WeatherIcons/8.png	white	0.843750	0.500000	0.515625
+icon	text-t	apps/sys.pim.messages/native/assets/12ppd/images/ic_search_by_subject.png	white	0.625000	0.500000	0.500000
+icon	cable	apps/sys.pictures/native/assets/12ppd/imports/mm/extension/internal/images/core/ic_usb.png	white	0.843750	0.515625	0.484375
+icon	hash	apps/sys.phone/native/assets/12ppd/images/phone/hash.png	white	0.812500	0.500000	0.500488
+icon	lightning	apps/sys.camera/native/assets/12ppd/images/menu/ic_menu_flash_on.png	white	0.937500	0.500000	0.500000
+icon	wind	apps/sys.weather/native/assets/images/WeatherIcons/32.png	white	0.875000	0.500000	0.500000
+icon	lock-open	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_balance.png	white	0.843750	0.500000	0.453125
+icon	brightness	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_brightness.png	white	0.937500	0.500000	0.500000
+icon	file	apps/sys.settings/native/assets/images/search/ic_sb_doctype_generic.png	white	0.812500	0.500000	0.500000
+icon	cloud-sun	apps/sys.weather/native/assets/images/WeatherIcons/3.png	white	0.871094	0.501953	0.485840
+icon	cloud-moon	apps/sys.weather/native/assets/images/WeatherIcons/35.png	white	0.900391	0.518555	0.456543
+app	com.android.calculator2	apps/sys.calculator/native/app_icon_calculator_W.png
+app	org.lineageos.aperture	apps/sys.camera/native/app_icon_camera.png
+app	com.android.deskclock	apps/sys.clock/native/app_icon_clock_W.png
+app	com.google.android.gm	apps/sys.uri.bbhub/uri/images/icon_12.png
+app	com.android.documentsui	apps/sys.perimeterbrowser/native/icon_W.png
+app	org.lineageos.glimpse	apps/sys.pictures/native/icon_12ppd.png
+app	com.google.android.apps.maps	apps/com.tcs.maps/native/icon-1440x1440.png
+app	com.android.messaging	apps/sys.uri.textmessaging/uri/images/icon_12.png
+app	org.lineageos.twelve	apps/sys.airtunes/native/icon_12ppd.png
+app	com.android.dialer	apps/sys.phone/native/app_icon_156x156.png
+app	com.android.settings	apps/sys.settings/native/app_icon_settings.png
+app	org.lineageos.jelly	apps/sys.browser/native/app_icon_browser.png
+app	com.android.vending	apps/sys.appworld/native/storeicon.png
+icon	cell-tower	apps/sys.settings/native/assets/12ppd/images/global_icons/ca_mobile_network.png	white	0.906250	0.500000	0.484375
+icon	bed	usr/hmi/sys.navigator/assets/as_1440x1440/images/qs_button_bedside_mode.png	white	0.937500	0.531250	0.500000
+app	com.android.contacts	apps/sys.pim.contacts/native/contacts_large.png
+app	org.lineageos.etar	apps/sys.pim.calendar/native/icon_12.png
+mark	address-book	apps/sys.pim.contacts/native/assets/images/action_overflowlist.png
+mark	airplane-tilt	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_airplane.png
+mark	alarm	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_alarm.png
+mark	archive	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutMove.png
+mark	arrow-bend-double-up-left	apps/sys.pim.messages/native/assets/images/ic_reply_all.png
+mark	arrow-bend-up-left	apps/sys.pim.messages/native/assets/images/ic_reply.png
+mark	arrow-bend-up-right	apps/sys.pim.messages/native/assets/images/ic_forward.png
+mark	arrow-counter-clockwise	apps/sys.fuse/native/assets/images/action_restart.png
+mark	arrow-down	apps/sys.clock/native/assets/images/ic_to_bottom.png
+mark	arrow-left	apps/sys.pim.messages/native/assets/images/ic_reply.png
+mark	arrow-line-down	apps/sys.clock/native/assets/images/ic_to_bottom.png
+mark	arrow-line-up	apps/sys.clock/native/assets/images/ic_to_top.png
+mark	arrow-right	apps/sys.pim.messages/native/assets/images/ic_forward.png
+mark	arrow-square-out	apps/sys.notification_card/native/assets/ic_open.png
+mark	arrow-up	apps/sys.clock/native/assets/images/ic_to_top.png
+mark	arrows-left-right	apps/sys.phone/native/assets/10ppd/images/phone/ic_transfer_call.png
+mark	arrows-merge	apps/sys.phone/native/assets/10ppd/images/phone/ic_multi_merge.png
+mark	backspace	apps/sys.phone/native/assets/10ppd/images/phone/ic_keypad_delete.png
+mark	battery-charging-vertical	usr/hmi/sys.navigator/assets/as_default/images/indicator_battery_charging.png
+mark	battery-full	usr/hmi/sys.navigator/assets/as_default/images/indicator_battery_empty.png
+mark	battery-vertical-full	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_powersave.png
+mark	bcc-add	apps/sys.pim.email.composer.card/native/assets/images/compose/ic_add_bcc.png
+mark	bcc-remove	apps/sys.pim.email.composer.card/native/assets/images/compose/ic_remove_bcc.png
+mark	bell	apps/sys.pim.calendar/native/assets/calendar/images/actionItems/ic_set_reminder.png
+mark	bell-slash	usr/hmi/sys.dialogservice/native/assets/images/volume/silent.png
+mark	bluetooth	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_bluetooth.png
+mark	bluetooth-connected	usr/hmi/sys.navigator/assets/as_default/images/indicator_bluetooth_active.png
+mark	briefcase	apps/sys.appworld/native/assets/images/action_icons/ic_apps_work.png
+mark	broadcast	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_cellradio.png
+mark	buildings	apps/sys.phone/native/assets/images/phone/ic_work.png
+mark	by-sender	apps/sys.pim.messages/native/assets/images/ic_search_by_sender.png
+mark	cake	apps/com.rim.bb.app.retaildemoshim/native/assets/plugins/libCalendarPlugin/assets/Z30/images/ic_cake.png
+mark	calendar-blank	apps/sys.smarttags/native/assets/images/ic_calendar.png
+mark	calendar-check	apps/sys.pim.calendar/native/assets/calendar/images/actionItems/ic_gotodate.png
+mark	camera	apps/sys.bbm/native/assets/images/ic_camera.png
+mark	cancel	apps/sys.phone/native/assets/images/ic_cancel.png
+mark	caret-down	apps/sys.phone/native/assets/10ppd/images/phone/ic_down_arrow.png
+mark	caret-left	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconToolbarBack.png
+mark	caret-right	apps/sys.pim.messages/native/assets/images/ic_next.png
+mark	cell-signal-full	usr/hmi/sys.navigator/assets/as_default/images/indicator_signal_5.png
+mark	cell-signal-none	usr/hmi/sys.navigator/assets/as_default/images/indicator_signal_0.png
+mark	cell-signal-x	usr/hmi/sys.navigator/assets/as_default/images/indicator_signal_x.png
+mark	cell-tower	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_cellradio.png
+mark	chat-circle-text	apps/sys.phone/native/assets/images/phone/ic_smart_reply_sms.png
+mark	chats	apps/sys.pim.messages/native/assets/images/message_list/ca_sms_group_read.png
+mark	check	apps/sys.bbm/native/assets/images/GroupsGeneral/ic_done.png
+mark	check-square	apps/sys.pim.messages/native/assets/images/message_list/ic_accept.png
+mark	clear	apps/sys.pim.messages/native/assets/images/ic_clear.png
+mark	clipboard-text	apps/sys.phone/native/assets/10ppd/images/phone/ic_paste.png
+mark	clock	apps/sys.pim.messages/native/assets/images/message_list/ca_message_pending.png
+mark	contact-add	apps/sys.pim.messages/native/assets/images/ic_add_to_contacts.png
+mark	contact-new	apps/sys.pim.contacts/native/assets/images/action_addcontact.png
+mark	contact-open	apps/sys.phone/native/assets/images/ic_open_contacts_white.png
+mark	contact-share	apps/sys.pim.contacts/native/assets/images/ic_share_contact.png
+mark	contactless-payment	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_nfc.png
+mark	copy	apps/sys.pim.messages/native/assets/images/ic_copy.png
+mark	device-mobile	apps/sys.phone/native/assets/10ppd/images/phone/ic_bb_generic.png
+mark	device-rotate	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_rotationlock.png
+mark	dots-nine	apps/sys.smarttags/native/assets/10ppd/images/ic_all.png
+mark	dots-three-vertical	apps/sys.phone/native/assets/10ppd/images/icons/ic_menu_osb.png
+mark	download-simple	apps/sys.progressmanager/native/assets/images/ic_download.png
+mark	envelope	apps/sys.phone/native/assets/images/ic_email_white.png
+mark	envelope-open	apps/sys.pim.messages/native/assets/images/ic_mark_opened.png
+mark	envelope-simple	apps/sys.pim.messages/native/assets/images/ic_mark_unopened.png
+mark	event-add	apps/sys.pim.messages/native/assets/images/ic_add_event.png
+mark	eye	apps/sys.bbm/native/assets/images/ic_hide_unhide.png
+mark	eye-slash	apps/sys.dxtg.launcher/native/assets/10ppd/common/images/ic_hide.png
+mark	favourite-add	apps/sys.pim.contacts/native/assets/images/ic_add_to_favorites.png
+mark	favourite-remove	apps/sys.pim.contacts/native/assets/images/ic_remove_favorite.png
+mark	file	apps/sys.bbm/native/assets/images/ic_view_post.png
+mark	file-pdf	apps/sys.btviewer/native/assets/images/icons/ic_doctype_pdf.png
+mark	file-text	apps/sys.btviewer/native/assets/images/icons/ic_doctype_generic.png
+mark	film-strip	apps/sys.settings/native/assets/images/search/ic_sb_video.png
+mark	flag	apps/sys.pim.messages/native/assets/images/ic_flag.png
+mark	flag-off	apps/sys.pim.messages/native/assets/images/ic_flag_clear.png
+mark	flashlight	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_flashlight.png
+mark	floppy-disk	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutSave.png
+mark	folder	apps/sys.pim.messages/native/assets/images/ic_folder.png
+mark	gear	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_settings.png
+mark	globe	apps/sys.settings/native/assets/images/search/ic_sb_network.png
+mark	headset	apps/sys.smarttags/native/assets/images/BTicons/ic_headset.png
+mark	house	apps/sys.phone/native/assets/images/phone/ic_home.png
+mark	identification-card	apps/sys.rim.bb.app.passwordkeeper/native/assets/10ppd/images/ic_name.png
+mark	image	apps/sys.smarttags/native/assets/images/ic_pictures.png
+mark	images	apps/sys.filepicker/native/assets/images/Picker/ic_library_picture.png
+mark	importance	apps/sys.pim.email.composer.card/native/assets/images/compose/ic_importance.png
+mark	info	apps/sys.bbm/native/assets/images/ic_info.png
+mark	keyboard	apps/sys.smarttags/native/assets/images/BTicons/ic_show_vkb.png
+mark	lightbulb	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_flashlight.png
+mark	lightning	apps/sys.camera/native/assets/10ppd/images/menu/ic_menu_flash_on.png
+mark	link	apps/sys.phone/native/assets/images/ic_link.png
+mark	link-add	apps/sys.pim.contacts/native/assets/images/ic_link_add.png
+mark	list	apps/sys.settings/native/assets/10ppd/images/support/ic_menu.png
+mark	list-checks	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutSelect.png
+mark	lock	usr/hmi/sys.navigator/assets/as_default/images/shutdown_button_lock.png
+mark	lock-open	apps/sys.settings/native/assets/10ppd/images/quicksettings/ic_qs_balance.png
+mark	magnifying-glass	apps/sys.pim.messages/native/assets/images/ic_search.png
+mark	mail-accounts	apps/sys.pim.messages/native/assets/images/ic_add_account.png
+mark	map-pin	apps/com.tcs.maps/native/assets/images/ic_poi.png
+mark	microphone	apps/sys.search/native/assets/images/ic_microphone.png
+mark	microphone-slash	apps/sys.phone/native/assets/10ppd/images/phone/ic_microphone_mute.png
+mark	moon	apps/sys.camera/native/assets/10ppd/images/menu/ic_menu_scene_night.png
+mark	music-note	apps/sys.settings/native/assets/images/search/ic_sb_music.png
+mark	navigation-arrow	apps/com.tcs.maps/native/assets/images/Map/ic_go.png
+mark	next	apps/sys.pim.messages/native/assets/images/ic_next.png
+mark	note	apps/sys.phone/native/assets/10ppd/images/phone/ic_paste.png
+mark	note-pencil	apps/sys.pim.messages/native/assets/images/ic_compose.png
+mark	paper-plane-right	apps/sys.pim.email.card/native/assets/images/ic_send.png
+mark	paper-plane-tilt	apps/sys.pim.email.card/native/assets/images/ic_send.png
+mark	paperclip	apps/sys.pim.messages/native/assets/images/ic_attach.png
+mark	pause	usr/hmi/sys.dialogservice/native/assets/images/volume/pause.png
+mark	pencil-simple	apps/sys.pim.messages/native/assets/images/ic_edit.png
+mark	phone	apps/sys.btviewer/native/assets/images/icons/ic_phone.png
+mark	phone-call	apps/sys.phone/native/assets/10ppd/images/phone/ic_call.png
+mark	phone-disconnect	apps/sys.phone/native/assets/10ppd/images/phone/ic_end_call.png
+mark	phone-incoming	apps/sys.phone/native/assets/images/ca_phone_incoming.png
+mark	phone-outgoing	apps/sys.phone/native/assets/images/ca_phone_outgoing.png
+mark	phone-pause	apps/sys.phone/native/assets/images/phone/ic_hold_current_call.png
+mark	phone-plus	apps/sys.phone/native/assets/10ppd/images/phone/ic_add_call.png
+mark	phone-x	apps/sys.phone/native/assets/10ppd/images/phone/ic_end_call.png
+mark	picture-add	apps/sys.pim.contacts/native/assets/images/ic_add_image.png
+mark	picture-remove	apps/sys.pim.contacts/native/assets/images/ic_remove_image.png
+mark	play	usr/hmi/sys.dialogservice/native/assets/images/volume/play.png
+mark	plus	apps/sys.bbm/native/assets/images/ic_add.png
+mark	power	usr/hmi/sys.navigator/assets/as_default/images/ic_shutdown.png
+mark	previous	apps/sys.pim.messages/native/assets/images/ic_previous.png
+mark	prior-delete	apps/sys.pim.messages/native/assets/images/ic_delete_prior.png
+mark	prior-read	apps/sys.pim.messages/native/assets/images/ic_mark_prior_opened.png
+mark	prior-unread	apps/sys.pim.messages/native/assets/images/ic_mark_prior_unopened.png
+mark	prohibit	usr/hmi/sys.navigator/assets/as_default/images/shutdown_button_cancel.png
+mark	push-pin	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutPin.png
+mark	rank-down	apps/sys.pim.messages/native/assets/images/ic_deprioritize.png
+mark	rank-up	apps/sys.pim.messages/native/assets/images/ic_prioritize.png
+mark	refresh	apps/sys.pim.messages/native/assets/images/ic_refresh.png
+mark	resend	apps/sys.pim.messages/native/assets/images/ic_resend.png
+mark	save	apps/sys.pim.email.composer.card/native/assets/images/ic_save.png
+mark	scissors	apps/sys.phone/native/assets/10ppd/images/phone/ic_cut.png
+mark	selection-all	apps/sys.pim.contacts/native/assets/images/action_select_all.png
+mark	selection-plus	apps/sys.pim.attachments.card/native/assets/images/Crosscut/IconCrosscutRename.png
+mark	settings	apps/sys.pim.messages/native/assets/images/ic_settings.png
+mark	share-network	apps/sys.pim.messages/native/assets/images/ic_share.png
+mark	sign-out	apps/sys.cfs.box/native/assets/images/ic_sign_out.png
+mark	skip-back	usr/hmi/sys.dialogservice/native/assets/images/volume/previous.png
+mark	skip-forward	usr/hmi/sys.dialogservice/native/assets/images/volume/next.png
+mark	speaker-high	usr/hmi/sys.dialogservice/native/assets/images/volume/volume.png
+mark	speaker-none	apps/sys.clock/native/assets/images/volume_off.png
+mark	speaker-slash	usr/hmi/sys.dialogservice/native/assets/images/volume/mute.png
+mark	star	apps/sys.phone/native/assets/images/phone/ic_favorite.png
+mark	stop	apps/sys.clock/native/assets/images/ic_stop.png
+mark	sun	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_brightness.png
+mark	swap	apps/sys.phone/native/assets/images/phone/ic_swap_call.png
+mark	tag	apps/sys.pim.remember/native/assets/10ppd/images/ic_tag.png
+mark	text-aa	apps/sys.pim.email.card/native/assets/images/compose/ic_format_plain.png
+mark	textbox	apps/com.tcs.maps/native/assets/places_images/ic_add_field.png
+mark	timer	apps/sys.dxtg.launcher/native/assets/10ppd/sstg/images/ic_reset_timer.png
+mark	trash	apps/sys.pim.messages/native/assets/images/ic_delete.png
+mark	tray	apps/sys.pim.messages/native/assets/images/ic_hub.png
+mark	user	apps/sys.pim.messages/native/assets/images/ic_contact.png
+mark	user-plus	apps/sys.pim.messages/native/assets/images/message_list/ic_add_contacts.png
+mark	users	apps/sys.phone/native/assets/images/ic_groups_white.png
+mark	users-three	apps/sys.pim.contacts/native/assets/images/ic_add_group.png
+mark	voicemail	apps/sys.btviewer/native/assets/images/icons/ic_voicemail.png
+mark	voicemail-add	apps/sys.phone/native/assets/images/phone/ic_add_voicemail.png
+mark	warning-circle	apps/sys.pim.calendar/native/assets/calendar/images/shared/ic_hub_account-error.png
+mark	wifi-high	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_wifi.png
+mark	x	apps/sys.bbm/native/assets/images/GroupsGeneral/ic_remove.png
+mark	qs-settings	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_settings.png
+mark	qs-mobile	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_cellradio.png
+mark	qs-wifi	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_wifi.png
+mark	qs-flashlight	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_flashlight.png
+mark	qs-alarm	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_alarm.png
+mark	qs-notifications	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_notifications.png
+mark	qs-bluetooth	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_bluetooth.png
+mark	qs-saving	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_powersave.png
+mark	qs-monitor	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_device_monitor.png
+mark	qs-brightness	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_brightness.png
+mark	qs-airplane	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_airplane.png
+mark	qs-nfc	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_nfc.png
+mark	qs-hotspot	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_mobilehotspot.png
+mark	qs-location	usr/hmi/sys.navigator/assets/as_720x720/images/qs_button_location_services.png
+mark	restore	apps/sys.settings/native/assets/12ppd/images/support/ic_set_as_default.png
+mark	rearrange	apps/sys.settings/native/assets/12ppd/images/support/ic_reorder.png

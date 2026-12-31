@@ -3,7 +3,7 @@
 A BlackBerry 10 style shell for the Zinwa Q25 on LineageOS 24 (Android 17): the lock screen, home with Active
 Frames, the Hub, Peek, quick settings, the status bar, the keyboard, and Phone, Messages, Contacts and Email.
 
-It is written from scratch in Kotlin. **There are no BlackBerry files in this repository.** It comes with free
+It is written from scratch in Kotlin, after how BlackBerry 10 looks and moves. **There are no BlackBerry files in this repository.** It comes with free
 icons and type, and works without anything from BlackBerry. If you have your own copy of the BlackBerry 10
 software, a script can put its icons, typeface and wallpapers on your phone; see [Original assets](#original-assets).
 
@@ -23,13 +23,11 @@ you are ready to set up again.
 
 ## Build and install
 
-The shell is compiled against the phone's own framework, which is not in the repository. Take it from your phone
-and turn it into a jar with [dex2jar](https://github.com/pxb1988/dex2jar):
+The shell is compiled against the phone's own framework, which is not in the repository. With the phone plugged in,
+this takes it from there; it needs [dex2jar](https://github.com/pxb1988/dex2jar/releases) 2.4, unpacked:
 
 ```sh
-mkdir -p stubs
-adb pull /system/framework/framework.jar /tmp/framework-dex.jar
-d2j-dex2jar.sh -f -o stubs/framework.jar /tmp/framework-dex.jar
+ADB=$(command -v adb) sh tools/stubs.sh ~/Downloads/dex-tools-v2.4
 ```
 
 Then:
@@ -74,4 +72,4 @@ On the PIN page the letter keys type the figures printed on them.
 ## Licences of what is included
 
 Source Sans 3 (SIL Open Font License 1.1), Phosphor Icons (MIT), Android Mail (EPL 2.0). The word lists are described
-in [NOTICE](shell/src/main/assets/words/NOTICE).
+in [NOTICE](shell/src/main/assets/words/NOTICE), and the texts are in [licenses](licenses).

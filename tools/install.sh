@@ -4,7 +4,7 @@
 #   install.sh quick    only the app: replaces it and restarts it, no reboot
 #   install.sh undo     Android's own home back
 set -eu
-A=${ADB:-$HOME/lineageos-q25/platform-tools/adb}; here=$(cd "$(dirname "$0")/.." && pwd)
+A=${ADB:-$HOME/lineageos-q25/platform-tools/adb}; [ -x "$A" ] || A=$(command -v adb); here=$(cd "$(dirname "$0")/.." && pwd)
 apk=$here/shell/build/outputs/apk/release/shell-release.apk
 rro=$here/recents/build/outputs/apk/release/recents-release.apk
 bar=$here/bar/build/outputs/apk/release/bar-release.apk
