@@ -60,6 +60,10 @@ See [originals/README.md](originals/README.md).
 | Sym | Signs; again for the second page, then four pages of emoji. The letter on each cell types it |
 | A letter, held | Its capital, then its accents |
 
+Hold an icon on home to move the icons about: carry it where it should go, to another page by its edge. The bin deletes
+the app, the "i" on the one you held opens its App Info. By the trackpad: hold the click, move, click to put it down;
+the BlackBerry key has the menu.
+
 On the PIN page the letter keys type the figures printed on them.
 
 ## Known limits

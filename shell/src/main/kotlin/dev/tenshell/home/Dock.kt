@@ -34,8 +34,8 @@ class Dock {
         paint.style = Paint.Style.FILL; paint.color = color; paint.alpha = (alpha * 255).toInt(); c.drawPath(p, paint); c.restore()
     }
 
-    /** True while a mark still turns. */
-    fun draw(c: Canvas, pages: Int, page: Int, news: Boolean, shown: Float, lit: Boolean): Boolean {
+    /** True while a mark still turns. [bare]: only the pages of apps, while icons are moved about. */
+    fun draw(c: Canvas, pages: Int, page: Int, news: Boolean, shown: Float, lit: Boolean, bare: Boolean = false): Boolean {
         val now = SystemClock.uptimeMillis()
         if (turned.size != pages) { turned = LongArray(pages); front = page }
         if (front != page) { for (i in intArrayOf(front, page)) if (i in 0 until pages) turned[i] = now; front = page }
@@ -49,10 +49,11 @@ class Dock {
         if (news) Look.spark(c, 97f, Y - 27f, 12f)
         if (shown <= 0f) return false
         var turning = false
-        for (i in 0 until pages) {
+        val skip = if (bare) 2 else 0
+        for (i in skip until pages) {
             val t = ((now - turned[i]) / 200f).coerceIn(0f, 1f); if (t < 1f) turning = true
             val e = (1 - cos(t * PI.toFloat())) / 2; val out = if (i == page) e else 1 - e
-            val x = 360f + (i - (pages - 1) / 2f) * 60f
+            val x = 360f + (i - skip - (pages - skip - 1) / 2f) * 60f
             if (lit && entered && i == page) { paint.style = Paint.Style.FILL; paint.color = FOCUS; c.drawCircle(x, Y, 27f, paint) }
             if (i < 2) {
                 val p = if (i == 0) MAIL else HOUSE; val w = if (i == 0) 16f else 14f; val h = if (i == 0) 12f else 14f; val k = 1 + .57f * out

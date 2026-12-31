@@ -8,6 +8,7 @@ import android.animation.ValueAnimator
 import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
 import android.graphics.Bitmap
@@ -25,12 +26,16 @@ import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.text.format.DateFormat
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.VelocityTracker
 import android.view.View
 import android.view.animation.PathInterpolator
 import android.window.SplashScreen
+import dev.tenshell.kit.Act
+import dev.tenshell.kit.Glide
+import dev.tenshell.kit.Held
 import dev.tenshell.system.AppLift
 import dev.tenshell.system.Drawn
 import dev.tenshell.system.Swipe
@@ -47,6 +52,7 @@ import kotlin.math.roundToInt
  */
 class HomeView(context: Context) : View(context) {
     private inner class App(val info: LauncherActivityInfo, val icon: Bitmap, val name: String) {
+        val key = info.componentName.flattenToShortString()
         /** Its name under the icon, over two lines if it needs them. */
         val lines by lazy {
             val n = label.breakText(name, true, 130f, null); val cut = if (n >= name.length) -1 else name.lastIndexOf(' ', n)
@@ -78,11 +84,14 @@ class HomeView(context: Context) : View(context) {
 
     // ---- what is on it
 
+    private val kept get() = context.getSharedPreferences("home", 0)
+
     fun loadApps() = AppLift.work.execute {
         val list = context.getSystemService(LauncherApps::class.java).getActivityList(null, Process.myUserHandle())
             .filter { !Own.hidden(context, it.componentName.packageName) }
-            .map { App(it, bitmap(it), it.label.toString()) }.sortedBy { it.name.lowercase() }
-        post { apps = list; frames.forEach(::dressed); invalidate() }
+            .map { App(it, bitmap(it), it.label.toString()) }
+        val placed = Places.sorted(list, (kept.getString("order", null) ?: "").lines(), { it.key }, { it.name })
+        post { settle(placed); frames.forEach(::dressed); invalidate() }
     }
 
     private fun bitmap(info: LauncherActivityInfo): Bitmap {
@@ -154,7 +163,7 @@ class HomeView(context: Context) : View(context) {
     private var grow: ValueAnimator? = null
     private var liftFrom = 0f
 
-    fun liftStart() { settle?.cancel(); grow?.cancel(); held = true; dragging = false; drop(); on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
+    fun liftStart() { endEdit(); settle?.cancel(); grow?.cancel(); held = true; dragging = false; drop(); on = On.NONE; liftFrom = pane.roundToInt().toFloat(); if (!atHub) dock(1f, 200) }
 
     fun held(up: Float, right: Float) {
         if (liftFrom < 0f) { pane = -1f + 122f / 720f * up; HomeActivity.hub?.shade(true) } else { small = up; if (right > 0f || side > 0f) side = if (right > 0f) right else -1f }
@@ -246,8 +255,8 @@ class HomeView(context: Context) : View(context) {
     private var hubAsked = -5000L
     /** To the Hub from wherever one is: home itself, or an app that is about to be left or just was. */
     fun hubFrom(front: Boolean) { if (front || SystemClock.uptimeMillis() - landedAt < 600) { hubNext = false; if (!atHub) toHubNow() } else { hubNext = true; postDelayed({ if (hubAsked >= 0) { hubNext = false; if (!atHub) toHubNow() } }, 500) } }
-    fun toHubNow() { slide(-1f) }
-    fun showHub() { pane = -1f; place() }
+    fun toHubNow() { endEdit(); slide(-1f) }
+    fun showHub() { endEdit(); pane = -1f; place() }
 
     /** The Hub's own drag, pulling home back in from the right. */
     fun pull(dx: Float) { settle?.cancel(); pane = (-1f - dx / W).coerceIn(-1f, 0f); place() }
@@ -265,11 +274,13 @@ class HomeView(context: Context) : View(context) {
 
     val atHub get() = pane < -.5f
     /** The End key, on home already: from the Hub or an app page to the frames, lit. */
-    fun goHome() { if (pane != 0f) { light(); slide(0f) } }
+    fun goHome() { if (editing) { endEdit(); return }; if (pane != 0f) { light(); slide(0f) } }
 
     /** Back: the page before; on the frames it closes the lit app. */
     fun back() {
         when {
+            inHand -> { inHand = false; invalidate() }
+            editing -> endEdit()
             on == On.DOCK && foot.entered -> { foot.entered = false; invalidate() }
             pane < 0f -> { light(); slide(0f) }
             pane.roundToInt() > 1 -> slide(pane.roundToInt() - 1f)
@@ -322,6 +333,174 @@ class HomeView(context: Context) : View(context) {
     /** No app open: the day. */
     private val today = Look.text(86f, Look.regular, 0x59FFFFFF, Paint.Align.CENTER)
 
+    // ---- the icons moved about: BB10's, but for the "i", which is ours
+
+    var editing = false; private set
+    private var editAt = 0L; private var touchedAt = 0L
+    private val calm = Glide { invalidate() }            // what is left of the pulse once it is over
+    private var chosen: App? = null                      // the one last held: it has the "i"
+    private var inHand = false                           // ... by the trackpad: the arrows move it
+    private var carried: App? = null
+    private var cx = 0f; private var cy = 0f; private var gripX = 0f; private var gripY = 0f; private var fingerX = 0f
+    private var took = false                             // it has left its place
+    private var gap: Places.Gap? = null
+    private val grown = Glide { invalidate() }
+    private var stood = mapOf<String, FloatArray>(); private var movedAt = 0L; private var put: App? = null
+    /** Said when an app would not go; what the BlackBerry key brings. */
+    var ask: (String, String, Array<Act>) -> Unit = { _, _, _ -> }
+    var menu: (Held) -> Unit = {}
+
+    private val page get() = (if (settle?.isRunning == true) aim else pane).roundToInt()
+    private fun drawnIn() = if (editing) Places.pulse(SystemClock.uptimeMillis() - editAt) else calm.at
+
+    private fun edit() {
+        touchedAt = SystemClock.uptimeMillis()
+        if (editing) return
+        editing = true; editAt = touchedAt; calm.set(0f); foot.entered = false; invalidate()
+    }
+    fun endEdit() {
+        if (!editing) return
+        letDown(false); val from = drawnIn(); editing = false; inHand = false; chosen = null
+        calm.set(from); calm.go(0f, 200f, ease = Swipe::inOut); invalidate()
+    }
+
+    /** New places: each icon goes there from where it stood. */
+    private fun settle(list: List<App>) {
+        val old = apps.withIndex().associate { (i, a) -> a.key to spot(a, i) }
+        val same = apps.map { it.key } == list.map { it.key }; val first = apps.isEmpty()
+        apps = list
+        chosen = list.firstOrNull { it.key == chosen?.key }; put = list.firstOrNull { it.key == put?.key }
+        if (carried != null) { carried = list.firstOrNull { it.key == carried?.key }; if (carried == null) letDown(false) }
+        if (!same && !first) { stood = old; movedAt = SystemClock.uptimeMillis() }
+        if (pane > lastPane && settle?.isRunning != true) slide(lastPane.toFloat())
+        if (on == On.APPS && page > 0) { val n = apps.size - (page - 1) * PER_PAGE; if (lit >= n) lit = maxOf(0, n - 1) }
+    }
+    private fun spot(a: App, n: Int): FloatArray {
+        val x = Places.x(n); val y = Places.y(n); val from = stood[a.key] ?: return floatArrayOf(x, y)
+        val t = (SystemClock.uptimeMillis() - movedAt) / 330f
+        if (t >= 1f) return floatArrayOf(x, y)
+        val k = Swipe.inOut(t.coerceAtLeast(0f)); return floatArrayOf(from[0] + (x - from[0]) * k, from[1] + (y - from[1]) * k)
+    }
+    private fun move(from: Int, to: Int) {
+        if (from == to || from !in apps.indices || to !in apps.indices) return
+        settle(Places.moved(apps, from, to)); kept.edit().putString("order", apps.joinToString("\n") { it.key }).apply()
+    }
+
+    private val hold = Runnable { appAt(x0, y0)?.let { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); take(it) } }
+    private fun appAt(x: Float, y: Float): App? {
+        if (page < 1) return null
+        val col = ((x - 22f) / 135f).toInt(); val row = ((y - 45f) / 179f).toInt()
+        return if (x < 22f || y < 45f || col >= COLS || row >= PER_PAGE / COLS) null else apps.getOrNull((page - 1) * PER_PAGE + row * COLS + col)
+    }
+    private fun take(a: App) {
+        val n = apps.indexOf(a); if (n < 0) return
+        carried = a; chosen = a; inHand = false; took = false; gap = null; put = null
+        cx = Places.x(n) - (page - 1) * W; cy = Places.y(n); gripX = cx - x0; gripY = cy - y0; fingerX = x0
+        grown.set(0f); grown.go(1f, 200f, ease = Swipe::inOut); invalidate()
+    }
+    private fun carry(x: Float, y: Float) {
+        fingerX = x; cx = x + gripX; cy = y + gripY; touchedAt = SystemClock.uptimeMillis()
+        if (!took && (abs(x - x0) > SLOP || abs(y - y0) > SLOP)) took = true
+        aimGap()
+        val edge = x < 40f || x > W - 40f
+        if (edge != turning) { turning = edge; removeCallbacks(turn); if (edge) postDelayed(turn, 700) }
+        invalidate()
+    }
+    private fun aimGap() { gap = if (took) Places.gap(cx, cy, (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)) else null }
+    /** Held at an edge, the page beyond comes. */
+    private var turning = false
+    private val turn = object : Runnable {
+        override fun run() {
+            if (carried == null || !turning) return
+            val to = page + if (fingerX < W / 2) -1 else 1
+            if (to in 1..lastPane) { slide(to.toFloat()); aimGap() }
+            postDelayed(this, 700)
+        }
+    }
+    private fun letDown(there: Boolean) {
+        val a = carried ?: return; val g = gap; val from = apps.indexOf(a); val left = (page - 1) * W
+        carried = null; gap = null; turning = false; removeCallbacks(turn); touchedAt = SystemClock.uptimeMillis()
+        if (from < 0) return
+        if (there && g != null) move(from, Places.to(from, page - 1, g.before, apps.size))
+        // From under the finger into its place, whether that is new or not.
+        if (movedAt < SystemClock.uptimeMillis() - 20) { stood = emptyMap(); movedAt = SystemClock.uptimeMillis() }
+        stood = stood + (a.key to floatArrayOf(left + cx, cy)); put = apps.firstOrNull { it.key == a.key }
+        grown.go(0f, 330f, ease = Swipe::inOut); invalidate()
+    }
+
+    private fun goes(a: App) = a.info.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM == 0 && a.info.componentName.packageName != context.packageName
+    private fun about(a: App) { endEdit(); context.getSystemService(LauncherApps::class.java).startAppDetailsActivity(a.info.componentName, a.info.user, null, null) }
+    private fun delete(a: App) {
+        if (!goes(a)) return
+        endEdit(); Gone.delete(context, a.info.componentName.packageName) { ask("\"${a.name}\" can't be deleted", "", arrayOf(Act("OK") {})) }
+    }
+
+    private fun editTap(x: Float, y: Float) {
+        touchedAt = SystemClock.uptimeMillis()
+        if (y > 618f && x > 118f && x < 602f) foot.mark(x, lastPane).let { if (it >= 0) { slide(it + 1f); return } }
+        val s = 1 - .2f * drawnIn()
+        for (n in (page - 1) * PER_PAGE until minOf(apps.size, page * PER_PAGE)) {
+            val a = apps[n]; val ax = Places.x(n) - (page - 1) * W; val top = Places.y(n) + MID - 84f * s
+            fun hit(bx: Float) = abs(x - bx) < 30f && abs(y - top) < 30f
+            if (goes(a) && hit(ax + 42f * s)) { delete(a); return }
+            if (a === chosen && hit(ax - 42f * s)) { about(a); return }
+        }
+        endEdit()
+    }
+
+    private fun editKey(code: Int): Boolean {
+        touchedAt = SystemClock.uptimeMillis()
+        if (carried != null) return true
+        val p = page
+        if (on != On.APPS) { on = On.APPS; lit = apps.indexOf(chosen).let { if (it / PER_PAGE == p - 1 && it >= 0) it % PER_PAGE else 0 }; chosen = apps.getOrNull((p - 1) * PER_PAGE + lit); invalidate(); return true }
+        val n = (p - 1) * PER_PAGE + lit; val a = apps.getOrNull(n) ?: return true
+        val to = when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (inHand || lit % COLS > 0) n - 1 else if (p > 1) n - PER_PAGE + COLS - 1 else n
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (inHand || lit % COLS < COLS - 1) n + 1 else if (p < lastPane) minOf(n + PER_PAGE - COLS + 1, apps.size - 1) else n
+            KeyEvent.KEYCODE_DPAD_UP -> if (inHand || lit >= COLS) n - COLS else n
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (inHand || lit < PER_PAGE - COLS) (n + COLS).let { if (it >= apps.size && n / COLS < (apps.size - 1) / COLS) apps.size - 1 else it } else n
+            KeyEvent.KEYCODE_DEL -> { delete(a); return true }
+            KeyEvent.KEYCODE_MENU -> {
+                menu(Held(a.name, "", listOf(Act("Move", "rearrange") { edit(); chosen = a; inHand = true; invalidate() }, Act("App Info", "info") { about(a) }) + if (goes(a)) listOf(Act("Delete", "trash", "Del", last = true) { delete(a) }) else emptyList()))
+                return true
+            }
+            in PRESS -> { inHand = !inHand; chosen = a; invalidate(); return true }
+            else -> return false
+        }
+        if (to !in apps.indices) return true
+        if (inHand) move(n, to)
+        if (to / PER_PAGE != p - 1) slide(to / PER_PAGE + 1f, 180)
+        lit = to % PER_PAGE; chosen = apps[to]; invalidate(); return true
+    }
+
+    /** The trackpad held down on an icon takes it in hand; pressed and let go, it opens. */
+    private var pressing = false
+    private val keyHold = Runnable { if (pressing) { pressing = false; val a = apps.getOrNull((page - 1) * PER_PAGE + lit) ?: return@Runnable; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); edit(); chosen = a; inHand = true; invalidate() } }
+    fun keyUp(code: Int): Boolean {
+        if (code !in PRESS || !pressing) return false
+        pressing = false; removeCallbacks(keyHold)
+        if (on == On.APPS && page > 0) apps.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
+        return true
+    }
+
+    private fun icon(c: Canvas, a: App, x: Float, y: Float, s: Float) {
+        c.save(); if (s != 1f) c.scale(s, s, x, y + MID)
+        box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image)
+        for ((k, t) in a.lines.withIndex()) c.drawText(t, 0, t.length, x, y + 79f + 26f * k, label)
+        c.restore()
+    }
+    private fun badge(c: Canvas, name: String, x: Float, y: Float) {
+        fill.style = Paint.Style.FILL; fill.color = 0x80000000.toInt(); c.drawCircle(x, y, 22f, fill)
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = 1.5f; fill.color = 0x40FFFFFF; c.drawCircle(x, y, 21f, fill); fill.style = Paint.Style.FILL
+        Look.icon(c, name, x, y, 27f, 0xFFF0F0F0.toInt())
+    }
+    /** What is in the hand, over everything, and the gap it would go to. */
+    private fun hand(c: Canvas) {
+        val a = carried ?: return
+        gap?.let { fill.color = Look.ACCENT; c.drawRect(it.x - 2f, it.y, it.x + 2f, it.y + 173f, fill) }
+        icon(c, a, cx, cy, 1 + .1f * grown.at)
+    }
+
     // ---- the trackpad's highlight
 
     private enum class On { NONE, FRAMES, APPS, DOCK }
@@ -330,7 +509,9 @@ class HomeView(context: Context) : View(context) {
 
     private fun light() { if (frames.isEmpty()) { on = On.DOCK; foot.at = 1; foot.entered = false } else on = On.FRAMES; lit = 0; slip.to(0f) }
 
-    fun key(code: Int): Boolean {
+    fun key(code: Int, again: Boolean = false): Boolean {
+        if (editing) return (again && code !in ARROWS) || editKey(code)
+        if (again && code in PRESS) return true
         val page = pane.roundToInt()
         val count = if (page == 0) frames.size else (apps.size - (page - 1) * PER_PAGE).coerceIn(0, PER_PAGE)
         val cols = if (page == 0) 2 else COLS
@@ -362,7 +543,7 @@ class HomeView(context: Context) : View(context) {
             KeyEvent.KEYCODE_DEL -> if (on == On.FRAMES) close(lit)
             in PRESS -> when (on) {
                 On.FRAMES -> openFrame(lit)
-                On.APPS -> apps.getOrNull((page - 1) * PER_PAGE + lit)?.let(::open)
+                On.APPS -> { pressing = true; removeCallbacks(keyHold); postDelayed(keyHold, 1000) }
                 On.DOCK -> when (foot.at) { 0 -> { on = On.NONE; slide(-1f) }; 2 -> { on = On.NONE; camera() }; else -> foot.entered = !foot.entered }
                 else -> {}
             }
@@ -396,7 +577,10 @@ class HomeView(context: Context) : View(context) {
             val sunk = ((leaving - 50f) / 100f).coerceIn(0f, 1f); val rise = 1 - ((SystemClock.uptimeMillis() - landedAt - 50f) / 108f).coerceIn(0f, 1f)
             c.save(); c.translate(0f, 108f * maxOf(dockOut, sunk * sunk, if (landingId < 0) 0f else rise * rise)); dock(c); c.restore()
         }
+        hand(c)
         column(c)
+        if (editing) { if (carried == null && !inHand && SystemClock.uptimeMillis() - touchedAt > 10000) endEdit(); postInvalidateOnAnimation() }
+        if (SystemClock.uptimeMillis() - movedAt < 360) postInvalidateOnAnimation() else if (stood.isNotEmpty()) { stood = emptyMap(); put = null }
         if (landedAt != 0L && SystemClock.uptimeMillis() - landedAt < 460) postInvalidateOnAnimation()
         else if (side < 0f) landingId = -1
     }
@@ -418,14 +602,24 @@ class HomeView(context: Context) : View(context) {
     }
 
     private fun grid(c: Canvas, page: Int) {
-        val now = pane.roundToInt() == page + 1
-        for (n in 0 until PER_PAGE) {
-            val a = apps.getOrNull(page * PER_PAGE + n) ?: return
-            val x = 90f + 135f * (n % COLS); val y = 121f + 179f * (n / COLS)
-            if (now && on == On.APPS && n == lit) { box.set(x - 65f, y - 57f, x + 65f, y + 92f); highlight(c, box) }
-            box.set(x - ICON / 2f, y - ICON / 2f, x + ICON / 2f, y + ICON / 2f); c.drawBitmap(a.icon, null, box, image)
-            for ((k, t) in a.lines.withIndex()) c.drawText(t, 0, t.length, x, y + 79f + 26f * k, label)
+        val now = pane.roundToInt() == page + 1; val s = 1 - .2f * drawnIn(); var last = -1
+        for (n in page * PER_PAGE until minOf(apps.size, (page + 1) * PER_PAGE)) {
+            val a = apps[n]
+            if (a === carried) continue
+            if (a === put) { last = n; continue }
+            one(c, a, n, page, now, s)
         }
+        if (last >= 0) one(c, apps[last], last, page, now, s)
+    }
+    private fun one(c: Canvas, a: App, n: Int, page: Int, now: Boolean, pulse: Float) {
+        val at = spot(a, n); val x = at[0] - page * W; val y = at[1]; val mine = inHand && a === chosen
+        val s = if (mine) 1.1f else if (a === put) pulse + (1.1f - pulse) * grown.at else pulse
+        if (now && on == On.APPS && n % PER_PAGE == lit) { box.set(x - 65f, y - 57f, x + 65f, y + 92f); highlight(c, box) }
+        icon(c, a, x, y, s)
+        if (!editing || mine) return
+        val top = y + MID - 84f * s
+        if (goes(a)) badge(c, "trash-fill", x + 42f * s, top)
+        if (a === chosen) badge(c, "info-bold", x - 42f * s, top)
     }
 
     private val box = RectF()
@@ -450,37 +644,43 @@ class HomeView(context: Context) : View(context) {
     private fun dock(c: Canvas) {
         // After a landing the page marks come last.
         val marks = if (landingId < 0) 1f else ((SystemClock.uptimeMillis() - landedAt - 250) / 200f).coerceIn(0f, 1f)
-        if (foot.draw(c, lastPane + 2, pane.roundToInt() + 1, HomeActivity.hub?.unread == true, marks, on == On.DOCK && SystemClock.uptimeMillis() >= goingAt)) postInvalidateOnAnimation()
+        if (foot.draw(c, lastPane + 2, pane.roundToInt() + 1, HomeActivity.hub?.unread == true, marks, on == On.DOCK && SystemClock.uptimeMillis() >= goingAt, editing)) postInvalidateOnAnimation()
     }
 
     // ---- touch: pages follow the finger, then settle in 250 ms
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var from = 0f; private var dragging = false; private var slipping = false; private var lastY = 0f
-    private var settle: ValueAnimator? = null
+    private var settle: ValueAnimator? = null; private var aim = 1f
+    private val leftmost get() = if (editing) 1f else -1f
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val x = e.rawX; val y = e.rawY
         val raw = MotionEvent.obtain(e).apply { offsetLocation(x - e.x, y - e.y) }
         if (e.actionMasked == MotionEvent.ACTION_DOWN) speed.clear()
         speed.addMovement(raw); raw.recycle()
+        if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) removeCallbacks(hold)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { on = On.NONE; x0 = x; y0 = y; dragging = settle?.isRunning == true; settle?.cancel(); from = pane }
-            MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_DOWN -> {
+                on = On.NONE; inHand = false; x0 = x; y0 = y; dragging = settle?.isRunning == true; settle?.cancel(); from = pane; touchedAt = SystemClock.uptimeMillis()
+                removeCallbacks(hold); if (!dragging && pane >= 1f && appAt(x, y) != null) postDelayed(hold, if (editing) 250 else 1000)
+            }
+            MotionEvent.ACTION_MOVE -> if (carried != null) carry(x, y) else {
+                if (abs(x - x0) > SLOP || abs(y - y0) > SLOP) removeCallbacks(hold)
                 if (!dragging && !slipping && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0)) { dragging = true; x0 = x }
                 if (!dragging && !slipping && pane == 0f && frames.isNotEmpty() && abs(y - y0) > SLOP) { slipping = true; slip.grab(); lastY = y }
                 if (slipping) { slip.drag(y - lastY); lastY = y; invalidate() }
-                if (dragging) { pane = (from - (x - x0) / W).coerceIn(-1f, lastPane.toFloat()); place() }
+                if (dragging) { pane = (from - (x - x0) / W).coerceIn(leftmost, lastPane.toFloat()); place() }
             }
-            MotionEvent.ACTION_UP -> if (slipping) {
+            MotionEvent.ACTION_UP -> if (carried != null) letDown(true) else if (slipping) {
                 slipping = false; speed.computeCurrentVelocity(1000); slip.release(-speed.yVelocity, System.nanoTime()); invalidate()
             } else if (dragging) {
                 speed.computeCurrentVelocity(1000)
                 val v = -speed.xVelocity / W
                 val to = when { v > .6f -> kotlin.math.floor(pane) + 1; v < -.6f -> kotlin.math.ceil(pane) - 1; else -> pane.roundToInt().toFloat() }
-                slide(to.coerceIn(-1f, lastPane.toFloat()))
-            } else if (abs(y - y0) < SLOP) tap(x, y)
-            MotionEvent.ACTION_CANCEL -> if (!held) { drop(); slide(pane.roundToInt().toFloat()) }
+                slide(to.coerceIn(leftmost, lastPane.toFloat()))
+            } else if (abs(y - y0) < SLOP) { if (editing) editTap(x, y) else tap(x, y) }
+            MotionEvent.ACTION_CANCEL -> if (carried != null) letDown(false) else if (!held) { drop(); slide(pane.roundToInt().toFloat()) }
         }
         return true
     }
@@ -496,7 +696,7 @@ class HomeView(context: Context) : View(context) {
     val scrolled get() = pane == 0f && slip.at > 0f
 
     private fun slide(to: Float, ms: Long = 250) {
-        settle?.cancel()
+        settle?.cancel(); aim = to
         settle = ValueAnimator.ofFloat(pane, to).apply {
             duration = ms; interpolator = PathInterpolator(.215f, .61f, .355f, 1f)
             addUpdateListener { pane = it.animatedValue as Float; place() }
@@ -518,9 +718,7 @@ class HomeView(context: Context) : View(context) {
                 if (r.contains(x, y)) { if (going != null) return; if (y > r.bottom - FrameLook.FOOT && x > r.right - 60f) close(n) else openFrame(n); return }
             }
             else -> {
-                val col = ((x - 22f) / 135f).toInt(); val row = ((y - 45f) / 179f).toInt()
-                if (col !in 0 until COLS || row !in 0 until PER_PAGE / COLS) return
-                val a = apps.getOrNull((pane.roundToInt() - 1) * PER_PAGE + row * COLS + col) ?: return
+                val a = appAt(x, y) ?: return
                 open(a)
             }
         }
@@ -549,6 +747,6 @@ class HomeView(context: Context) : View(context) {
         val ARROWS = setOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
         val PRESS = setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER)
         const val W = 720f; const val H = 720f
-        const val COLS = 5; const val PER_PAGE = 15; const val ICON = 90; const val SLOP = 12f
+        const val COLS = Places.COLS; const val PER_PAGE = Places.PER_PAGE; const val MID = 41f; const val ICON = 90; const val SLOP = 12f
     }
 }
