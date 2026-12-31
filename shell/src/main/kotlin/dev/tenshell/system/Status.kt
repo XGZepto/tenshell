@@ -215,8 +215,17 @@ class Status(private val context: Context, private val changed: () -> Unit) {
             when (was) {
                 "Normal" -> audio.ringerModeInternal = AudioManager.RINGER_MODE_VIBRATE
                 "Vibrate Only", "Silent" -> notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALARMS)
-                else -> { notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL); audio.ringerModeInternal = AudioManager.RINGER_MODE_NORMAL }
+                else -> { notes.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL); loud() }
             }
+        }
+    }
+
+    /** As quiet ends Android puts the ringer back to what it was before, a moment later: ours has to stay the last word. */
+    private fun loud() {
+        var still = 0
+        for (i in 0 until 40) {
+            if (audio.ringerModeInternal != AudioManager.RINGER_MODE_NORMAL) { audio.ringerModeInternal = AudioManager.RINGER_MODE_NORMAL; still = 0 } else if (++still >= 10) return
+            Thread.sleep(25)
         }
     }
 
