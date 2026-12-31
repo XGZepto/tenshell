@@ -8,6 +8,7 @@ A=${ADB:-$HOME/lineageos-q25/platform-tools/adb}; here=$(cd "$(dirname "$0")/.."
 apk=$here/shell/build/outputs/apk/release/shell-release.apk
 rro=$here/recents/build/outputs/apk/release/recents-release.apk
 bar=$here/bar/build/outputs/apk/release/bar-release.apk
+pad=$here/pad/build/outputs/apk/release/pad-release.apk
 sizes=$here/sizes/build/outputs/apk/release/sizes-release.apk
 look=$here/look/build/outputs/apk/release/look-release.apk
 $A wait-for-device; $A root >/dev/null; sleep 2; $A wait-for-device
@@ -29,6 +30,7 @@ $A push "$rro" /system_ext/overlay/TenShellRecents.apk
 $A push "$sizes" /system_ext/overlay/TenShellSizes.apk
 $A push "$look" /system_ext/overlay/TenShellLook.apk
 $A push "$bar" /system_ext/overlay/TenShellBar.apk
+$A push "$pad" /system_ext/overlay/TenShellPad.apk
 $A push "$here/device/privapp-permissions-tenshell.xml" /system_ext/etc/permissions/
 # The phone's own typeface becomes the shell's: ours, or BlackBerry's where originals.sh has put them.
 lists="/system/etc/fonts.xml /system/etc/font_fallback.xml /product/etc/fonts_customization.xml"

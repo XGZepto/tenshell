@@ -1,4 +1,4 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = "tenshell"
-include(":shell", ":recents", ":sizes", ":look", ":bar", ":tester")
+include(":shell", ":recents", ":sizes", ":look", ":bar", ":pad", ":tester")

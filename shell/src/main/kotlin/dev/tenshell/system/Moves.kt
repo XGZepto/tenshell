@@ -81,7 +81,11 @@ class Moves(private val context: Context, private val shell: IBinder) {
 
     // Android keeps an app under the one it was opened from; on BlackBerry 10 home is under every app.
     private val order = object : TaskStackListener() {
-        override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) { if (info.isApp() && !info.isCall()) homeUnder(info.taskId) }
+        override fun onTaskMovedToFront(info: ActivityManager.RunningTaskInfo) {
+            // A call or an alarm that comes is not left under Quick Settings or the power menu.
+            context.mainExecutor.execute { ShellService.sheet?.let { if (it.open) it.hide(0f) }; ShellService.power?.aside() }
+            if (info.isApp() && !info.isCall()) homeUnder(info.taskId)
+        }
     }
 
     private fun homeUnder(id: Int) = AppLift.work.execute {

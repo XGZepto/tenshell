@@ -161,7 +161,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
         if (key.startsWith("letter")) { letter(key.drop(6).toLong(), now); return }
         Desk.work.execute {
             val t: Talk? = if (key.startsWith("sms")) SmsTalk.of(context, key.drop(3).toLong()) else Store.of(context).talk(key)?.let { AppTalk(context, it) }
-            post { if (t != null) pages.push(TalkPage(context, t), now) }
+            post { if (t is AppTalk && t.mail) t.letter() else if (t != null) pages.push(TalkPage(context, t), now) }
         }
     }
 
@@ -173,7 +173,8 @@ class HubPage(context: Context) : ListPage(context), Erases {
     private fun open(i: HubItem) {
         when (i.kind) {
             Kind.LETTER -> if (i.key.startsWith("mails")) pages.push(ThreadPage(context, i.letters[0])) else letter(i.letters[0])
-            Kind.TEXT, Kind.TALK, Kind.MAIL -> pages.push(TalkPage(context, i.talk(context)!!))
+            Kind.MAIL -> AppTalk(context, i.kept!!).letter()
+            Kind.TEXT, Kind.TALK -> pages.push(TalkPage(context, i.talk(context)!!))
             Kind.CALL -> { read(listOf(i), true); pages.push(CallPage(context, i.title, i.numbers.first())) }
             Kind.NOTICE -> { read(listOf(i), true); pages.push(NoticePage(context, i.note!!, i.title) { drop(listOf(i)) }) }
         }
@@ -181,7 +182,7 @@ class HubPage(context: Context) : ListPage(context), Erases {
 
     private fun acts(i: HubItem): List<Act> = buildList {
         when (i.kind) {
-            Kind.TEXT, Kind.TALK, Kind.MAIL -> add(Act("Reply", "arrow-bend-up-left", "R") { open(i) })
+            Kind.TEXT, Kind.TALK, Kind.MAIL -> if (i.kind != Kind.MAIL || i.talk(context)!!.canSend) add(Act("Reply", "arrow-bend-up-left", "R") { pages.push(TalkPage(context, i.talk(context)!!)) })
             Kind.LETTER -> { val m = i.letters[0]; if (m.out || m.role == Role.DRAFTS) add(Act("Edit", "pencil-simple", "R") { letter(m) }) else { for ((n, a) in listOf(Act("Reply", "arrow-bend-up-left", "R") {}, Act("Reply All", "arrow-bend-double-up-left", "L") {}, Act("Forward", "arrow-bend-up-right", "F") {}).withIndex()) add(Act(a.name, a.icon, a.letter) { ThreadPage.answer(pages, m, n + 1) }) } }
             Kind.NOTICE -> add(Act("Open", "arrow-square-out", "O") { NoticePage.open(context, i.note!!) })
             Kind.CALL -> {}

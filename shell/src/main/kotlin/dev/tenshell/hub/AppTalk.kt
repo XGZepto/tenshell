@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.service.notification.StatusBarNotification
 import dev.tenshell.kit.Act
+import dev.tenshell.kit.Desk
 import dev.tenshell.system.Go
 
 /** A conversation an app told us of through its notifications. Older words are in the app. */
@@ -14,6 +15,7 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
     override val sub = label(c, k.app)
     override val face = k.face
     override val group = k.many
+    val mail = k.mail
     private val store = Store.of(c)
     // Its buttons go on working after the notification is taken down.
     private val note: StatusBarNotification? get() = Notices.forTalk(key)?.also { held[key] = it } ?: held[key]
@@ -46,6 +48,9 @@ class AppTalk(private val c: Context, private val k: Store.Kept) : Talk {
     override fun title() {
         if (!Notices.fire(c, note?.notification?.contentIntent)) c.packageManager.getLaunchIntentForPackage(k.app)?.let { c.startActivity(it, Go.plain()) }
     }
+
+    /** A mail app's letter is read there: its notification has only the first words. */
+    fun letter() { title(); Desk.work.execute { read() } }
 
     companion object {
         private val held = HashMap<String, StatusBarNotification>()

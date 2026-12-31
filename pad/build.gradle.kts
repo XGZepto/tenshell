@@ -1,0 +1,9 @@
+plugins { id("com.android.application") }
+
+android {
+    namespace = "dev.tenshell.pad"
+    compileSdk = 37
+    defaultConfig { applicationId = "dev.tenshell.pad"; minSdk = 37; targetSdk = 37; versionCode = 1; versionName = "0.1" }
+    buildTypes { release { signingConfig = signingConfigs.getByName("debug") } }
+    lint { checkReleaseBuilds = false }  // An overlay names what is Android's own.
+}

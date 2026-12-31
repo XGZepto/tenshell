@@ -43,6 +43,8 @@ class PowerMenu(context: Context) : View(context) {
         postDelayed(tick, 1000); watch()
     }
 
+    /** Something that will not wait comes to the front. */
+    fun aside() { if (visibility == VISIBLE && !keyDown()) hide() }
     private fun hide() { held = false; removeCallbacks(tick); window.keys = false; animate().alpha(0f).setDuration(200).withEndAction { visibility = GONE } }
 
     private val tick = object : Runnable {

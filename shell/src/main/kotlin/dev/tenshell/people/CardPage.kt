@@ -215,7 +215,7 @@ class CardPage(context: Context, private var id: Long) : ListPage(context) {
 
     /** One thing that went between you. */
     private inner class ActivityRow(private val p: Past) : Row(p.key, (98f * Type.k).roundToInt().toFloat()) {
-        override fun open() { if (p.kept != null) Desk.work.execute { val t = AppTalk(context, p.kept); post { pages.push(TalkPage(context, t)) } } else if (p.number != null && p.text) this@CardPage.text(p.number) else pages.push(CallPage(context, this@CardPage.name, p.number.orEmpty())) }
+        override fun open() { if (p.kept != null) Desk.work.execute { val t = AppTalk(context, p.kept); post { if (t.mail) t.letter() else pages.push(TalkPage(context, t)) } } else if (p.number != null && p.text) this@CardPage.text(p.number) else pages.push(CallPage(context, this@CardPage.name, p.number.orEmpty())) }
         override fun draw(c: Canvas, l: ListPage, y: Float, lit: Boolean) {
             val k = Type.k
             if (p.glyph != null) Look.glyph(c, p.glyph, 48f, y + tall / 2, 56f, if (lit) Color.WHITE else p.ink) else Look.icon(c, p.icon, 48f, y + tall / 2, 44f, if (lit) Color.WHITE else p.ink)

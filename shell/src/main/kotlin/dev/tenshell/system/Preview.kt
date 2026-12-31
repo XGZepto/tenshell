@@ -99,6 +99,7 @@ class Preview(context: Context) : FrameLayout(context) {
 
     private fun open() {
         val s = n ?: return; val id = Notices.talkOf(s); hide()
+        if (id != null && s.notification.category == android.app.Notification.CATEGORY_EMAIL) { dev.tenshell.hub.NoticePage.open(context, s); return Desk.work.execute { dev.tenshell.hub.Store.of(context).fresh(id, 0) } }
         if (id != null) HomeActivity.view?.hubNext = true
         if (id != null) context.startActivity(homeIntent(context).putExtra("talk", id), Go.plain()) else dev.tenshell.hub.NoticePage.open(context, s)
     }
