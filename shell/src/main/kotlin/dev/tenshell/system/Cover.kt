@@ -92,6 +92,8 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     private fun rest() {
         animate().cancel(); alpha = 1f; removeCallbacks(lost); removeCallbacks(off); fading?.cancel(); fading = null; gone = 0L; move?.cancel(); move = null; asking = false; brink(false); leaving = false; opened = false; below.visibility = INVISIBLE; pass.alpha = 1f; shape = false; dragging = false; reach = 0f; top.normal = false; top.alpha = 1f
         face.rest(); hint.rest(); bedside.rest(); pass.page = 0f; pass.visibility = GONE; pass.fresh(); face.visibility = VISIBLE; rise(0f)
+        // The cover gives up key focus while it unlocks. Take it back if the phone locks again before the cover is gone.
+        if (up) window.keys = true
     }
 
     /** SystemUI reports if the lock is shown, covered by a call, alarm or camera, or asking for the PIN. */
@@ -152,7 +154,7 @@ class Cover(context: Context, private val status: Status) : FrameLayout(context)
     }
 
     private fun up(on: Boolean) {
-        if (on == up) return
+        if (on == up) { if (on && !opened) window.keys = true; return }
         if (on) { rest(); top.visibility = VISIBLE; below.look(); postDelayed({ if (up) below.look() }, 900) } else { removeCallbacks(lost); removeCallbacks(other); removeCallbacks(off); opened = false; bedside.rest() }
         visibility = if (on) VISIBLE else GONE
         window.keys = on

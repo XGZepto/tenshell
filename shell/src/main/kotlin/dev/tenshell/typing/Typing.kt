@@ -102,10 +102,15 @@ class Typing : InputMethodService(), Typist.Host {
 
     override fun changed() {
         // The Chinese list opens and closes without animation, as on a BlackBerry.
-        val tray = board.tray; val tall = board.look()
+        val rest = typist.kind == Kind.WORDS && !starting && target > 0 && board.rests
+        val tray = board.tray; val tall = board.look(rest); main.removeCallbacks(lower); resting = rest && board.blank
+        if (resting) main.postDelayed(lower, REST)
         if (tray && !board.tray) move(tall, SystemClock.uptimeMillis() - Slide.MS.toLong()) else move(tall); board.invalidate()
         mark.shift = typist.shift; mark.alt = typist.alt; marked()
     }
+    /** True while the word row is open but empty. It closes [REST] ms after the last key, so it does not flicker between words. */
+    private var resting = false; private var starting = false
+    private val lower = Runnable { resting = false; move(board.look()) }
     private fun marked() { val v = if (mark.any) View.VISIBLE else View.GONE; if (mark.visibility != v) mark.visibility = v; mark.invalidate() }
 
     // ---- Text field
@@ -121,7 +126,7 @@ class Typing : InputMethodService(), Typist.Host {
         if (restarting && kind == typist.kind) { if (typist.composing.isEmpty()) typist.moved(before, inside); return }
         val type = info.inputType; val how = type and InputType.TYPE_MASK_VARIATION; val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
         val search = action == EditorInfo.IME_ACTION_SEARCH || how == InputType.TYPE_TEXT_VARIATION_FILTER; val name = how == InputType.TYPE_TEXT_VARIATION_PERSON_NAME || how == InputType.TYPE_TEXT_VARIATION_POSTAL_ADDRESS
-        unlist(); typist.begin(kind, before, capitals = !search, corrects = !search && !name, learns = kind == Kind.WORDS && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0, each = type and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0, inside = inside)
+        unlist(); starting = !restarting; typist.begin(kind, before, capitals = !search, corrects = !search && !name, learns = kind == Kind.WORDS && info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING == 0, each = type and InputType.TYPE_TEXT_FLAG_CAP_WORDS != 0, inside = inside); starting = false
         if (ours && kind != Kind.NONE && !shown) requestShowSelf(0)
     }
     override fun onFinishInput() {
@@ -157,6 +162,7 @@ class Typing : InputMethodService(), Typist.Host {
     // ---- Keys
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (resting) { main.removeCallbacks(lower); main.postDelayed(lower, REST) }
         if (code == KeyEvent.KEYCODE_BACK && list?.up == true) { unlist(); return true }
         if (typist.key(Key(code, true, letter(e, 0), letter(e, KeyEvent.META_ALT_ON), e.repeatCount > 0))) return true
         if (code == KeyEvent.KEYCODE_DEL && typist.kind != Kind.NONE) { at = if (at == to) (at - 1).coerceAtLeast(0) else at; to = at; due += at }
@@ -244,4 +250,6 @@ class Typing : InputMethodService(), Typist.Host {
             choice = (now + 1) % all.size; main.removeCallbacks(listed); main.postDelayed(listed, if (again) 0 else 200)
         } else if (choice >= 0) { val s = all[choice % all.size]; unlist(); switchInputMethod(method.id, s) }
     }
+
+    private companion object { const val REST = 2500L }
 }

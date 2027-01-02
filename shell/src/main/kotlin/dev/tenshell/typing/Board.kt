@@ -43,11 +43,21 @@ class Board(context: Context, private val t: Typist) : View(context) {
 
     fun restyle() { skin = if (Look.colors(context).bright) bright else dark; invalidate() }
 
-    /** Updates the content and returns its height. The old content stays visible while the panel slides away. */
-    fun look(): Int {
+    val blank get() = what == What.WORDS && words.isEmpty()
+    /** True when the panel shows one row and can stay open while it is empty. */
+    val rests get() = what == What.WORDS || what == What.ACCENTS || what == What.CHINESE
+
+    /**
+     * Updates the content and returns its height. The old content stays visible while the panel slides away.
+     * With [rest], a panel without content stays open as an empty row.
+     */
+    fun look(rest: Boolean = false): Int {
         val now = when { t.page > 0 -> What.SYM; t.accents.isNotEmpty() -> What.ACCENTS; t.composing.isNotEmpty() && t.picks.isNotEmpty() -> What.CHINESE; t.words.isNotEmpty() -> What.WORDS; else -> What.NONE }
         if (now != What.CHINESE) { tray = false; trayAt = 0f }
-        if (now == What.NONE) return 0
+        if (now == What.NONE) {
+            if (!rest) return 0
+            what = What.WORDS; words = emptyList(); typed = ""; lit = -1; chosen = false; better = false; invalidate(); return ROW
+        }
         what = now
         when (now) {
             What.WORDS -> { words = t.words; typed = t.typed; lit = t.lit; chosen = t.chosen; better = t.corrects }
