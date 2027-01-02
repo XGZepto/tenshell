@@ -1,4 +1,6 @@
 <resources>
     <!-- Use our palette (look) instead of SystemUI's wallpaper colors. -->
     <bool name="flag_monet">false</bool>
+    <!-- No button to restart apps of a fixed shape. It stops SystemUI when a full screen video shrinks to a small window. -->
+    <bool name="config_isSizeCompatRestartButtonEnabled">false</bool>
 </resources>
