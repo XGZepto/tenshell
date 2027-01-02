@@ -1,0 +1,14 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/row_pressed" android:paddingStart="20px" android:paddingEnd="20px">
+    <!-- A row across the whole screen with a thin rule below, as in BlackBerry 10. -->
+    <item>
+        <layer-list>
+            <item><color android:color="@color/rule" /></item>
+            <item android:bottom="2px">
+                <selector>
+                    <item android:state_focused="true"><shape><solid android:color="@color/row_pressed" /><stroke android:width="4px" android:color="@color/blue" /></shape></item>
+                    <item><color android:color="@color/row" /></item>
+                </selector>
+            </item>
+        </layer-list>
+    </item>
+</ripple>

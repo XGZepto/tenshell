@@ -1,0 +1,36 @@
+<resources>
+    <!-- Names that a replaced layout shares with Settings. -->
+    <item name="search_action_bar" type="id" />
+    <item name="search_bar_title" type="id" />
+    <item name="imageView" type="id" />
+    <item name="settings_homepage_container" type="id" />
+    <item name="main_content_scrollable_container" type="id" />
+    <item name="homepage_container" type="id" />
+    <item name="suggestion_content" type="id" />
+    <item name="contextual_cards_content" type="id" />
+    <item name="main_content" type="id" />
+    <item name="app_bar" type="id" />
+    <item name="app_bar_container" type="id" />
+    <item name="content_parent" type="id" />
+    <item name="collapsing_toolbar" type="id" />
+    <item name="action_bar" type="id" />
+    <item name="content_frame" type="id" />
+    <item name="toolbar_buttons_container" type="id" />
+    <item name="primary_button" type="id" />
+    <item name="secondary_button" type="id" />
+    <item name="action_button" type="id" />
+    <item name="action_icon_only_button" type="id" />
+    <item name="floating_toolbar" type="id" />
+    <item name="floating_toolbar_items" type="id" />
+    <item name="icon_frame" type="id" />
+    <item name="text_frame" type="id" />
+    <item name="alert_frame" type="id" />
+    <item name="alert_unnumbered" type="id" />
+    <item name="alert_numbered_frame" type="id" />
+    <item name="alert_number_bg" type="id" />
+    <item name="alert_number_fg" type="id" />
+    <attr name="layout_behavior" format="string" />
+    <attr name="elevation" format="dimension" />
+    <string name="homepage_search">System Settings</string>
+    <dimen name="search_bar_container_top_padding">0dp</dimen>
+</resources>

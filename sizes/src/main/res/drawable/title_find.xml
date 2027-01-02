@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="@color/blue" /></item>
+    <item android:bottom="4px"><selector>
+        <item android:state_pressed="true"><color android:color="@color/row_pressed" /></item>
+        <item android:state_focused="true"><color android:color="@color/row_pressed" /></item>
+        <item><color android:color="@color/bar" /></item>
+    </selector></item>
+</layer-list>

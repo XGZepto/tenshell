@@ -97,7 +97,7 @@ class Pass(context: Context, private val pad: Pad, private val leave: () -> Unit
                 val map = e.keyCharacterMap; val meta = e.metaState
                 fun of(m: Int) = map.get(code, m).let { if (it and KeyCharacterMap.COMBINING_ACCENT != 0) 0 else it }
                 val withAlt = of(KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON)
-                val own = if (alt || e.isAltPressed) withAlt else of(if (shift || e.isShiftPressed) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else meta)
+                val own = if (code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) '0'.code + code - KeyEvent.KEYCODE_0 else if (alt || e.isAltPressed) withAlt else of(if (shift || e.isShiftPressed) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else meta)
                 val number = map.getNumber(code).takeIf { it.isDigit() } ?: withAlt.toChar().takeIf { it.isDigit() } ?: own.toChar().takeIf { it.isDigit() }
                 if (own == 0 || figures && number == null) return true
                 shift = false; alt = false; at = FIELD; rolling = false

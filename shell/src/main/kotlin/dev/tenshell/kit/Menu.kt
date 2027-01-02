@@ -112,12 +112,12 @@ class Menu(context: Context, private val pages: Pages?) : View(context) {
         val dark = Look.colors(context).surface != -1
         val w = p.width; val x = W - w * p.shown.at
         val ground = if (dark) 0xFF1E1E1E.toInt() else Color.BLACK; val rule = if (dark) 0xFF343434.toInt() else 0xFF191919.toInt()
-        c.save(); c.translate(x, 0f); c.drawRect(-12f, BAR, 0f, H, shade); c.restore()
-        c.save(); c.clipRect(x, BAR, W, H); c.translate(x, 0f)
-        fill.color = ground; c.drawRect(0f, BAR, w, H, fill)
+        c.save(); c.translate(x, 0f); c.drawRect(-12f, 0f, 0f, H, shade); c.restore()
+        c.save(); c.clipRect(x, 0f, W, H); c.translate(x, 0f)
+        fill.color = ground; c.drawRect(0f, 0f, w, H, fill)
         val open = p.wide.at
         if (p.name != null && open > 0f) {
-            fill.color = Look.fade(0xFF282828.toInt(), open); c.drawRect(0f, BAR, w, BAR + 88f, fill)
+            fill.color = Look.fade(0xFF282828.toInt(), open); c.drawRect(0f, 0f, w, BAR + 88f, fill)
             words.alpha = (255 * open).toInt(); second.alpha = (255 * open).toInt()
             c.drawText(Look.short(p.name, words, p.full - 32f), 0, Look.short(p.name, words, p.full - 32f).length, 16f, BAR + if (p.text.isEmpty()) 55f else 38f, words)
             if (p.text.isNotEmpty()) { val t = Look.short(p.text.replace('\n', ' '), second, p.full - 32f); c.drawText(t, 0, t.length, 16f, BAR + 73f, second) }

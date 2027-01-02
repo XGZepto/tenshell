@@ -1,6 +1,7 @@
 package dev.tenshell.system
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
@@ -10,6 +11,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.database.ContentObserver
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -35,6 +37,7 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyDisplayInfo
 import android.telephony.TelephonyManager
 import android.util.Log
+import java.lang.reflect.Proxy
 
 /** Phone state for the status bar and switches. [changed] is called on the main thread. */
 @SuppressLint("MissingPermission")
@@ -42,7 +45,14 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     var level = 100; private set
     var charging = false; private set
     var wifi = false; private set
-    var wifiName: String? = null; private set
+    /** The name of the connected network. Android counts reading it as location use, so it is read only when shown, once per network. */
+    val wifiName: String?
+        get() {
+            if (wifiBars >= 0 && !named) { named = true; safely("wifi name") { @Suppress("DEPRECATION") name = wifis.connectionInfo.ssid?.trim('"')?.takeIf { it != WifiManager.UNKNOWN_SSID } } }
+            return name
+        }
+    private var name: String? = null
+    private var named = false
     /** 0 to 4 while connected to a network, else -1. */
     var wifiBars = -1; private set
     var sim = false; private set
@@ -68,6 +78,8 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     val hasAuto = context.resources.run { getIdentifier("config_automatic_brightness_available", "bool", "android").let { it != 0 && getBoolean(it) } }
     /** How many of camera and microphone are in use. */
     var watched = 0; private set
+    /** True while Android shows its location dot. */
+    var located = false; private set
 
     private val main = Handler(Looper.getMainLooper())
     private val wifis = context.getSystemService(WifiManager::class.java)
@@ -93,14 +105,14 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     }
     private val settings = object : ContentObserver(main) { override fun onChange(self: Boolean) = read() }
 
-    private val net = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+    private val net = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(n: Network) { named = false; name = null }
         override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
             val info = c.transportInfo as? WifiInfo ?: return
-            wifiName = info.ssid?.trim('"')?.takeIf { it != WifiManager.UNKNOWN_SSID }
             wifiBars = (wifis.calculateSignalLevel(info.rssi) * 4 / wifis.maxSignalLevel.coerceAtLeast(1)).coerceIn(0, 4)
             changed()
         }
-        override fun onLost(n: Network) { wifiName = null; wifiBars = -1; changed() }
+        override fun onLost(n: Network) { named = false; name = null; wifiBars = -1; changed() }
     }
 
     private inner class Cell : TelephonyCallback(), TelephonyCallback.SignalStrengthsListener, TelephonyCallback.ServiceStateListener, TelephonyCallback.DisplayInfoListener {
@@ -130,7 +142,40 @@ class Status(private val context: Context, private val changed: () -> Unit) {
 
     private val ops = context.getSystemService(AppOpsManager::class.java)
     private val using = HashSet<String>()
-    private val uses = AppOpsManager.OnOpActiveChangedListener { op, uid, pkg, active -> main.post { val k = "$op $uid $pkg"; if (active) using += k else using -= k; val now = using.map { it.substringBefore(' ').replace("phone_call_microphone", "record_audio") }.toSet().size; if (watched != now) { watched = now; changed() } } }
+    private val uses = AppOpsManager.OnOpActiveChangedListener { op, uid, pkg, active ->
+        main.post {
+            if (op in PLACES) { if (!active) { main.removeCallbacks(unplaced); main.postDelayed(unplaced, LINGER) } else if (shows(op, uid, pkg)) place(); return@post }
+            val k = "$op $uid $pkg"; if (active) using += k else using -= k
+            val now = using.map { it.substringBefore(' ').replace("phone_call_microphone", "record_audio") }.toSet().size
+            if (watched != now) { watched = now; changed() }
+        }
+    }
+    private val unplaced = Runnable { located = false; changed() }
+    private fun place() { main.removeCallbacks(unplaced); if (!located) { located = true; changed() } }
+
+    /** Android shows the dot for high power use, and for other use by a foreground app that is not part of the system. */
+    private fun shows(op: String, uid: Int, pkg: String): Boolean {
+        if (op != AppOpsManager.OPSTR_FINE_LOCATION) return true
+        val packs = context.packageManager
+        val system = runCatching { packs.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM != 0 && packs.getLaunchIntentForPackage(pkg) == null }.getOrDefault(true)
+        return !system && (runCatching { ActivityManager::class.java.getMethod("getUidImportance", Int::class.java).invoke(context.getSystemService(ActivityManager::class.java), uid) as Int }.getOrDefault(0)) <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+    }
+
+    /** Single reads of the location, which are not reported as active use. */
+    private fun watchReads() {
+        val kind = Class.forName("android.app.AppOpsManager\$OnOpNotedListener")
+        val told = Proxy.newProxyInstance(kind.classLoader, arrayOf(kind)) { me, m, a ->
+            when (m.name) {
+                "onOpNoted" -> {
+                    val op = a[0].let { if (it is Int) if (it == 1) AppOpsManager.OPSTR_FINE_LOCATION else "" else "$it" }; val uid = a[1] as Int; val pkg = "${a[2]}"
+                    main.post { if (op == AppOpsManager.OPSTR_FINE_LOCATION && shows(op, uid, pkg)) { place(); main.postDelayed(unplaced, LINGER) } }; null
+                }
+                "hashCode" -> System.identityHashCode(me); "equals" -> me === a[0]; "toString" -> "reads"; else -> null
+            }
+        }
+        val start = ops.javaClass.methods.filter { it.name == "startWatchingNoted" }.minBy { it.parameterCount }
+        if (start.parameterTypes[0] == IntArray::class.java) start.invoke(ops, intArrayOf(1), told) else start.invoke(ops, arrayOf(AppOpsManager.OPSTR_FINE_LOCATION), told)
+    }
 
     init {
         val f = IntentFilter().apply {
@@ -144,12 +189,13 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         for (k in listOf("mobile_data", Settings.Global.AIRPLANE_MODE_ON)) context.contentResolver.registerContentObserver(Settings.Global.getUriFor(k), false, settings)
         context.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, settings)
         safely("wifi") { nets.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), net, main) }
-        safely("cell") { phone.registerTelephonyCallback(context.mainExecutor, cell) }
+        safely("cell") { phone.registerTelephonyCallback(TelephonyManager.INCLUDE_LOCATION_DATA_NONE, context.mainExecutor, cell) }
         safely("torch") {
             light = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
             cameras.registerTorchCallback(torches, main)
         }
-        safely("ops") { ops.startWatchingActive(arrayOf(AppOpsManager.OPSTR_CAMERA, AppOpsManager.OPSTR_RECORD_AUDIO, AppOpsManager.OPSTR_PHONE_CALL_MICROPHONE), context.mainExecutor, uses) }
+        safely("ops") { ops.startWatchingActive(arrayOf(AppOpsManager.OPSTR_CAMERA, AppOpsManager.OPSTR_RECORD_AUDIO, AppOpsManager.OPSTR_PHONE_CALL_MICROPHONE) + PLACES, context.mainExecutor, uses) }
+        safely("location reads") { watchReads() }
         read()
     }
 
@@ -162,7 +208,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     }
 
     fun read() {
-        safely("wifi") { wifi = wifis.isWifiEnabled; hotspot = ask(wifis, "getWifiApState") == 13; if (!wifi) { wifiBars = -1; wifiName = null } }
+        safely("wifi") { wifi = wifis.isWifiEnabled; hotspot = ask(wifis, "getWifiApState") == 13; if (!wifi) { wifiBars = -1; name = null } }
         safely("sim") { sim = phone.simState == TelephonyManager.SIM_STATE_READY; carrier = phone.networkOperatorName.orEmpty(); data = phone.isDataEnabled }
         safely("bluetooth") {
             val a = blue.adapter
@@ -249,6 +295,8 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     private inline fun safely(what: String, act: () -> Unit) { try { act() } catch (e: Exception) { Log.w(TAG, "status $what: $e") } }
 
     companion object {
+        private val PLACES = arrayOf(AppOpsManager.OPSTR_FINE_LOCATION, AppOpsManager.OPSTR_MONITOR_HIGH_POWER_LOCATION)
+        private const val LINGER = 10_000L
         /** Converts between slider and light level, using a square curve when dark and exponential above. */
         fun light(v: Float) = (if (v <= .5f) (v / .5f) * (v / .5f) else kotlin.math.exp((v - .55991073f) / .17883277f) + .28466892f) / 12f
         fun eye(l: Float): Float { val x = l * 12f; return (if (x <= 1f) kotlin.math.sqrt(x) * .5f else .17883277f * kotlin.math.ln(x - .28466892f) + .55991073f).coerceIn(0f, 1f) }

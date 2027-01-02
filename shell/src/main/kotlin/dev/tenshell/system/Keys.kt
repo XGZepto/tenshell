@@ -37,8 +37,7 @@ class Keys : AccessibilityService() {
     private val hold = Runnable { if (!guard.isKeyguardLocked) { menu.close(); todo = null; Log.i(TAG, "assistant"); getSystemService(SearchManager::class.java).launchAssist(Bundle()) } }
     private var todo: (() -> Unit)? = null; private var taken = false; private var its = false
     /** For apps with an action bar, runs our menu action if the key opened no window. */
-    private val late = Runnable { val t = todo; todo = null; if (windows.size <= stood) t?.invoke() }
-    private var stood = 0
+    private fun late(t: () -> Unit) { todo = null; menu.take(250) { t() } }
     /** Keys pressed down in our menu, so their release is consumed too. */
     private val down = HashSet<Int>()
 
@@ -56,15 +55,15 @@ class Keys : AccessibilityService() {
         if (first) {
             main.removeCallbacks(hold); main.postDelayed(hold, Tap.HOLD)
             val was = menu.up; menu.close()
-            main.removeCallbacks(late); its = false; todo = null
-            if (!was) try { app()?.let { a -> its = a.findAccessibilityNodeInfosByViewId("android:id/action_bar").isNotEmpty(); stood = windows.size; todo = menu.plan(a) } } catch (x: RuntimeException) { Log.w(TAG, "menu", x) }
+            its = false; todo = null
+            if (!was) try { app()?.let { a -> its = a.findAccessibilityNodeInfosByViewId("android:id/action_bar").isNotEmpty(); todo = menu.plan(a) } } catch (x: RuntimeException) { Log.w(TAG, "menu", x) }
             taken = was || todo != null && !its
         }
         if (up) {
             main.removeCallbacks(hold)
             val t = todo
             if (t == null || e.isCanceled || e.eventTime - e.downTime >= Tap.HOLD) todo = null
-            else if (its) main.postDelayed(late, 250) else { todo = null; main.post(t) }
+            else if (its) late(t) else { todo = null; main.post(t) }
         }
         return taken
     }

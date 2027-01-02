@@ -1,0 +1,107 @@
+<resources>
+    <!-- Settings pages drawn as in BlackBerry 10: a flat page, a grey title bar with a blue line, full rows. -->
+    <color name="blue">#0092CC</color>
+    <color name="row">#FFFFFF</color>
+    <color name="row_pressed">#DCEEF6</color>
+    <color name="rule">#E6E6E6</color>
+    <color name="header_rule">#CCCCCC</color>
+    <color name="bar">#F0F0F0</color>
+    <color name="title">#262626</color>
+    <color name="second">#646464</color>
+    <color name="settingslib_materialColorSurfaceContainer">@color/row</color>
+    <color name="settingslib_materialColorSurfaceContainerLow">@color/row</color>
+    <color name="settingslib_text_color_preference_category_title">@color/second</color>
+
+    <attr name="contentScrim" format="reference|color" />
+    <attr name="collapsedTitleTextAppearance" format="reference" />
+    <attr name="collapsedTitleTextColor" format="reference|color" />
+    <attr name="expandedTitleTextAppearance" format="reference" />
+    <attr name="expandedTitleTextColor" format="reference|color" />
+    <attr name="expandedTitleMarginStart" format="dimension" />
+    <attr name="expandedTitleMarginBottom" format="dimension" />
+    <attr name="scrimAnimationDuration" format="integer" />
+    <attr name="scrimVisibleHeightTrigger" format="dimension" />
+    <style name="Bar.Title" parent="">
+        <item name="android:textSize">36px</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">@color/title</item>
+    </style>
+    <style name="SettingsLibCollapsingToolbarLayoutStyle.Expressive" parent="">
+        <item name="contentScrim">@drawable/title_bar</item>
+        <item name="collapsedTitleTextAppearance">@style/Bar.Title</item>
+        <item name="collapsedTitleTextColor">@color/title</item>
+        <item name="expandedTitleTextAppearance">@style/Bar.Title</item>
+        <item name="expandedTitleTextColor">@color/title</item>
+        <item name="expandedTitleMarginStart">20px</item>
+        <item name="expandedTitleMarginBottom">24px</item>
+        <item name="scrimAnimationDuration">0</item>
+        <item name="scrimVisibleHeightTrigger">2000px</item>
+    </style>
+    <style name="ExpressivePreferenceCategoryRelativeLayoutStyle" parent="">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/header</item>
+        <item name="android:paddingStart">10px</item>
+        <item name="android:paddingTop">0px</item>
+        <item name="android:paddingBottom">8px</item>
+    </style>
+    <style name="ExpressivePreferenceCategoryTitleStyle" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">start</item>
+        <item name="android:textAlignment">viewStart</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textFontWeight">600</item>
+        <item name="android:textColor">@color/second</item>
+    </style>
+    <style name="ExpressivePreferenceTextFrameStyle">
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">84px</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">20px</item>
+        <item name="android:paddingVertical">12px</item>
+    </style>
+
+    <!-- Buttons have 4 px corners. -->
+    <attr name="cornerFamily" format="enum"><enum name="rounded" value="0" /></attr>
+    <attr name="cornerSize" format="dimension|fraction" />
+    <style name="ShapeAppearance.M3.Sys.Shape.Corner.Full" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4px</item>
+    </style>
+    <style name="ShapeAppearance.Material3.Corner.Full" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">4px</item>
+    </style>
+
+    <!-- Half of the side margin: an inner and an outer part make 20 px together. -->
+    <dimen name="settingslib_expressive_space_small1">10px</dimen>
+
+    <!-- The icons stand alone in BlackBerry's colours, without a disc behind them. -->
+    <dimen name="dashboard_tile_foreground_image_size">32dp</dimen>
+    <dimen name="dashboard_tile_foreground_image_inset">4dp</dimen>
+    <color name="homepage_blue_bg">#00000000</color>
+    <color name="homepage_blue_variant_bg">#00000000</color>
+    <color name="homepage_cyan_bg">#00000000</color>
+    <color name="homepage_green_bg">#00000000</color>
+    <color name="homepage_grey_bg">#00000000</color>
+    <color name="homepage_orange_bg">#00000000</color>
+    <color name="homepage_pink_bg">#00000000</color>
+    <color name="homepage_purple_bg">#00000000</color>
+    <color name="homepage_red_bg">#00000000</color>
+    <color name="homepage_yellow_bg">#00000000</color>
+    <color name="homepage_blue_fg">#0092CC</color>
+    <color name="homepage_blue_variant_fg">#0092CC</color>
+    <color name="homepage_cyan_fg">#0092CC</color>
+    <color name="homepage_green_fg">#779933</color>
+    <color name="homepage_grey_fg">@color/second</color>
+    <color name="homepage_orange_fg">#F2A900</color>
+    <color name="homepage_pink_fg">#FFB700</color>
+    <color name="homepage_purple_fg">#8F3F97</color>
+    <color name="homepage_red_fg">#D50000</color>
+    <color name="homepage_yellow_fg">#779933</color>
+</resources>

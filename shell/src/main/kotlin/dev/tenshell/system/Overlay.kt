@@ -6,11 +6,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 
-/** A shell window above apps, Android's status bar and the lock screen. With [outside] it is told of touches beside it. */
-class Overlay(context: Context, private val view: View, name: String, height: Int, private val touch: Boolean, private val outside: Boolean = false) {
+/** A shell window above apps, Android's status bar and the lock screen. With [outside] it is told of touches beside it. With [below] it is under our status bar. */
+class Overlay(context: Context, private val view: View, name: String, height: Int, private val touch: Boolean, private val outside: Boolean = false, below: Boolean = false) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val params = WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT, height, WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL, still(touch), PixelFormat.TRANSLUCENT,
+        WindowManager.LayoutParams.MATCH_PARENT, height, if (below) WindowManager.LayoutParams.TYPE_STATUS_BAR_ADDITIONAL else WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL, still(touch), PixelFormat.TRANSLUCENT,
     ).apply {
         gravity = Gravity.TOP; title = name; packageName = context.packageName
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS

@@ -1,0 +1,24 @@
+<resources>
+    <color name="row">#000000</color>
+    <color name="row_pressed">#0B2A38</color>
+    <color name="rule">#262626</color>
+    <color name="header_rule">#3C3C3C</color>
+    <color name="bar">#282828</color>
+    <color name="title">#FAFAFA</color>
+    <color name="second">#969696</color>
+    <color name="homepage_green_fg">#96B83D</color>
+    <color name="homepage_purple_fg">#B46CBC</color>
+    <color name="homepage_red_fg">#F75A4F</color>
+    <color name="homepage_blue_bg">#00010101</color>
+    <color name="homepage_blue_variant_bg">#00010101</color>
+    <color name="homepage_cyan_bg">#00010101</color>
+    <color name="homepage_green_bg">#00010101</color>
+    <color name="homepage_grey_bg">#00010101</color>
+    <color name="homepage_orange_bg">#00010101</color>
+    <color name="homepage_pink_bg">#00010101</color>
+    <color name="homepage_purple_bg">#00010101</color>
+    <color name="homepage_red_bg">#00010101</color>
+    <color name="homepage_yellow_bg">#00010101</color>
+    <color name="settingslib_materialColorSurfaceContainer">#000000</color>
+    <color name="settingslib_materialColorSurfaceContainerLow">#000000</color>
+</resources>

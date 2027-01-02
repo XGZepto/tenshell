@@ -1,0 +1,8 @@
+<resources>
+    <!-- The square BlackBerry 10 phones do not rotate. An app that asks for a wide screen, such as a video player,
+         gets a wide window in the middle of the upright screen. See also allow() in tools/install.sh. -->
+    <bool name="config_supportAutoRotation">false</bool>
+    <item name="config_fixedOrientationLetterboxAspectRatio" format="float" type="dimen">1.7778</item>
+    <item name="config_letterboxVerticalPositionMultiplier" format="float" type="dimen">0.5</item>
+    <color name="config_letterboxBackgroundColor">#000000</color>
+</resources>

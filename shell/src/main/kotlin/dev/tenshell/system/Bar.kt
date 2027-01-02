@@ -91,12 +91,14 @@ class Bar(context: Context, private val status: Status) : View(context) {
     // ---- Space at the right for Android's camera and microphone indicator, first a label and then a dot
 
     private var watched = 0
+    private var located = false
     private var aside = 0f
     private var step: ValueAnimator? = null
     private val dot = Runnable { stepAside(DOT) }
-    private val back = Runnable { stepAside(0f) }
+    private val back = Runnable { stepAside(if (located) DOT else 0f) }
     private fun stepAside(to: Float) { step?.cancel(); step = ValueAnimator.ofFloat(aside, to).apply { duration = 250; addUpdateListener { aside = it.animatedValue as Float; invalidate() }; start() } }
     private fun watch() {
+        if (located != status.located) { located = status.located; if (watched == 0 && status.watched == 0) { removeCallbacks(back); if (located) back.run() else postDelayed(back, 600) } }
         if (watched == status.watched) return
         val more = status.watched > watched; watched = status.watched
         if (watched == 0) { postDelayed(back, 5500); return }

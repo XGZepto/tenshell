@@ -1,0 +1,5 @@
+<!-- BlackBerry's back button: a thin arrow and the slanted blue line. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="72px" android:height="72px" android:viewportWidth="72" android:viewportHeight="72" android:autoMirrored="true">
+    <path android:pathData="M30,20 L16,36 L30,52" android:strokeColor="@color/title" android:strokeWidth="4" />
+    <path android:pathData="M62,8 L52,64" android:strokeColor="@color/blue" android:strokeWidth="3" />
+</vector>

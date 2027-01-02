@@ -1,0 +1,20 @@
+<!-- A row of the first page: 96 px tall, the icon at the left, the name over a grey line of what is inside. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="96px"
+    android:gravity="center_vertical" android:background="@drawable/settingslib_round_background_center" android:baselineAligned="false" android:clipToPadding="false">
+    <LinearLayout android:id="@id/icon_frame" android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" android:orientation="horizontal">
+        <androidx.preference.internal.PreferenceImageView android:id="@android:id/icon" android:layout_width="52px" android:layout_height="52px" android:scaleType="fitCenter" />
+    </LinearLayout>
+    <RelativeLayout android:id="@id/text_frame" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="24px" android:paddingEnd="12px" android:paddingVertical="8px">
+        <TextView android:id="@android:id/title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:singleLine="true" android:ellipsize="marquee"
+            android:textAppearance="?android:attr/textAppearanceListItem" android:textColor="@color/title" android:textAlignment="viewStart" />
+        <TextView android:id="@android:id/summary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="start" android:layout_below="@android:id/title" android:layout_alignStart="@android:id/title"
+            android:textAppearance="?android:attr/textAppearanceSmall" android:textColor="@color/second" android:textAlignment="viewStart" android:maxLines="2" />
+    </RelativeLayout>
+    <FrameLayout android:id="@id/alert_frame" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="end|center_vertical" android:minWidth="60px" android:minHeight="60px" android:visibility="gone">
+        <ImageView android:id="@id/alert_unnumbered" android:layout_width="24px" android:layout_height="24px" android:layout_gravity="center" android:src="@drawable/dot" android:contentDescription="@null" />
+        <FrameLayout android:id="@id/alert_numbered_frame" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:minWidth="36px" android:minHeight="36px">
+            <ImageView android:id="@id/alert_number_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/dot" android:contentDescription="@null" />
+            <TextView android:id="@id/alert_number_fg" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:textColor="#FFFFFF" android:textSize="24px" />
+        </FrameLayout>
+    </FrameLayout>
+</LinearLayout>

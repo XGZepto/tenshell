@@ -180,7 +180,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
 
     private fun act(cell: Int) { val t = tiles.getOrNull(cell / 2) ?: return; if (cell % 2 == 1) t.page() else t.press(); invalidate() }
 
-    private val hold = Runnable { val t = (if (down == SUN) tiles.firstOrNull { it.id == "brightness" } else tiles.getOrNull(down / 2)?.takeIf { down >= 0 }) ?: return@Runnable; down = -1; way = 4; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); t.page(); invalidate() }
+    private val hold = Runnable { val page = if (down == SUN) Tiles.display(context) { hide(0f) } else tiles.getOrNull(down / 2)?.takeIf { down >= 0 }?.page ?: return@Runnable; down = -1; way = 4; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); page(); invalidate() }
 
     // ---- Brightness
 

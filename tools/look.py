@@ -29,7 +29,7 @@ ROLES = {
     'background': ('FFFFFF', '000000'), 'on_background': ('262626', 'FAFAFA'), 'overview_background': ('CCCCCC', '000000'),
     'surface': ('FFFFFF', '000000'), 'surface_dim': ('E6E6E6', '000000'), 'surface_bright': ('FFFFFF', '000000'),
     'surface_variant': ('E6E6E6', '323232'), 'surface_tint': ('646464', '969696'), 'on_surface': ('262626', 'FAFAFA'), 'on_surface_variant': ('646464', '969696'),
-    'surface_container_lowest': ('FFFFFF', '000000'), 'surface_container_low': ('FAFAFA', '141414'), 'surface_container': ('F0F0F0', '262626'),
+    'surface_container_lowest': ('FFFFFF', '000000'), 'surface_container_low': ('FFFFFF', '000000'), 'surface_container': ('FFFFFF', '000000'),
     'surface_container_high': ('FAFAFA', '282828'), 'surface_container_highest': ('E6E6E6', '323232'),
     'inverse_surface': ('282828', 'F0F0F0'), 'inverse_on_surface': ('FAFAFA', '262626'),
     'outline': ('969696', '646464'), 'outline_variant': ('CCCCCC', '3C3C3C'), 'scrim': ('000000', '000000'), 'shadow': ('000000', '000000'),
