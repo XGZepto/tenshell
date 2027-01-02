@@ -53,7 +53,7 @@ object Look {
         light = face("light", R.font.source_light); regular = face("regular", R.font.source_regular)
         semibold = face("semibold", R.font.source_semibold); bold = face("bold", R.font.source_bold)
         lightItalic = face("light_italic", R.font.source_light_italic); italic = face("italic", R.font.source_italic)
-        wallpaper = picture("wallpaper")
+        wallpaper = chosen(context).let { if (it.canRead()) hard(it) else null } ?: picture("wallpaper")
         val own = File("$ORIGINALS/fonts/clock.ttf"); narrow = own.canRead()
         clock = text(100f, if (narrow) face("clock", R.font.source_light) else light, Color.WHITE)
         tall = android.graphics.Rect().let { clock.getTextBounds("0", 0, 1, it); it.height() / 100f }
@@ -80,15 +80,39 @@ object Look {
     /** Sets the Android wallpaper too. It shows before the home screen loads and behind some apps. */
     fun paper(context: Context) = Thread {
         val file = File("$ORIGINALS/wallpaper.png"); val now = file.lastModified(); val kept = context.getSharedPreferences("look", 0)
-        if (kept.getLong("paper", -1) == now) return@Thread
+        if (kept.getLong("paper", -1) == now || chosen(context).exists()) return@Thread
         val m = android.app.WallpaperManager.getInstance(context)
         try { if (file.canRead()) file.inputStream().use { m.setStream(it) } else m.setBitmap(Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }); kept.edit().putLong("paper", now).apply() }
         catch (e: java.io.IOException) { android.util.Log.w("TenShell", "wallpaper: $e") }
     }.start()
 
-    private fun picture(name: String): Bitmap? = File("$ORIGINALS/$name.png").let {
-        if (it.canRead()) BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE }) else null
+    /** The wallpaper set from Pictures or another app. It is used instead of the original one, also before the first unlock. */
+    private fun chosen(c: Context) = File(c.createDeviceProtectedStorageContext().filesDir, "wallpaper.png")
+    fun ownPaper(c: Context) = chosen(c).exists()
+    /** Sets a 720 by 720 wallpaper for the home and lock screens, or the original one with null. [tell]: set Android's wallpaper too. */
+    fun paper(c: Context, b: Bitmap?, tell: Boolean = true) {
+        val f = chosen(c)
+        if (b == null) f.delete() else { val t = File(f.path + ".new"); t.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }; t.renameTo(f) }
+        wallpaper = if (b == null) picture("wallpaper") else hard(f)
+        if (!tell) return
+        val m = android.app.WallpaperManager.getInstance(c); val kept = c.getSharedPreferences("look", 0)
+        try { val all = File("$ORIGINALS/wallpaper.png"); val n = if (b != null) m.setBitmap(b, null, true, BOTH) else if (all.canRead()) all.inputStream().use { m.setStream(it, null, true, BOTH) } else m.setBitmap(Bitmap.createBitmap(720, 720, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }, null, true, BOTH); kept.edit().putInt("paper id", n).apply() }
+        catch (e: java.io.IOException) { android.util.Log.w("TenShell", "wallpaper: $e") }
     }
+    private const val BOTH = android.app.WallpaperManager.FLAG_SYSTEM or android.app.WallpaperManager.FLAG_LOCK
+    /** Another app set Android's wallpaper, so home and the lock screen use it too. */
+    fun paperHeard(c: Context) {
+        val m = android.app.WallpaperManager.getInstance(c); val n = m.getWallpaperId(android.app.WallpaperManager.FLAG_SYSTEM); val kept = c.getSharedPreferences("look", 0)
+        if (n <= 0 || n == kept.getInt("paper id", 0)) return
+        val first = !kept.contains("paper id"); kept.edit().putInt("paper id", n).apply(); if (first && !ownPaper(c)) return
+        val b = try { (m.getDrawable(android.app.WallpaperManager.FLAG_SYSTEM) as? android.graphics.drawable.BitmapDrawable)?.bitmap } catch (e: RuntimeException) { android.util.Log.w("TenShell", "wallpaper: $e"); null } ?: return
+        paper(c, cover(b), false)
+    }
+    /** The middle of a picture as a 720 by 720 wallpaper. */
+    fun cover(b: Bitmap): Bitmap { val s = minOf(b.width, b.height); val soft = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b; return Bitmap.createScaledBitmap(Bitmap.createBitmap(soft, (b.width - s) / 2, (b.height - s) / 2, s, s), 720, 720, true) }
+
+    private fun hard(f: File): Bitmap? = BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.HARDWARE })
+    private fun picture(name: String): Bitmap? = File("$ORIGINALS/$name.png").let { if (it.canRead()) hard(it) else null }
 
     fun appIcon(packageName: String): Bitmap? = picture("apps/$packageName")
 

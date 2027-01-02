@@ -37,6 +37,9 @@ abstract class Row(val key: String, val tall: Float) {
     /** The cell at [x] from the row's left edge. */
     open fun cellAt(x: Float): Act? = cells.asReversed().getOrNull(((W - x) / Item.CELL).toInt())
     open val ticks get() = false
+    /** The row is a line of a grid, where each cell is an item of its own. [keys]: the items in the row. */
+    open val grid get() = false
+    open val keys get() = listOf(key)
 }
 
 /** A header for a day, letter or section. */

@@ -40,6 +40,8 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
     }
 
     // When home is already in front, the End key only sends this broadcast, with no reason set.
+    /** Another app set a wallpaper. Ours is told apart by its number, which is known a moment later. */
+    private val paper = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { home.postDelayed({ dev.tenshell.kit.Desk.work.execute { dev.tenshell.ui.Look.paperHeard(this@HomeActivity); home.post { home.invalidate() } } }, 1500) } }
     private val end = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (inFront && i.getStringExtra("reason") == null) home.goHome() } }
 
     override fun onCreate(saved: Bundle?) {
@@ -62,6 +64,7 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         hub = list
         window.insetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
         apps.registerCallback(changes)
+        @Suppress("DEPRECATION") registerReceiver(paper, IntentFilter(Intent.ACTION_WALLPAPER_CHANGED), RECEIVER_EXPORTED)
         registerReceiver(end, IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS), RECEIVER_EXPORTED)
         home.loadApps()
         view = home; home.requestFocus()
@@ -73,9 +76,9 @@ class HomeActivity : Activity(), Attaches, dev.tenshell.people.Asks {
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { when { name.up -> name.finish(false); card.up -> { card.dismiss(); home.endEdit() }; menu.up -> menu.close(); home.atHub -> pages.back(); else -> home.back() } }
     }
 
-    override fun onResume() { super.onResume(); if (spare) return; inFront = true; ShellService.bar?.invalidate(); home.loadFrames(); hub?.refresh(); pages.top.seen() }
+    override fun onResume() { super.onResume(); if (spare) return; inFront = true; ShellService.bar?.invalidate(); home.invalidate(); home.loadFrames(); hub?.refresh(); pages.top.seen() }
     override fun onPause() { super.onPause(); if (spare) return; inFront = false; card.dismiss(); menu.close(); name.finish(true); name.finish(false); home.endEdit(); ShellService.bar?.invalidate() }
-    override fun onDestroy() { super.onDestroy(); if (spare) return; unregisterReceiver(end); apps.unregisterCallback(changes); if (view === home) view = null }
+    override fun onDestroy() { super.onDestroy(); if (spare) return; unregisterReceiver(end); unregisterReceiver(paper); apps.unregisterCallback(changes); if (view === home) view = null }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); if (!spare) pages.restyle() }
 
     // End and Home keys go to the first app page, or to Active Frames if apps are open. An open message stays.

@@ -69,7 +69,7 @@ abstract class ListPage(context: Context) : Page(context) {
         if (key != null && !scroll.moving && !dragging) list.indices.firstOrNull { list[it].key == key }?.let { scroll.to(tops[it] + off) }
         if (scroll.at > scroll.end && !dragging) scroll.to(scroll.end)
         if (lit != null && list.none { it.key == lit }) lit = null
-        ticks.retainAll(list.map { it.key }.toSet())
+        ticks.retainAll(list.flatMap { it.keys }.toSet())
         invalidate()
     }
 
@@ -243,7 +243,7 @@ abstract class ListPage(context: Context) : Page(context) {
     private var kindLit: Any? = null
     private val litCell: Act? get() {
         val r = litRow ?: return null
-        if (picking != null) return null
+        if (picking != null && !r.grid) return null
         if (cell == LEFT && r.left != null) return r.left
         return if (cell < 0 && r.whole) null else r.cells.getOrNull(cell.coerceIn(0, max(0, r.cells.size - 1)))
     }
@@ -326,7 +326,7 @@ abstract class ListPage(context: Context) : Page(context) {
         val b = y - top - drop + scroll.at
         return rows.indices.firstOrNull { b >= tops[it] && b < tops[it] + rows[it].tall }?.let { rows[it] }
     }
-    private fun cellAt(r: Row, x: Float): Act? = if (picking != null) null else r.cellAt(x - panel.at)
+    private fun cellAt(r: Row, x: Float): Act? = if (picking != null && !r.grid) null else r.cellAt(x - panel.at)
 
     protected open fun tap(x: Float, y: Float) {
         if (panel.at > ICONS) { slide(0f); return }
@@ -363,7 +363,10 @@ abstract class ListPage(context: Context) : Page(context) {
         rise.go(0f, 150f) { pick?.visibility = GONE; slid.clear() }
         invalidate()
     }
-    private fun tick(key: String) {
+    /** Whether an item is selected, and whether any is. */
+    fun ticked(key: String) = key in ticks
+    val ticking get() = ticks.isNotEmpty()
+    fun tick(key: String) {
         val on = ticks.add(key); if (!on) ticks.remove(key)
         slid.getOrPut(key) { Glide { invalidate() } }.go(if (on) 1f else 0f, 150f); picks()
     }
@@ -471,11 +474,13 @@ abstract class ListPage(context: Context) : Page(context) {
     override fun key(code: Int, e: KeyEvent): Boolean {
         if (panel.to >= OPEN) return panelKey(code)
         val bar = pick?.takeIf { selecting } ?: foot
+        // In a grid, the first move to any side brings the focus.
+        if (at == On.NONE && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT) && rows.any { it.grid }) { move(1); return true }
         when (code) {
             KeyEvent.KEYCODE_DPAD_DOWN -> when (at) { On.FOOT -> {}; On.HEAD -> { at = On.NONE; move(1) }; else -> { if (searching) pages.requestFocus(); move(1) } }
             KeyEvent.KEYCODE_DPAD_UP -> if (at == On.FOOT) { bar.light(-1); at = On.LIST; rows.lastOrNull { it.lights && tops[rows.indexOf(it)] < scroll.at + foots - top }?.let { light(it.key) } ?: toHead() } else if (at != On.HEAD) move(-1)
-            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (searching && at == On.HEAD) { if ((code == KeyEvent.KEYCODE_DPAD_LEFT) == (headAt == 1)) toHead() } else if (code == KeyEvent.KEYCODE_DPAD_LEFT) when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> { val r = litRow?.takeIf { picking == null } ?: return false; val least = if (r.left != null) LEFT else if (r.whole) -1 else 0; if (cell <= least) return false; cell--; invalidate() } }
-            else when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> if (searching && at == On.HEAD) { if ((code == KeyEvent.KEYCODE_DPAD_LEFT) == (headAt == 1)) toHead() } else if (code == KeyEvent.KEYCODE_DPAD_LEFT) when (at) { On.FOOT -> bar.step(-1); On.HEAD -> if (unfolds) { headAt = 0; invalidate() }; else -> { val r = litRow?.takeIf { picking == null || it.grid } ?: return false; val least = if (r.left != null) LEFT else if (r.whole) -1 else 0; if (cell <= least) return false; cell--; invalidate() } }
+            else when (at) { On.FOOT -> bar.step(1); On.HEAD -> if (corner != null) { headAt = 1; invalidate() }; else -> { val n = litRow?.takeIf { picking == null || it.grid }?.cells?.size ?: 0; if (n == 0) return false; cell = minOf(cell + 1, n - 1); invalidate() } }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
                 if (at == On.NONE) return false
                 if (e.repeatCount == 0) clicked = e.eventTime

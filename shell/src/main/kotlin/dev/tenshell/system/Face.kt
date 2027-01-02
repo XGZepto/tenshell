@@ -34,7 +34,7 @@ import java.util.Locale
 /** Lock screen content: time, date, notifications, next event or music, and camera, as on a BlackBerry Classic. */
 class Face(context: Context) : View(context) {
     private val guard = context.getSystemService(KeyguardManager::class.java)
-    private val bright = Look.wallpaper != null
+    private val bright get() = Look.wallpaper != null
 
     // ---- Notifications by app
 

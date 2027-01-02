@@ -200,7 +200,7 @@ class CameraActivity : Activity(), TextureView.SurfaceTextureListener, Lens.Even
     private fun open(act: () -> Unit) { if (!locked) act() else getSystemService(KeyguardManager::class.java).requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = act() }) }
     private fun kind(u: Uri) = if (u.path?.contains("video") == true) "video/mp4" else "image/jpeg"
     private fun go(i: Intent) = try { startActivity(i) } catch (e: RuntimeException) { Log.w(Lens.TAG, "open: $e") }
-    fun pictures() { val u = lastAt ?: return; open { go(Intent("com.android.camera.action.REVIEW").setDataAndType(u, kind(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).takeIf { it.resolveActivity(packageManager) != null } ?: Intent(Intent.ACTION_VIEW).setDataAndType(u, kind(u)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }
+    fun pictures() { val u = lastAt ?: return; open { go(Intent(Intent.ACTION_VIEW).setDataAndType(u, kind(u)).setClass(this, dev.tenshell.pics.ShowActivity::class.java)) } }
     fun share() { val u = lastAt ?: return; open { go(Intent.createChooser(Intent(Intent.ACTION_SEND).setType(kind(u)).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) } }
     fun discard() {
         val u = lastAt ?: return

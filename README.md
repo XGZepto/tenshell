@@ -9,7 +9,7 @@ It replaces these parts of Android:
 - Hub, with Peek and message previews
 - Keyboard, with word prediction in five languages
 - Phone, Messages, Contacts and Email
-- Calendar, Camera, Clock and Calculator
+- Calendar, Camera, Pictures, Clock and Calculator
 
 TenShell is written in Kotlin and contains no BlackBerry files. It uses free icons and fonts. You can add the original
 BlackBerry icons, font and wallpapers from your own copy of BlackBerry 10. See [Original BlackBerry assets](#original-blackberry-assets).
@@ -168,6 +168,28 @@ The camera follows the BlackBerry Classic. The picture fills the screen, and the
 
 Tap the picture to focus there. Hold to lock the focus. Drag the small picture in the corner up to see it, share it or
 delete it. Codes are read automatically, and a bar at the top offers to open them.
+
+## Pictures
+
+Pictures shows everything on the phone by month. The side panel has albums, favorites, videos and recently deleted items. Deleted items are kept for 30 days.
+
+Swipe to go to the next picture, and pinch or double-tap to enlarge it. Hold a picture for its menu. Set as Wallpaper uses the part of the picture on the screen. Wallpapers set in other apps work too. Original Wallpaper in the menu brings back the first one.
+
+| Key | Action |
+| --- | --- |
+| Trackpad | Moves between pictures. A click opens one, or plays a video |
+| Space | Next picture. Plays or pauses a video |
+| I, O | Enlarge, reduce |
+| T, B | First, last |
+| L | Slideshow |
+| S, E | Share, edit |
+| F | Favorite |
+| W | Set as wallpaper |
+| R | Rotate |
+| M | Move to another album |
+| P | Properties, and rename |
+| C | Camera |
+| Backspace | Delete |
 
 ## Limitations
 

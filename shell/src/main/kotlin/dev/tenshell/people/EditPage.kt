@@ -201,7 +201,7 @@ class EditPage(context: Context, private val id: Long?, private val given: Given
         }
         private val add = Look.text(28f, Look.regular, 0, android.graphics.Paint.Align.CENTER)
     }
-    private fun take() = pages.push(dev.tenshell.hub.PicturesPage(context, false) { u -> pages.popTo(this); Desk.work.execute {
+    private fun take() = pages.push(dev.tenshell.pics.PicturesPage(context, false) { (u) -> pages.popTo(this); Desk.work.execute {
         val b = try { android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, u)) { d, i, _ -> val s = minOf(i.size.width, i.size.height); d.isMutableRequired = false; d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; if (s > 1440) d.setTargetSampleSize(s / 720) } } catch (e: Exception) { null }
         val s = b?.let { minOf(it.width, it.height) } ?: 0
         val f = b?.let { Bitmap.createScaledBitmap(Bitmap.createBitmap(it, (it.width - s) / 2, (it.height - s) / 2, s, s), minOf(s, 720), minOf(s, 720), true) }
