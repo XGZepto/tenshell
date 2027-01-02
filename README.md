@@ -110,6 +110,12 @@ ringtone, notification and alarm volume separately. The BlackBerry key moves the
 
 The brightness slider is in Quick Settings, below the switches. Tap the sun icon for automatic brightness.
 
+## Calculator
+
+The calculator, tip and converter pages follow BlackBerry 10. Swipe the keys sideways for functions and trigonometry. Pull the display down for earlier sums.
+
+Type with the digits and signs printed on the letter keys. Enter works out the sum, and Backspace deletes. The trackpad moves between the keys.
+
 ## Camera
 
 The camera follows the BlackBerry Classic. The picture fills the screen, and the keys do the work.

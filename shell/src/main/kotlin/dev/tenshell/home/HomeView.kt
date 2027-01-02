@@ -94,9 +94,9 @@ class HomeView(context: Context) : View(context) {
             .filter { !Own.hidden(context, it.componentName.packageName) }
             .map { App(it, bitmap(it), it.label.toString()) }
         val by = list.associateBy { it.key }
-        val folders = Folders.parse(kept.getString("folders", null) ?: "").map { k -> App(null, null, k.name, k.key, k.apps.mapNotNull(by::get)) }.filter { it.inside.isNotEmpty() }
+        val folders = Folders.parse(Own.moved(context, kept.getString("folders", null) ?: "")).map { k -> App(null, null, k.name, k.key, k.apps.mapNotNull(by::get)) }.filter { it.inside.isNotEmpty() }
         val away = folders.flatMap { f -> f.inside.map { it.key } }.toSet()
-        val placed = Places.sorted(list.filter { it.key !in away } + folders, (kept.getString("order", null) ?: "").lines(), { it.key }, { it.name })
+        val placed = Places.sorted(list.filter { it.key !in away } + folders, Own.moved(context, kept.getString("order", null) ?: "").lines(), { it.key }, { it.name })
         post { all = list; settle(placed); frames.forEach(::dressed); invalidate() }
     }
 

@@ -159,6 +159,22 @@
         </activity>
         <!-- The priority puts it before the phone's own camera app. -->
         <activity
+            android:name=".calc.CalcActivity"
+            android:exported="true"
+            android:label="Calculator"
+            android:icon="@drawable/app_calculator"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.tenshell.calc"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/Home">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_CALCULATOR" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <activity
             android:name=".camera.CameraActivity"
             android:process=":camera"
             android:exported="true"
