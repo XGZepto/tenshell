@@ -103,9 +103,15 @@ Hold an icon for one second to edit the home screen.
 With the trackpad, hold the click on an icon to pick it up. Click again to place it. Press the BlackBerry key for more
 options.
 
+## Volume and brightness
+
+The volume keys change the volume in use. Tap the arrow on the volume panel, or pull the panel down, to set media,
+ringtone, notification and alarm volume separately. The BlackBerry key moves the trackpad to the panel.
+
+The brightness slider is in Quick Settings, below the switches. Tap the sun icon for automatic brightness.
+
 ## Limitations
 
-- Phone calls, text messages and headsets need more testing.
 - Google may block email sign-in with the phone's Google account. Use an app password instead.
 - The screen layout only supports 720 x 720 pixels.
 

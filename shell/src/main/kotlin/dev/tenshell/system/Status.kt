@@ -63,6 +63,9 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     var torch = false; private set
     var nfc = false; private set
     var hasNfc = false; private set
+    /** Automatic brightness, and whether the phone has it. */
+    var auto = false; private set
+    val hasAuto = context.resources.run { getIdentifier("config_automatic_brightness_available", "bool", "android").let { it != 0 && getBoolean(it) } }
     /** How many of camera and microphone are in use. */
     var watched = 0; private set
 
@@ -139,6 +142,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         }
         context.registerReceiver(news, f, Context.RECEIVER_EXPORTED)
         for (k in listOf("mobile_data", Settings.Global.AIRPLANE_MODE_ON)) context.contentResolver.registerContentObserver(Settings.Global.getUriFor(k), false, settings)
+        context.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE), false, settings)
         safely("wifi") { nets.registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(), net, main) }
         safely("cell") { phone.registerTelephonyCallback(context.mainExecutor, cell) }
         safely("torch") {
@@ -171,6 +175,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
         saving = power.isPowerSaveMode
         airplane = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) != 0
         location = places.isLocationEnabled
+        auto = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
         safely("nfc") { val a = NfcAdapter.getDefaultAdapter(context); hasNfc = a != null; nfc = a?.isEnabled == true }
         changed()
     }
@@ -184,6 +189,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     fun toggleBluetooth() = set("bluetooth") { blue.adapter?.let { if (bluetooth) it.disable() else it.enable() } }
     fun toggleTorch() = set("torch") { light?.let { cameras.setTorchMode(it, !torch) } }
     fun toggleSaving() = set("saving") { power.setPowerSaveModeEnabled(!saving) }
+    fun toggleAuto() = set("auto") { Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (auto) Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL else Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) }
     fun toggleLocation() = set("location") { LocationManager::class.java.getMethod("setLocationEnabledForUser", Boolean::class.java, android.os.UserHandle::class.java).invoke(places, !location, Process.myUserHandle()) }
     fun toggleNfc() = set("nfc") { NfcAdapter.getDefaultAdapter(context)?.let { if (nfc) it.disable() else it.enable() } }
     fun toggleHotspot() = set("hotspot") {
@@ -233,9 +239,7 @@ class Status(private val context: Context, private val changed: () -> Unit) {
     var brightness: Float
         get() = eye((Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) - 1) / 254f)
         set(v) { val first = wanted == null; wanted = v; if (first) AppLift.work.execute { val w = wanted; wanted = null; if (w != null) safely("brightness") {
-            val r = context.contentResolver
-            if (Settings.System.getInt(r, Settings.System.SCREEN_BRIGHTNESS_MODE, 0) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) Settings.System.putFloat(r, "screen_auto_brightness_adj", w * 2 - 1)
-            Settings.System.putInt(r, Settings.System.SCREEN_BRIGHTNESS, (light(w) * 254 + 1).toInt())
+            Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (light(w) * 254 + 1).toInt())
         } } }
     @Volatile private var wanted: Float? = null
 

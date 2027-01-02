@@ -5,9 +5,14 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.database.ContentObserver
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -16,6 +21,7 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import dev.tenshell.kit.Glide
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.back
 import dev.tenshell.ui.early
 import dev.tenshell.ui.loud
 import java.text.SimpleDateFormat
@@ -40,15 +46,14 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
     private var lit = -1          // Focused cell, tile * 2, plus 1 for the name area.
     private var down = -1
 
-    /** True when the brightness slider is open. Rows below move down and the slider appears in the gap. */
-    private var dims = false
-    private val rowsDown = Glide { invalidate() }
-    private val shade = Glide { invalidate() }
-    private var gripped = false; private var grip = 0f; private var held = -1f
+    // The brightness slider is under the switches, on every page.
+    private var gripped = false; private var near = false; private var grip = 0f; private var held = -1f
+    /** True while the trackpad is on the slider. */
     private var keyed = false
-    private val undim = Runnable { bright() }
+    private val glow = object : ContentObserver(Handler(Looper.getMainLooper())) { override fun onChange(self: Boolean) { if (visibility == VISIBLE && !gripped && SystemClock.uptimeMillis() > quietTo) { held = -1f; invalidate() } } }
+    private var quietTo = 0L
 
-    private val tiles: List<Tile> get() = Tiles.make(context, status, ::bright, { dims }) { hide(0f) }
+    private val tiles: List<Tile> get() = Tiles.make(context, status) { hide(0f) }
     private val pages get() = (tiles.size + PER - 1) / PER
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -61,16 +66,17 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
         visibility = GONE
         isFocusable = true; isFocusableInTouchMode = true; defaultFocusHighlightEnabled = false
         window = Overlay(context, this, "TenShellSheet", android.view.WindowManager.LayoutParams.MATCH_PARENT, touch = true)
+        context.contentResolver.registerContentObserver(Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS), false, glow)
     }
 
-    fun close() { slide?.cancel(); window.close() }
+    fun close() { slide?.cancel(); context.contentResolver.unregisterContentObserver(glow); window.close() }
 
     // ---- Touch
 
     private var caught = 0f
     /** Follows a finger pulling down from the top, at [y]. Nothing shows for the first 100 px. */
     override fun pull(y: Float) { slide?.cancel(); if (foot == 0f) fresh(); foot = (y - 100f).coerceIn(0f, FOOT) }
-    private fun fresh() { page = 0f; lit = -1; dims = false; keyed = false; gripped = false; removeCallbacks(undim); rowsDown.set(0f); shade.set(0f) }
+    private fun fresh() { page = 0f; lit = -1; keyed = false; gripped = false; held = -1f }
     /** Opens the sheet unless the finger was moving back up. [v] is in px/ms. */
     override fun letGo(v: Float) { if (foot > 0f && v > -0.3f) show(v) else hide(v) }
     fun toggle() { if (open) hide(0f) else { fresh(); show(0f) } }
@@ -118,13 +124,14 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
                 if (open) slide?.let { if (it.isRunning) it.cancel() }
                 caught = foot
                 keyed = false
-                if (dims && abs(y - sliderY()) < 50f && abs(x - knob()) < 50f) { way = 3; gripped = true; grip = x - knob(); removeCallbacks(undim) }
+                if (open && foot == FOOT && y in BAND) { if (x < KNOB0 - 30f) down = SUN else { gripped = true; near = abs(x - knob()) < 50f }; if (down == SUN) postDelayed(hold, 500) }
                 else { down = cell(x, y); if (down >= 0) postDelayed(hold, 500) }
                 invalidate()
             }
             MotionEvent.ACTION_MOVE -> {
-                if (way == 0 && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0) && y0 < foot) { way = 1; down = -1; removeCallbacks(hold) }
-                else if (way == 0 && abs(y - y0) > SLOP) { way = 2; down = -1; removeCallbacks(hold) }
+                if (way == 0 && gripped && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0)) { way = 3; grip = if (near) x - knob() else 0f }
+                else if (way == 0 && abs(x - x0) > SLOP && abs(x - x0) > abs(y - y0) && y0 < foot) { way = 1; down = -1; removeCallbacks(hold) }
+                else if (way == 0 && abs(y - y0) > SLOP) { way = 2; down = -1; gripped = false; removeCallbacks(hold) }
                 when (way) {
                     1 -> { page = (page0 - (x - x0) / 720f).let { p -> if (p < 0f) p / 6 else if (p > pages - 1) pages - 1 + (p - pages + 1) / 6 else p }; invalidate() }
                     2 -> foot = (caught + minOf(0f, y - y0)).coerceAtLeast(0f)
@@ -135,7 +142,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
                 speed?.computeCurrentVelocity(1)
                 val vx = speed?.xVelocity ?: 0f; val vy = speed?.yVelocity ?: 0f
                 val tapped = e.actionMasked == MotionEvent.ACTION_UP
-                removeCallbacks(hold); if (gripped) { gripped = false; postDelayed(undim, STAYS) }
+                removeCallbacks(hold); val on = gripped; gripped = false
                 when (way) {
                     1 -> {
                         val moved = (x0 - x) / 720f
@@ -143,7 +150,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
                         turnTo(to.roundToInt().coerceIn(0, pages - 1))
                     }
                     2 -> if (y < y0 && vy < 0.3f) hide(vy) else show(0f)
-                    0 -> if (tapped) { if (y > FOOT || y > 530f) hide(0f) else if (down >= 0) act(down) }
+                    0 -> if (tapped) { if (on) dim(((x - KNOB0) / KNOBWAY).coerceIn(0f, 1f)) else if (down == SUN) status.toggleAuto() else if (y > BAND.endInclusive) hide(0f) else if (down >= 0) act(down) }
                 }
                 down = -1; invalidate()
             }
@@ -162,9 +169,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
     }
 
     private fun cell(x: Float, y: Float): Int {
-        var under = y - 100f
-        val d = dimRow()
-        if (d == 3) { under += 110f * rowsDown.at; if (under > 440f) return -1 } else if (d >= 0 && under > (d + 1) * 110f) { under -= 110f * rowsDown.at; if (under < (d + 1) * 110f) return -1 }
+        val under = y - 100f
         val row = (under / 110f).toInt()
         if (under < 0f || row > 3 || under % 110f > 90f) return -1
         val col = if (x < 358f) 0 else 1; val left = LEFT[col]
@@ -175,53 +180,38 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
 
     private fun act(cell: Int) { val t = tiles.getOrNull(cell / 2) ?: return; if (cell % 2 == 1) t.page() else t.press(); invalidate() }
 
-    private val hold = Runnable { val t = tiles.getOrNull(down / 2)?.takeIf { down >= 0 } ?: return@Runnable; down = -1; way = 4; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); t.page(); invalidate() }
+    private val hold = Runnable { val t = (if (down == SUN) tiles.firstOrNull { it.id == "brightness" } else tiles.getOrNull(down / 2)?.takeIf { down >= 0 }) ?: return@Runnable; down = -1; way = 4; performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); t.page(); invalidate() }
 
     // ---- Brightness
 
-    /** The row of the brightness button, or -1 if the slider is closed or on another page. */
-    private fun dimRow(): Int { if (rowsDown.at == 0f && !dims) return -1; val n = tiles.indexOfFirst { it.id == "brightness" }; return if (n < 0 || n / PER != page.roundToInt()) -1 else n % PER / 2 }
-    private fun sliderY(row: Int = dimRow()) = 100f + minOf(row + 1, 3) * 110f + 44f
-    /** Row offset for the slider. Rows below move down, or all rows move up if the button is in the last row. */
-    private fun room(row: Int, dimmer: Int) = 110f * rowsDown.at * if (dimmer == 3) -1 else if (row > dimmer) 1 else 0
     private fun knob() = KNOB0 + KNOBWAY * if (held >= 0f) held else status.brightness
-
-    private fun bright() {
-        removeCallbacks(undim)
-        if (!dims) {
-            dims = true; held = -1f; postDelayed(undim, STAYS)
-            rowsDown.go(1f, 293f * (1 - rowsDown.at), ease = Glide::straight) { shade.go(1f, 410f, ease = { 1.3f * it - .3f * it * it }) }
-        } else {
-            dims = false; keyed = false
-            shade.go(0f, 380f * shade.at, ease = { it * it }) { rowsDown.go(0f, 293f, ease = Glide::straight) }
-        }
-        invalidate()
-    }
-    private fun dim(to: Float) { held = to; status.brightness = to; invalidate() }
+    private fun dim(to: Float) { held = to; quietTo = SystemClock.uptimeMillis() + 600; status.brightness = to; invalidate() }
 
     // ---- Keys
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
+    override fun dispatchKeyEvent(e: KeyEvent) = back(e) { hide(0f) } || super.dispatchKeyEvent(e)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (loud(code)) return false
         val last = tiles.size * 2 - 1
         if (keyed) {
             when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> dim(((if (held >= 0f) held else status.brightness) + if (code == KeyEvent.KEYCODE_DPAD_RIGHT) .05f else -.05f).coerceIn(0f, 1f))
-                KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BACK -> { if (e.repeatCount == 0) bright(); return true }
-                else -> { keyed = false; invalidate() }
+                KeyEvent.KEYCODE_DPAD_UP -> { keyed = false; invalidate() }
+                KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_ESCAPE -> if (e.repeatCount == 0) hide(0f)
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> {}
+                else -> return super.onKeyDown(code, e)
             }
-            removeCallbacks(undim); if (dims) postDelayed(undim, STAYS)
             return true
         }
         when (code) {
-            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_ESCAPE -> { if (e.repeatCount == 0) hide(0f) }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_ESCAPE -> { if (e.repeatCount == 0) hide(0f) }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 val first = page.roundToInt() * PER * 2
                 lit = when {
                     lit < 0 -> first
                     code == KeyEvent.KEYCODE_DPAD_UP -> if (lit - 4 >= first) lit - 4 else if (first > 0) { turnTo(page.roundToInt() - 1); (lit - 4).let { if (tiles[it / 2].single) it / 2 * 2 else it } } else lit
-                    code == KeyEvent.KEYCODE_DPAD_DOWN -> if (lit + 4 <= minOf(last, first + PER * 2 - 1)) lit + 4 else if (page.roundToInt() + 1 < pages && lit + 4 >= first + PER * 2) { turnTo(page.roundToInt() + 1); minOf(last, lit + 4).let { if (tiles[it / 2].single) it / 2 * 2 else it } } else lit
+                    code == KeyEvent.KEYCODE_DPAD_DOWN -> if (lit + 4 <= minOf(last, first + PER * 2 - 1)) lit + 4 else { keyed = true; lit }
                     else -> {
                         val step = if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
                         // A single-button tile counts as one step.
@@ -236,7 +226,7 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
                 }
                 invalidate()
             }
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> if (e.repeatCount == 0 && lit >= 0) { val was = dims; act(lit); if (dims && !was) keyed = true }
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> if (e.repeatCount == 0 && lit >= 0) act(lit)
             else -> return super.onKeyDown(code, e)
         }
         return true
@@ -255,17 +245,16 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
             val now = n == page.roundToInt(); fill.color = if (now) Color.WHITE else 0xFF646464.toInt()
             c.drawCircle(360f - (pages - 1) * 9f + n * 18f, 89f, if (now) 2.5f else 3.5f, fill)
         }
-        val dimmer = if (rowsDown.at > 0f) all.indexOfFirst { it.id == "brightness" } else -1
         c.save(); c.clipRect(0f, 84f, 720f, 535f)
         for ((n, t) in all.withIndex()) {
-            val x = LEFT[n % 2] + (n / PER - page) * 720f; val y = 100f + n % PER / 2 * 110f + if (dimmer >= 0 && n / PER == dimmer / PER) room(n % PER / 2, dimmer % PER / 2) else 0f
+            val x = LEFT[n % 2] + (n / PER - page) * 720f; val y = 100f + n % PER / 2 * 110f
             if (x > 720f || x < -320f) continue
             tile(c, t, x, y, if (down / 2 == n && down >= 0) down else if (lit / 2 == n && lit >= 0 && !keyed) lit else -1)
         }
-        if (dimmer >= 0 && shade.at > 0f) slider(c, (dimmer / PER - page) * 720f, sliderY(dimmer % PER / 2))
         c.restore()
+        slider(c)
         fill.color = 0xFF2E2E2E.toInt()
-        for (y in intArrayOf(551, 561, 571)) c.drawRect(334f, y - 1f, 383f, y + 1f, fill)
+        for (y in intArrayOf(631, 641, 651)) c.drawRect(334f, y - 1f, 383f, y + 1f, fill)
         c.restore()
         val now = Date()
         c.drawText(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(now), 6f, 71f, date)
@@ -289,13 +278,14 @@ class Sheet(context: Context, private val status: Status) : View(context), Drawn
         if (under != null) c.drawText(TextUtils.ellipsize(under, second, 196f, TextUtils.TruncateAt.END).toString(), left, y + 77f, second)
     }
 
-    private fun slider(c: Canvas, x0: Float, y: Float) {
-        val a = shade.at; val x = x0 + knob(); val on = gripped || keyed
-        fill.color = Look.fade(0xFF282828.toInt(), a); c.drawRect(x0 + 47f, y - 2f, x0 + 673f, y + 2f, fill)
-        fill.color = Look.fade(0xFF087099.toInt(), a); c.drawRect(x0 + 47f, y - 2f, x, y + 2f, fill)
-        if (on) { fill.color = Look.fade(0x33FFFFFF, a); c.drawCircle(x, y, 40.5f, fill) }
-        fill.color = Look.fade(if (on) Color.WHITE else 0xFF727272.toInt(), a); c.drawCircle(x, y, 22.5f, fill)
+    private fun slider(c: Canvas) {
+        val x = knob(); val y = (BAND.start + BAND.endInclusive) / 2; val on = gripped || keyed
+        Look.tile(c, "qs-brightness", LEFT[0] + 45f, y, if (status.auto) Look.ACCENT else Color.WHITE)
+        fill.color = 0xFF282828.toInt(); c.drawRect(KNOB0, y - 2f, KNOB0 + KNOBWAY, y + 2f, fill)
+        fill.color = 0xFF087099.toInt(); c.drawRect(KNOB0, y - 2f, x, y + 2f, fill)
+        if (on) { fill.color = 0x33FFFFFF; c.drawCircle(x, y, 40.5f, fill) }
+        fill.color = if (on) Color.WHITE else 0xFF727272.toInt(); c.drawCircle(x, y, 22.5f, fill)
     }
 
-    private companion object { const val FOOT = 585f; const val PER = 8; const val SLOP = 12f; const val STAYS = 5000L; const val KNOB0 = 46.5f; const val KNOBWAY = 624f; val LEFT = floatArrayOf(26f, 373f) }
+    private companion object { const val FOOT = 665f; const val PER = 8; const val SLOP = 12f; const val SUN = -2; const val KNOB0 = 146f; const val KNOBWAY = 522f; val BAND = 532f..612f; val LEFT = floatArrayOf(26f, 373f) }
 }

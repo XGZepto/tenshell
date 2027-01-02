@@ -6,8 +6,8 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 
-/** A shell window above apps, Android's status bar and the lock screen. */
-class Overlay(context: Context, private val view: View, name: String, height: Int, private val touch: Boolean) {
+/** A shell window above apps, Android's status bar and the lock screen. With [outside] it is told of touches beside it. */
+class Overlay(context: Context, private val view: View, name: String, height: Int, private val touch: Boolean, private val outside: Boolean = false) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT, height, WindowManager.LayoutParams.TYPE_STATUS_BAR_SUB_PANEL, still(touch), PixelFormat.TRANSLUCENT,
@@ -46,5 +46,5 @@ class Overlay(context: Context, private val view: View, name: String, height: In
 
     private fun still(touch: Boolean) = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
         WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
-        (if (touch) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        (if (touch) 0 else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) or (if (outside) WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH else 0)
 }

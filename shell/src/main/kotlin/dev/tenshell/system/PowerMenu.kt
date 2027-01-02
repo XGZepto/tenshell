@@ -18,6 +18,7 @@ import android.view.View
 import android.view.WindowManager
 import com.android.internal.os.TransferPipe
 import dev.tenshell.ui.Look
+import dev.tenshell.ui.back
 import dev.tenshell.ui.early
 import dev.tenshell.ui.loud
 
@@ -92,10 +93,10 @@ class PowerMenu(context: Context) : View(context) {
     }
 
     override fun onKeyPreIme(code: Int, e: KeyEvent) = early(code, e, ::onKeyDown)
+    override fun dispatchKeyEvent(e: KeyEvent) = back(e) { hide() } || super.dispatchKeyEvent(e)
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (loud(code)) return false
         when (code) {
-            KeyEvent.KEYCODE_BACK -> hide()
             KeyEvent.KEYCODE_DPAD_LEFT -> lit = if (lit < 0) 0 else maxOf(0, lit - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> lit = if (lit < 0) 0 else minOf(2, lit + 1)
             KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER -> if (lit >= 0 && e.repeatCount == 0) choose(lit)

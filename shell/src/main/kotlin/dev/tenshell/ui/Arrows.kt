@@ -12,3 +12,10 @@ fun loud(code: Int) = when (code) {
     KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> true
     else -> KeyEvent.isMediaSessionKey(code)
 }
+
+/** Closes a panel when Back is released. Closing on the press would send the release to the app below. */
+inline fun back(e: KeyEvent, act: () -> Unit): Boolean {
+    if (e.keyCode != KeyEvent.KEYCODE_BACK) return false
+    if (e.action == KeyEvent.ACTION_UP && !e.isCanceled) act()
+    return true
+}

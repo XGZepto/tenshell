@@ -54,7 +54,7 @@ class ShellService : Service() {
         playing = Playing(this).also { it.heard += tunes }
         bar = Bar(this, s); sheet = Sheet(this, s); cover = Cover(this, s); preview = Preview(this); reminder = Reminder(this).also { it.look() }; volume = Volume(this, playing!!); power = PowerMenu(this); Lamp.open(this)
         Lines.heard += calls
-        top = TopEdge({ dev.tenshell.home.HomeActivity.view?.takeIf { dev.tenshell.home.HomeActivity.inFront && it.scrolled && cover?.up != true }?.drawnBack }) { cover?.takeIf { it.up }.let { if (it != null) it.night() else sheet?.takeIf { s -> !s.open } } }
+        top = TopEdge({ dev.tenshell.home.HomeActivity.view?.takeIf { dev.tenshell.home.HomeActivity.inFront && it.scrolled && cover?.up != true }?.drawnBack }) { if (volume?.visibility == android.view.View.VISIBLE) null else cover?.takeIf { it.up }.let { if (it != null) it.night() else sheet?.takeIf { s -> !s.open } } }
         getSystemService(StatusBarManager::class.java).disable(
             StatusBarManager.DISABLE_EXPAND or StatusBarManager.DISABLE_CLOCK or StatusBarManager.DISABLE_SYSTEM_INFO or StatusBarManager.DISABLE_NOTIFICATION_ICONS or StatusBarManager.DISABLE_ONGOING_CALL_CHIP,
         )
