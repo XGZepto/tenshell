@@ -16,6 +16,7 @@ import dev.tenshell.kit.Field
 import dev.tenshell.kit.Glide
 import dev.tenshell.kit.Held
 import dev.tenshell.kit.Part
+import dev.tenshell.kit.pill
 import dev.tenshell.kit.Stop
 import dev.tenshell.ui.Look
 import dev.tenshell.ui.Scroll
@@ -119,17 +120,10 @@ class Switch(private val words: String, start: Boolean, private val turned: (Boo
     override fun draw(c: Canvas, y: Float) {
         val p = form.paint; val lit = form.lights(this); val bright = form.colors.bright; val mid = y + 43f; val t = tint.at
         ink.color = form.colors.text; val s = Look.short(words, ink, 560f); c.drawText(s, 0, s.length, 16f, y + 54f, ink)
-        // With trackpad focus the pill is darker and the knob has a halo.
-        p.color = Look.mix(if (bright) (if (lit) 0xFF909090 else 0xFFCCCCCC).toInt() else (if (lit) 0xFF383838 else 0xFF4A4A4A).toInt(), if (lit) DEEP else Look.ACCENT, t)
-        c.drawRoundRect(608f, mid - 28f, 704f, mid + 28f, 28f, 28f, p)
-        val x = 636f + 40f * knob.at
-        if (lit) { p.color = Look.fade(DEEP, .5f); c.drawCircle(x, mid, 41f, p) } else if (form.presses(this)) { p.color = if (bright) 0x26000000 else 0x26FFFFFF; c.drawCircle(x, mid, 41f, p) }
-        p.color = Color.WHITE; c.drawCircle(x, mid, 22f, p)
-        p.style = Paint.Style.STROKE; p.strokeWidth = 2f; p.color = Look.fade(0xFF989898.toInt(), 1f - t); c.drawCircle(x, mid, 7f, p); p.style = Paint.Style.FILL
-        p.color = Look.fade(Look.FOCUS, t); c.drawRect(x - 1f, mid - 8f, x + 1f, mid + 8f, p)
+        pill(c, p, 656f, mid, knob.at, t, lit, form.presses(this), bright)
         p.color = form.colors.rule; c.drawRect(0f, y + 86f, 720f, y + 88f, p)
     }
-    private companion object { val ink = Look.text(31.7f, Look.regular, 0); const val DEEP = 0xFF087099.toInt() }
+    private companion object { val ink = Look.text(31.7f, Look.regular, 0) }
 }
 
 /** An attachment of the message being written. [step] is the download progress, null when complete. */

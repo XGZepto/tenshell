@@ -1,0 +1,22 @@
+<resources>
+    <dimen name="m3_sys_shape_corner_value_extra_extra_large">4dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_extra_large">4dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_extra_large_increased">4dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_extra_small">2dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_large">2dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_large_increased">2dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_medium">2dp</dimen>
+    <dimen name="m3_sys_shape_corner_value_small">2dp</dimen>
+    <dimen name="mtrl_shape_corner_size_large_component">2dp</dimen>
+    <dimen name="mtrl_shape_corner_size_medium_component">2dp</dimen>
+    <dimen name="mtrl_shape_corner_size_small_component">2dp</dimen>
+    <dimen name="list_item_default_corner_radius">0dp</dimen>
+    <!-- The open tab is accent, without a pill behind it. -->
+    <dimen name="m3_bottom_nav_item_active_indicator_height">0dp</dimen>
+    <dimen name="m3_bottom_nav_item_active_indicator_width">0dp</dimen>
+    <dimen name="m3_bottom_nav_item_expanded_active_indicator_height">0dp</dimen>
+    <dimen name="m3_comp_nav_bar_item_vertical_active_indicator_width">0dp</dimen>
+    <dimen name="m3_comp_nav_bar_item_vertical_active_indicator_height">0dp</dimen>
+    <attr name="cornerSize" format="dimension|fraction" />
+    <style name="ShapeAppearance.M3.Sys.Shape.Corner.Full" parent=""><item name="cornerSize">2dp</item></style>
+</resources>

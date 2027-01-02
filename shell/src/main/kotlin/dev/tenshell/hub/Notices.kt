@@ -93,7 +93,7 @@ class Notices : NotificationListenerService() {
         private fun dull(n: StatusBarNotification) = n.packageName == "android" && n.notification.category in setOf(null, Notification.CATEGORY_SYSTEM, Notification.CATEGORY_STATUS)
         fun active() = all().filter(::plain)
         /** Ongoing items, such as a download, navigation or a timer. */
-        fun going() = all().filter { (it.isOngoing || it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && it.packageName != "android" && (it.packageName != "com.android.systemui" || "screen_record" in it.notification.channelId.orEmpty()) && it.packageName != "dev.tenshell" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && it.notification.category !in setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT) && !it.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && !isDue(it) }
+        fun going() = all().filter { (it.isOngoing || it.notification.flags and Notification.FLAG_FOREGROUND_SERVICE != 0) && it.packageName != "android" && (it.packageName != "com.android.systemui" || "screen_record" in it.notification.channelId.orEmpty()) && (it.packageName != "dev.tenshell" || it.notification.channelId == "timer") && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && it.notification.category !in setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT) && !it.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) && !isDue(it) }
         /** A ringing alarm or a starting event, which needs a response. */
         fun isDue(n: StatusBarNotification) = n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && (n.packageName in clocks && importance(n) >= 4) || n.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 && when (n.notification.category) {
             Notification.CATEGORY_ALARM -> n.notification.fullScreenIntent != null || n.notification.actions.orEmpty().any { a -> a.title?.toString()?.lowercase()?.let { "dismiss" in it || "stop" in it } == true } && importance(n) >= 4
@@ -103,7 +103,7 @@ class Notices : NotificationListenerService() {
         /** Not every calendar app marks its notifications as events. */
         private val calendars by lazy { live?.packageManager?.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
         /** Clock apps also announce upcoming and snoozed alarms. Those only go to the Hub. */
-        private val clocks by lazy { live?.packageManager?.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
+        private val clocks by lazy { live?.packageManager?.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() - "dev.tenshell" }
         fun due() = all().filter(::isDue)
         private fun importance(n: StatusBarNotification) = Ranking().let { r -> if (live?.currentRanking?.getRanking(n.key, r) == true) r.importance else 0 }
         fun later(key: String, ms: Long) { try { live?.snoozeNotification(key, ms) } catch (e: RuntimeException) { Log.w(TAG, "snooze", e) } }

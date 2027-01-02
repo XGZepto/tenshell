@@ -20,7 +20,7 @@ import kotlin.math.abs
 /** An ongoing item as in BlackBerry 10's Transfers list, such as a download, navigation or a timer. */
 class Going(private val context: Context, val note: StatusBarNotification) : Row("going${note.key}", (if (note.notification.extras.run { getInt(Notification.EXTRA_PROGRESS_MAX) > 0 || getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE) }) 112f else 88f) * Type.k) {
     private val x = note.notification.extras
-    private val app = AppTalk.label(context, note.packageName)
+    private val app = if (note.packageName == context.packageName) "Clock" else AppTalk.label(context, note.packageName)
     /** Measured values, such as a timer or a workout, each with a label. */
     private val measured = measured(context, note.notification)
     private val told = x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().ifEmpty { app }

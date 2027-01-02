@@ -10,16 +10,11 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.SystemClock
-import android.text.format.DateFormat
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import dev.tenshell.clock.Dial
 import dev.tenshell.ui.Look
-import java.util.Calendar
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.pow
-import kotlin.math.sin
 
 /**
  * BlackBerry's bedside clock, pulled down over the lock screen. It shows dim numbers on black, and
@@ -100,15 +95,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val number = Look.text(50f, Look.semibold, INK, Paint.Align.CENTER)
-    private val half = Look.text(26f, Look.regular, INK, Paint.Align.CENTER)
     private val row = Look.text(37f, Look.regular, 0xFFFAFAFA.toInt()); private val name = Look.text(33f, Look.semibold, Color.BLACK, Paint.Align.CENTER)
-
-    /** A point on the rounded square ring, with 0 degrees at twelve o'clock. */
-    private fun at(a: Float, deg: Float, then: (Float, Float) -> Unit) {
-        val t = deg * PI / 180; val r = a / (abs(sin(t)).pow(4.0) + abs(cos(t)).pow(4.0)).pow(.25)
-        then(360f + (r * sin(t)).toFloat(), MID - (r * cos(t)).toFloat())
-    }
 
     override fun onDraw(c: Canvas) {
         fill.color = Color.BLACK; c.drawRect(0f, 0f, 720f, edge, fill)
@@ -123,8 +110,8 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         // While ringing, the bright face fades in over one second.
         val day = if (rung < 0) 0f else (rung / 1000f).coerceAtMost(1f)
         if (rung >= 0) dawn(c, rung)
-        if (day < 1f) face(c, NIGHT, 1f - day)
-        if (day > 0f) face(c, DAY, day)
+        if (day < 1f) Dial.draw(c, Dial.NIGHT, MID, Dial.half(context), 1f - day, lit)
+        if (day > 0f) Dial.draw(c, Dial.DAY, MID, Dial.half(context), day)
         if (rung >= 0) { name.alpha = 255; Look.short(ringing!!, name, 680f).let { c.drawText(it, 0, it.length, 360f, 56f, name) } }
         else if (lit > 0f) lit(c)
         c.restore()
@@ -141,32 +128,6 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
         c.drawRect(0f, 0f, 720f, 720f, hole)
     }
     private val hole = Paint()
-
-    private class Tint(val rail: Int, val hours: Int, val minutes: Int, val words: Int, val hour: Int, val hourFoot: Int, val minute: Int, val minuteFoot: Int, val second: Int)
-
-    private fun face(c: Canvas, t: Tint, alpha: Float) {
-        val layer = if (alpha < 1f) c.saveLayerAlpha(0f, 0f, 720f, 720f, (alpha * 255).toInt()) else -1
-        val rail = if (t === NIGHT) lit else 1f
-        if (rail > 0f) {
-            line.color = t.rail; line.alpha = (rail * 255).toInt(); line.strokeWidth = 12f
-            val p = Path(); for (a in 0..360 step 2) at(210f, a.toFloat()) { x, y -> if (a == 0) p.moveTo(x, y) else p.lineTo(x, y) }; p.close(); c.drawPath(p, line)
-        }
-        line.strokeCap = Paint.Cap.BUTT
-        for (m in 0 until 60) if (m % 15 !in setOf(0, 1, 14)) at(196f, m * 6f) { x0, y0 -> at(if (m % 5 == 0) 172f else 186f, m * 6f) { x1, y1 -> line.color = if (m % 5 == 0) t.hours else t.minutes; line.strokeWidth = if (m % 5 == 0) 6f else 2.5f; c.drawLine(x0, y0, x1, y1, line) } }
-        line.strokeCap = Paint.Cap.ROUND
-        number.color = t.words; c.drawText("12", 361f, MID - 155f, number); c.drawText("6", 360f, MID + 192f, number); c.drawText("3", 540f, MID + 18f, number); c.drawText("9", 181f, MID + 18f, number)
-        val now = Calendar.getInstance(); val h = now[Calendar.HOUR_OF_DAY]; val m = now[Calendar.MINUTE]; val s = now[Calendar.SECOND]
-        half.color = t.words; if (!DateFormat.is24HourFormat(context)) c.drawText(if (h < 12) "AM" else "PM", 360f, MID - 91f, half)
-        c.save(); c.rotate(h % 12 * 30f + m / 2f, 360f, MID)
-        // The hour hand has an open slot, 3 wide, in its tip.
-        slot.reset(); slot.fillType = Path.FillType.EVEN_ODD; slot.addRoundRect(356f, MID - 104.5f, 364f, MID - 33f, floatArrayOf(4f, 4f, 4f, 4f, 0f, 0f, 0f, 0f), Path.Direction.CW); slot.addRect(358.5f, MID - 101.5f, 361.5f, MID - 84.5f, Path.Direction.CW)
-        fill.color = t.hour; c.drawPath(slot, fill); fill.color = t.hourFoot; c.drawRect(356f, MID - 33f, 364f, MID, fill); c.drawCircle(360f, MID, 12.5f, fill); c.restore()
-        c.save(); c.rotate(m * 6f + s / 10f, 360f, MID)
-        fill.color = t.minute; c.drawRoundRect(358f, MID - 153.5f, 362f, MID - 43.5f, 2f, 2f, fill); fill.color = t.minuteFoot; c.drawRect(358f, MID - 43.5f, 362f, MID, fill); c.drawCircle(360f, MID, 12.5f, fill); c.restore()
-        c.save(); c.rotate(s * 6f, 360f, MID); fill.color = t.second; c.drawRect(359f, MID - 193.5f, 361f, MID + 32.5f, fill); c.drawCircle(360f, MID, 6.5f, fill); c.restore()
-        if (layer >= 0) c.restoreToCount(layer)
-    }
-    private val slot = Path()
 
     /** Draws the next alarm at the bottom and the alarm list button at the top right. */
     private fun lit(c: Canvas) {
@@ -188,9 +149,7 @@ class Bedside(context: Context, private val stay: (on: Boolean, light: Float) ->
     }
 
     private companion object {
-        const val TAB = 76f; const val INK = 0xFF7F2205.toInt(); const val MID = 305f
-        val NIGHT = Tint(0xFF1F1F1F.toInt(), INK, INK, INK, 0xFFFF5400.toInt(), 0xFF282828.toInt(), 0xFFFF3C00.toInt(), 0xFF353535.toInt(), 0xFF282828.toInt())
-        val DAY = 0xFF646464.toInt().let { Tint(0xFFF5F5F5.toInt(), 0xFFFF3333.toInt(), 0xFF969696.toInt(), it, it, it, it, it, 0xFF0092CC.toInt()) }
+        const val TAB = 76f; const val MID = 305f
         val MOON = Path().apply {
             addCircle(48.5f, 34.7f, 15.4f, Path.Direction.CW); op(Path().apply { addCircle(56.4f, 30.5f, 14.9f, Path.Direction.CW) }, Path.Op.DIFFERENCE)
             op(Path().apply { addRoundRect(50f, 36.2f, 67.2f, 40.5f, 2.1f, 2.1f, Path.Direction.CW) }, Path.Op.UNION)

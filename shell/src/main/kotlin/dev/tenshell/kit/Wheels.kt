@@ -7,16 +7,16 @@ import android.view.KeyEvent
 import dev.tenshell.ui.Look
 
 /**
- * Three picker wheels side by side, 240 px tall. [word] gives the text [off] rows from the chosen one
+ * Picker wheels side by side, 240 px tall. [word] gives the text [off] rows from the chosen one
  * in a column, with a small note for the chosen row. [able] is false for a grey row.
  */
-class Wheels(private val wide: Float, private val word: (col: Int, off: Int) -> Pair<String, String>, private val able: (Int, Int) -> Boolean = { _, _ -> true }, private val turned: (col: Int, by: Int) -> Unit) {
-    private val each = wide / 3
-    private val wheels = Array(3) { Wheel() }
+class Wheels(private val wide: Float, private val word: (col: Int, off: Int) -> Pair<String, String>, private val able: (Int, Int) -> Boolean = { _, _ -> true }, val cols: Int = 3, private val turned: (col: Int, by: Int) -> Unit) {
+    private val each = wide / cols
+    private val wheels = Array(cols) { Wheel() }
     private var held = 0
     /** The wheel the trackpad turns, or -1. */
     var inside = -1
-    fun grab(x: Float) { held = (x / each).toInt().coerceIn(0, 2); wheels[held].grab() }
+    fun grab(x: Float) { held = (x / each).toInt().coerceIn(0, cols - 1); wheels[held].grab() }
     fun drag(by: Float) = wheels[held].drag(by) { turned(held, it) }
     /** [speed] is in px per second. */
     fun let(speed: Float) = wheels[held].let(speed / 1000f)
@@ -32,7 +32,7 @@ class Wheels(private val wide: Float, private val word: (col: Int, off: Int) -> 
 
     /** [bright] is for the page or dialog below it. [lit] is the wheel with trackpad focus. */
     fun draw(c: Canvas, x0: Float, top: Float, bright: Boolean, lit: Int, grey: Boolean = true) {
-        for (n in 0..2) {
+        for (n in 0 until cols) {
             val x = x0 + each * n; val w = wheels[n]; val inUse = inside == n || w.moving || lit == n
             p.color = if (!grey) Color.WHITE else if (bright) 0xFFF3F3F3.toInt() else 0xFF191919.toInt(); c.drawRect(x, top, x + each, top + 240f, p)
             p.color = if (inUse) Look.FOCUS else if (!grey) Color.WHITE else if (bright) 0xFFFAFAFA.toInt() else 0xFF0F0F0F.toInt(); c.drawRect(x, top + 80f, x + each, top + 160f, p)

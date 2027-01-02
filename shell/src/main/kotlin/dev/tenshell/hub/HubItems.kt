@@ -105,7 +105,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
             }
         }
         val told = part("notices") {
-            Notices.active().filter { n -> n.packageName != context.packageName && Notices.talkOf(n) == null && !Notices.isDue(n) && !(n.notification.category == Notification.CATEGORY_MISSED_CALL && calls.isNotEmpty()) }.mapNotNull(::notice)
+            Notices.active().filter { n -> (n.packageName != context.packageName || n.notification.channelId == "missed") && Notices.talkOf(n) == null && !Notices.isDue(n) && !(n.notification.category == Notification.CATEGORY_MISSED_CALL && calls.isNotEmpty()) }.mapNotNull(::notice)
         }
         val mail = part("mail") { letters(context, Letters.of(context).hub()) }
         HubItem.seen.retainAll(told.map { it.note!!.key }.toSet())
@@ -132,7 +132,7 @@ class HubItems(private val context: Context, private val changed: () -> Unit) {
         val title = x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (x.getCharSequence(Notification.EXTRA_TEXT) ?: x.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
         if (title.isEmpty() && text.isEmpty()) return null
-        val app = AppTalk.label(context, n.packageName)
+        val app = if (n.packageName == context.packageName) "Clock" else AppTalk.label(context, n.packageName)
         return HubItem(n.key, Kind.NOTICE, n.packageName, "bell-fill", Glyphs.of(context, n.packageName, n.notification.smallIcon), GOLD, title.ifEmpty { app }, text.replace('\n', ' ').ifEmpty { app },
             n.postTime, if (n.key in HubItem.seen) 0 else 1, n.packageName + "|", false, code = Notices.codeIn("$title $text"), note = n, colour = Glyphs.colour(context, n.packageName))
     }

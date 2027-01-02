@@ -224,6 +224,7 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
 
     /** Opens the menu, from the BlackBerry key or the three dots. */
     fun menu() {
+        top.chosen()?.let { menu.open(it, emptyList()); return }
         val lit = top.litActs()
         val acts = top.acts()
         if (acts.isEmpty() && lit == null) return

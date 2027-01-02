@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="90dp" android:height="90dp" android:viewportWidth="256" android:viewportHeight="256">
+    <path android:fillColor="#1E1E1E" android:pathData="M0 0H256V256H0Z" />
+    <path android:strokeColor="#4A4A4A" android:strokeWidth="10" android:pathData="M128 34C204 34 222 52 222 128C222 204 204 222 128 222C52 222 34 204 34 128C34 52 52 34 128 34Z" />
+    <path android:fillColor="#FFF" android:pathData="M124 52H132V72H124Z M124 184H132V204H124Z M52 124H72V132H52Z M184 124H204V132H184Z" />
+    <path android:strokeColor="#FFF" android:strokeWidth="9" android:strokeLineCap="round" android:pathData="M128 128L92 94 M128 128L170 84" />
+    <path android:strokeColor="#0092CC" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M128 128V186" />
+    <path android:fillColor="#0092CC" android:pathData="M128 119A9 9 0 1 0 128 137A9 9 0 1 0 128 119Z" />
+</vector>

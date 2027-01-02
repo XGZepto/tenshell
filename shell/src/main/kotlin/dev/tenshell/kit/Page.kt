@@ -39,6 +39,8 @@ abstract class Page(context: Context) : FrameLayout(context) {
     open fun acts(): List<Act> = emptyList()
     /** The focused item's menu, opened with MORE. */
     open fun litActs(): Held? = null
+    /** The menu for several selected items, or null when nothing is being selected. */
+    open fun chosen(): Held? = null
     /** Whether a right swipe starting here may go back. */
     open fun lets(x: Float, y: Float) = true
     open fun restyle() { colors = Look.colors(context); invalidate(); foot.invalidate() }

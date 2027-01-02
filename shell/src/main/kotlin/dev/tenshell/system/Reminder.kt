@@ -84,8 +84,8 @@ class Reminder(context: Context) : View(context) {
     private val tick = object : Runnable { override fun run() { invalidate(); postDelayed(this, 5000) } }
 
     private fun due(n: StatusBarNotification): Due {
-        val x = n.notification.extras; val measured = Going.measured(context, n.notification); val timer = measured.isNotEmpty(); val alarm = timer || n.notification.category == Notification.CATEGORY_ALARM
-        val name = if (timer) measured[0].label?.toString().orEmpty() else x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(); val text = x.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val x = n.notification.extras; val measured = Going.measured(context, n.notification); val timer = measured.isNotEmpty() || x.getBoolean(dev.tenshell.clock.Ringer.TIMES); val alarm = timer || n.notification.category == Notification.CATEGORY_ALARM
+        val name = if (measured.isNotEmpty()) measured[0].label?.toString().orEmpty() else x.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(); val text = x.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         var start = 0L; var place = ""; var colour = n.notification.color.takeIf { it != 0 } ?: Look.ACCENT
         if (!alarm) try {
             val a = CalendarContract.CalendarAlerts.CONTENT_URI

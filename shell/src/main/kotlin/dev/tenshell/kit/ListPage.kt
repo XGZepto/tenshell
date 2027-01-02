@@ -103,8 +103,9 @@ abstract class ListPage(context: Context) : Page(context) {
         if (searching) {
             val menu = at == On.HEAD && headAt == 0; val out = at == On.HEAD && headAt == 1
             if (menu) { fill.color = Look.FOCUS; c.drawRect(0f, 40f, 79f, 116f, fill) } else if (out) { fill.color = Look.FOCUS; c.drawRect(603f, 40f, W, 116f, fill) }
-            fill.color = if (menu) Color.WHITE else colors.text; for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
-            fill.color = if (colors.bright) Color.WHITE else 0xFF191919.toInt(); c.drawRect(80f, 52f, 586f, 108f, fill)
+            val from = if (entries().isEmpty()) 14f else 80f
+            fill.color = if (menu) Color.WHITE else colors.text; if (from > 14f) for (i in -1..1) c.drawRect(23f, 78.5f + i * 9f, 57f, 81.5f + i * 9f, fill)
+            fill.color = if (colors.bright) Color.WHITE else 0xFF191919.toInt(); c.drawRect(from, 52f, 586f, 108f, fill)
             if (!out) { fill.color = colors.bandRule; c.drawRect(602f, 52f, 603f, 106f, fill) }
             cancel.color = if (out) Color.WHITE else Look.ACCENT; c.drawText("Cancel", 701f, 90f, cancel)
             return
@@ -349,10 +350,11 @@ abstract class ListPage(context: Context) : Page(context) {
     fun selectMore(from: String?) {
         if (picking != null) return
         picking = "on"
-        val f = pick ?: Foot(context).also { it.dark = true; it.onDots = { pages.menu.open(Held(if (ticks.isEmpty()) "No items selected" else if (ticks.size == 1) "1 item selected" else "${ticks.size} items selected", "", picked(ticks.toSet()).map(::ends)), emptyList()) }; pick = it; addView(it, LayoutParams(W.toInt(), Foot.TALL).apply { topMargin = (H - Foot.TALL).toInt() }) }
+        val f = pick ?: Foot(context).also { it.dark = true; it.onDots = { pages.menu() }; pick = it; addView(it, LayoutParams(W.toInt(), Foot.TALL).apply { topMargin = (H - Foot.TALL).toInt() }) }
         f.visibility = VISIBLE; f.translationY = 96f
         from?.let(::tick); picks(); rise.go(1f, 230f)
     }
+    override fun chosen() = if (picking == null) null else Held(if (ticks.isEmpty()) "No items selected" else if (ticks.size == 1) "1 item selected" else "${ticks.size} items selected", "", picked(ticks.toSet()).map(::ends))
     private fun ends(a: Act) = Act(a.name, a.icon, a.letter, a.on, a.last) { a.run(); selectNone() }
     private fun picks() = pick?.set { row = listOf(Act("Cancel", "cancel") { selectNone() }) + picked(ticks.toSet()).filter { !it.last }.take(2).map(::ends); dots = true; start = Foot.Start.NONE }
     fun selectNone() {
@@ -376,7 +378,7 @@ abstract class ListPage(context: Context) : Page(context) {
     // ---- Search
 
     /** The search field's x, y, width and height, and whether the bottom bar stays visible. */
-    protected open val place = intArrayOf(94, 52, 480, 56)
+    protected open val place get() = if (entries().isEmpty()) intArrayOf(28, 52, 546, 56) else intArrayOf(94, 52, 480, 56)
     protected open val footStays get() = false
     protected open val hint = "Search"
     protected var field: Field? = null

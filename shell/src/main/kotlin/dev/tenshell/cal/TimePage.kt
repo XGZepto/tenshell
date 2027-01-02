@@ -2,7 +2,9 @@ package dev.tenshell.cal
 
 import android.content.Context
 import android.graphics.Canvas
+import dev.tenshell.kit.Amount
 import dev.tenshell.kit.Desk
+import dev.tenshell.kit.Drop
 import dev.tenshell.kit.Foot
 import dev.tenshell.kit.FormPage
 import dev.tenshell.kit.Gap
@@ -27,8 +29,8 @@ class TimePage(context: Context, private var d: Draft, private val id: Long?, pr
     init { foot.set { start = Foot.Start.BACK; onStart = { pages.back() } } }
 
     private val strip = Strip({ d }, { a, b -> set(d.copy(from = a, to = b)) }, { near })
-    private val starts = Moment("Event Starts", { d.all }, { d.from }) { set(d.copy(from = it, to = it.plusSeconds(Duration.between(d.from, d.to).seconds))) }
-    private val ends = Moment("Event Ends", { d.all }, { if (d.all) d.to.minusDays(1) else d.to }, { d.from }) { set(d.copy(to = maxOf(if (d.all) it.plusDays(1) else it, if (d.all) d.from.plusDays(1) else d.from))) }
+    private val starts = moment("Event Starts", { d.all }, { d.from }) { set(d.copy(from = it, to = it.plusSeconds(Duration.between(d.from, d.to).seconds))) }
+    private val ends = moment("Event Ends", { d.all }, { if (d.all) d.to.minusDays(1) else d.to }, { d.from }) { set(d.copy(to = maxOf(if (d.all) it.plusDays(1) else it, if (d.all) d.from.plusDays(1) else d.from))) }
     private val spans get() = (SPANS + Duration.between(d.from, d.to).toMinutes()).distinct().sorted()
     private val length = Drop("Duration", { spans.map(Words::span) }, { spans.indexOf(Duration.between(d.from, d.to).toMinutes()) }) { set(d.copy(to = d.from.plusMinutes(spans[it]))) }
     private val whole = Switch("All Day", d.all) { on ->
@@ -43,7 +45,7 @@ class TimePage(context: Context, private var d: Draft, private val id: Long?, pr
     private val on get() = listOf("Day ${day.dayOfMonth}", Rule.PLACES[Rule.placeOf(day) - 1].replaceFirstChar { it.uppercase() } + " " + Words.weekday(day))
     private val month = Drop("On", { on }, { if ((rule?.place ?: 0) == 0) 0 else 1 }) { n -> rule?.copy(place = if (n == 0) 0 else Rule.placeOf(day), weekday = if (n == 0) null else day.dayOfWeek)?.let(::change) }
     private val finish = Drop("Repetition Ends", { ENDS }, { rule?.let { if (it.until != null) 2 else if (it.count > 0) 1 else 0 } ?: 0 }) { n -> rule?.copy(count = if (n == 1) 10 else 0, until = if (n == 2) day.plusMonths(1) else null)?.let(::change); lay() }
-    private val until = Moment("Until", { true }, { (rule?.until ?: day).atStartOfDay() }) { t -> rule?.copy(until = maxOf(t.toLocalDate(), day))?.let(::change) }
+    private val until = moment("Until", { true }, { (rule?.until ?: day).atStartOfDay() }) { t -> rule?.copy(until = maxOf(t.toLocalDate(), day))?.let(::change) }
 
     private fun change(r: Rule) = set(d.copy(rule = r))
     private fun set(to: Draft) {

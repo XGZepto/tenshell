@@ -9,6 +9,7 @@ It replaces these parts of Android:
 - Hub, with Peek and message previews
 - Keyboard, with word prediction in five languages
 - Phone, Messages, Contacts and Email
+- Calendar, Camera, Clock and Calculator
 
 TenShell is written in Kotlin and contains no BlackBerry files. It uses free icons and fonts. You can add the original
 BlackBerry icons, font and wallpapers from your own copy of BlackBerry 10. See [Original BlackBerry assets](#original-blackberry-assets).
@@ -132,6 +133,23 @@ Swipe sideways to change the day or week, and up or down to change the month. Ta
 | S | Search |
 | E, Backspace | Edit or delete the highlighted event |
 
+## Clock
+
+The clock has four tabs in its side panel: alarm clock, world clock, stopwatch and timer.
+
+Each alarm is a dot on the ring of the clock, red for the morning and blue for the afternoon. Drag a dot to change the time. Drag the handle of the timer to set it; a full turn is an hour.
+
+Alarms ring while the phone is locked and after a restart, before the PIN is entered. An alarm that nobody stops ends after ten minutes and shows up in the Hub. The clock also takes alarms and timers from the assistant and other apps.
+
+| Key | Action |
+| --- | --- |
+| C | Add an alarm or a city |
+| L | Alarm list, or a lap on the stopwatch |
+| Space | Starts or stops the stopwatch or the timer |
+| R | Resets the stopwatch or the timer |
+| E | Sets the time of the timer |
+| Backspace | Deletes the highlighted alarm or city |
+
 ## Camera
 
 The camera follows the BlackBerry Classic. The picture fills the screen, and the keys do the work.
@@ -162,4 +180,5 @@ delete it. Codes are read automatically, and a bar at the top offers to open the
 - [Phosphor Icons](licenses/Phosphor.txt): MIT License
 - [ZXing](licenses/ZXing.txt): Apache License 2.0
 - Android Mail (Eclipse Angus): Eclipse Public License 2.0
+- World map: [Natural Earth](https://www.naturalearthdata.com), public domain
 - Word lists: see [NOTICE](shell/src/main/assets/words/NOTICE)
