@@ -11,12 +11,11 @@
     <dimen name="mtrl_shape_corner_size_medium_component">2dp</dimen>
     <dimen name="mtrl_shape_corner_size_small_component">2dp</dimen>
     <dimen name="list_item_default_corner_radius">0dp</dimen>
-    <!-- The open tab is accent, without a pill behind it. -->
-    <dimen name="m3_bottom_nav_item_active_indicator_height">0dp</dimen>
-    <dimen name="m3_bottom_nav_item_active_indicator_width">0dp</dimen>
-    <dimen name="m3_bottom_nav_item_expanded_active_indicator_height">0dp</dimen>
-    <dimen name="m3_comp_nav_bar_item_vertical_active_indicator_width">0dp</dimen>
-    <dimen name="m3_comp_nav_bar_item_vertical_active_indicator_height">0dp</dimen>
+    <!-- The bar is flat. The open tab is accent, without a pill behind it. -->
+    <dimen name="m3_comp_nav_bar_container_elevation">0dp</dimen>
+    <string name="shrug" translatable="false"></string>
     <attr name="cornerSize" format="dimension|fraction" />
     <style name="ShapeAppearance.M3.Sys.Shape.Corner.Full" parent=""><item name="cornerSize">2dp</item></style>
+    <style name="Widget.Material3.BottomNavigationView.ActiveIndicator" parent=""><item name="android:height">32dp</item><item name="android:width">56dp</item><item name="android:color">@android:color/transparent</item></style>
+    <style name="Widget.Material3Expressive.BottomNavigationView.ActiveIndicator" parent=""><item name="android:height">32dp</item><item name="android:width">56dp</item><item name="android:color">@android:color/transparent</item></style>
 </resources>

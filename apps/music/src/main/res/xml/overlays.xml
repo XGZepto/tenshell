@@ -4,12 +4,10 @@
     <item target="attr/cornerSize" value="@attr/cornerSize" />
     <item target="color/m3_navigation_bar_item_with_indicator_icon_tint" value="@color/m3_navigation_bar_item_with_indicator_icon_tint" />
     <item target="color/m3_navigation_bar_item_with_indicator_label_tint" value="@color/m3_navigation_bar_item_with_indicator_label_tint" />
+    <item target="color/m3expressive_bottom_nav_item_icon_tint" value="@color/m3expressive_bottom_nav_item_icon_tint" />
+    <item target="color/m3expressive_bottom_nav_item_label_tint" value="@color/m3expressive_bottom_nav_item_label_tint" />
     <item target="dimen/list_item_default_corner_radius" value="@dimen/list_item_default_corner_radius" />
-    <item target="dimen/m3_bottom_nav_item_active_indicator_height" value="@dimen/m3_bottom_nav_item_active_indicator_height" />
-    <item target="dimen/m3_bottom_nav_item_active_indicator_width" value="@dimen/m3_bottom_nav_item_active_indicator_width" />
-    <item target="dimen/m3_bottom_nav_item_expanded_active_indicator_height" value="@dimen/m3_bottom_nav_item_expanded_active_indicator_height" />
-    <item target="dimen/m3_comp_nav_bar_item_vertical_active_indicator_height" value="@dimen/m3_comp_nav_bar_item_vertical_active_indicator_height" />
-    <item target="dimen/m3_comp_nav_bar_item_vertical_active_indicator_width" value="@dimen/m3_comp_nav_bar_item_vertical_active_indicator_width" />
+    <item target="dimen/m3_comp_nav_bar_container_elevation" value="@dimen/m3_comp_nav_bar_container_elevation" />
     <item target="dimen/m3_sys_shape_corner_value_extra_extra_large" value="@dimen/m3_sys_shape_corner_value_extra_extra_large" />
     <item target="dimen/m3_sys_shape_corner_value_extra_large" value="@dimen/m3_sys_shape_corner_value_extra_large" />
     <item target="dimen/m3_sys_shape_corner_value_extra_large_increased" value="@dimen/m3_sys_shape_corner_value_extra_large_increased" />
@@ -21,5 +19,8 @@
     <item target="dimen/mtrl_shape_corner_size_large_component" value="@dimen/mtrl_shape_corner_size_large_component" />
     <item target="dimen/mtrl_shape_corner_size_medium_component" value="@dimen/mtrl_shape_corner_size_medium_component" />
     <item target="dimen/mtrl_shape_corner_size_small_component" value="@dimen/mtrl_shape_corner_size_small_component" />
+    <item target="string/shrug" value="@string/shrug" />
     <item target="style/ShapeAppearance.M3.Sys.Shape.Corner.Full" value="@style/ShapeAppearance.M3.Sys.Shape.Corner.Full" />
+    <item target="style/Widget.Material3.BottomNavigationView.ActiveIndicator" value="@style/Widget.Material3.BottomNavigationView.ActiveIndicator" />
+    <item target="style/Widget.Material3Expressive.BottomNavigationView.ActiveIndicator" value="@style/Widget.Material3Expressive.BottomNavigationView.ActiveIndicator" />
 </overlay>
