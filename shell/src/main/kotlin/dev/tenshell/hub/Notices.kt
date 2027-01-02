@@ -100,8 +100,8 @@ class Notices : NotificationListenerService() {
             Notification.CATEGORY_REMINDER, Notification.CATEGORY_EVENT -> n.packageName !in clocks && !n.isOngoing && importance(n) >= 3
             else -> n.packageName in calendars && !n.isOngoing && importance(n) >= 3
         }
-        /** Not every calendar app marks its notifications as events. */
-        private val calendars by lazy { live?.packageManager?.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() }
+        /** Not every calendar app marks its notifications as events. Ours does, and its other notifications are not events. */
+        private val calendars by lazy { live?.packageManager?.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() - "dev.tenshell" }
         /** Clock apps also announce upcoming and snoozed alarms. Those only go to the Hub. */
         private val clocks by lazy { live?.packageManager?.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0)?.map { it.activityInfo.packageName }?.toSet().orEmpty() - "dev.tenshell" }
         fun due() = all().filter(::isDue)
