@@ -58,7 +58,7 @@ object Post {
 
     // A sleeping phone may miss new mail on an open connection, so the connection is checked regularly.
     private fun alarm() = app.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 15 * 60_000L, PendingIntent.getBroadcast(app, 0, Intent(app, PostReceiver::class.java), PendingIntent.FLAG_IMMUTABLE))
-    fun tick(c: Context) { start(c); alarm(); for (b in men.values) { b.look(); b.tryLine() } }
+    fun tick(c: Context) { start(c); alarm(); if (online) for (b in men.values) b.check() }
 
     /** Holds a wake lock while downloading. */
     private fun <T> awake(run: () -> T): T { val w = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tenshell:mail"); w.acquire(120_000); try { return run() } finally { if (w.isHeld) w.release() } }
@@ -149,19 +149,25 @@ object Post {
         private var wait = 15L
 
         private fun wire(n: Int): Wire = wires[n] ?: store.box(box)!!.let { b -> Wire.to(app, b.user, store.secret(box), b.incoming, b.outgoing) }.also { wires[n] = it }
-        /** Retries once on a new connection if the old one has dropped. */
-        private fun <T> on(n: Int, run: Wire.() -> T): T = try { wire(n).run() } catch (e: Exception) {
+        /** Retries once on a new connection if the old one has dropped. A server that can't be reached is not tried twice. */
+        private fun <T> on(n: Int, run: Wire.() -> T): T { val kept = wires[n] != null; return try { wire(n).run() } catch (e: Exception) {
             wires[n]?.close(); wires[n] = null
-            if (e is javax.mail.AuthenticationFailedException || e is SendFailedException || e is javax.mail.MessageRemovedException || over || !online) throw e
+            if (!kept || e is javax.mail.AuthenticationFailedException || e is SendFailedException || e is javax.mail.MessageRemovedException || over || !online) throw e
             wire(n).run()
-        }
+        } }
         private var shut = arrayOfNulls<java.util.concurrent.ScheduledFuture<*>>(2)
         private fun rest(n: Int) { shut[n]?.cancel(false); shut[n] = (if (n == 0) far else close).schedule({ wires[n]?.close(); wires[n] = null }, 90, TimeUnit.SECONDS) }
 
         fun near(run: Wire.() -> Unit) { if (!over) close.execute { try { awake { on(1, run) } } catch (e: Exception) { Log.w(TAG, "mail", e) }; rest(1) } }
         fun stop() { over = true; watch?.end(); far.shutdown(); close.shutdown(); Thread { for (w in wires) w?.close() }.start(); men.remove(box, this) }
         fun wake() { watch = Watch().also { it.start() }; look() }
-        fun again() { wait = 15L; watch?.again(); look() }
+        /** After a change of network. The waiting connection syncs when it is back. */
+        fun again() { wait = 15L; watch?.again(); if (store.box(box)?.push != true) look() }
+        /** The regular check. A mailbox with a working connection hears of new mail by itself, so it is synced only now and then. */
+        fun check() { if (store.box(box)?.push != true || SystemClock.elapsedRealtime() - synced > 2 * 3_600_000L) look(); watch?.test() }
+        @Volatile private var synced = 0L
+        /** Keeps the phone awake while the waiting connection is tested and replaced. */
+        private val hold = app.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "tenshell:mail line").apply { setReferenceCounted(false) }
         fun look() { do_("inbox") { sync() } }
         fun work() { do_("jobs") { jobs() } }
         fun folder(f: Shelved) = do_("folder ${f.id}") { folder(this, f) }
@@ -171,10 +177,10 @@ object Post {
             if (over || !asked.add(what)) return
             far.execute {
                 asked -= what; busy += box; say()
-                try { awake { on(0) { jobs(); run() } }; wait = 15L; if (store.trouble(box, "")) say() } catch (e: Exception) {
+                try { awake { on(0) { jobs(); run() } }; wait = 15L; if (what == "inbox") synced = SystemClock.elapsedRealtime(); if (store.trouble(box, "")) say() } catch (e: Exception) {
                     Log.w(TAG, "mail $what: $e"); val why = Wire.why(e)
                     if (online && !over) { if (why != "Not Connected") store.trouble(box, why); if (why != "Password Required") { far.schedule({ do_(what, run) }, wait, TimeUnit.SECONDS); wait = minOf(wait * 2, 900) } }
-                } finally { busy -= box; say(); rest(0) }
+                } finally { busy -= box; say(); rest(0); if (what == "inbox") hold.release() }
             }
         }
 
@@ -245,22 +251,28 @@ object Post {
                 while (!over) {
                     val b = store.box(box) ?: return
                     if (!b.push || !online || b.trouble == "Password Required") { nap(3_600_000); continue }
+                    var up = false
                     try {
                         val w = Wire.to(app, b.user, store.secret(box), b.incoming, b.outgoing, true); line = w; val f = w.folder("INBOX"); in_ = f
                         f.addMessageCountListener(object : MessageCountAdapter() { override fun messagesAdded(e: MessageCountEvent) = look(); override fun messagesRemoved(e: MessageCountEvent) = look() })
-                        f.addMessageChangedListener(MessageChangedListener { look() }); look(); pause = 15_000L
+                        f.addMessageChangedListener(MessageChangedListener { look() }); look(); pause = 15_000L; up = true
                         while (!over && f.isOpen) f.idle(true)
-                    } catch (e: Exception) { if (!over) Log.w(TAG, "mail watch: $e") } finally { in_ = null; line?.close() }
+                    } catch (e: Exception) { if (!over) Log.w(TAG, "mail watch: $e"); if (!up) hold.release() } finally { in_ = null; line?.close() }
                     if (!over) { nap(pause); pause = minOf(pause * 2, 900_000) }
                 }
             }
-            private fun nap(ms: Long) = synchronized(lock) { try { lock.wait(ms) } catch (e: InterruptedException) {} }
+            private var hurry = false
+            private fun nap(ms: Long) = synchronized(lock) { try { if (!hurry) lock.wait(ms) } catch (e: InterruptedException) {}; hurry = false }
+            private fun hurry() = synchronized(lock) { hurry = true; lock.notifyAll() }
             /** Tests the connection and replaces it if it is dead. */
-            fun try_() { val f = in_ ?: return again(); val t = Thread { try { f.doCommand { p -> p.simpleCommand("NOOP", null); null } } catch (e: Exception) { line?.close() } }; t.start(); close.schedule({ if (t.isAlive) line?.close() }, 25, TimeUnit.SECONDS) }
-            fun again() { pause = 15_000L; if (in_ != null) Thread { line?.close() }.start(); synchronized(lock) { lock.notifyAll() } }
+            fun test() {
+                hold.acquire(20_000); val f = in_ ?: return hurry()
+                val late = close.schedule({ hurry(); line?.close() }, 10, TimeUnit.SECONDS)
+                Thread { try { f.doCommand { p -> p.simpleCommand("NOOP", null); null }; if (late.cancel(false)) hold.release() } catch (e: Exception) { late.cancel(false); hurry(); line?.close() } }.start()
+            }
+            fun again() { pause = 15_000L; if (in_ != null) Thread { line?.close() }.start(); hurry() }
             fun end() { Thread { line?.close() }.start(); synchronized(lock) { lock.notifyAll() } }
         }
-        fun tryLine() = watch?.try_()
     }
 }
 

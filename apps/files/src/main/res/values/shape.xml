@@ -1,0 +1,5 @@
+<!-- Square corners in Files. -->
+<resources>
+    <dimen name="grid_item_radius">0dp</dimen>
+    <dimen name="search_chip_radius">0dp</dimen>
+</resources>

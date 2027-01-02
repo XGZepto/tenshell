@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/map.py. -->
+<overlay>
+    <item target="dimen/grid_item_radius" value="@dimen/grid_item_radius" />
+    <item target="dimen/search_chip_radius" value="@dimen/search_chip_radius" />
+</overlay>

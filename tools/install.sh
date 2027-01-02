@@ -11,7 +11,6 @@ rro=$here/recents/build/outputs/apk/release/recents-release.apk
 bar=$here/bar/build/outputs/apk/release/bar-release.apk
 pad=$here/pad/build/outputs/apk/release/pad-release.apk
 sizes=$here/sizes/build/outputs/apk/release/sizes-release.apk
-music=$here/apps/music/build/outputs/apk/release/music-release.apk
 look=$here/look/build/outputs/apk/release/look-release.apk
 $A wait-for-device; $A root >/dev/null; sleep 2; $A wait-for-device
 apps="com.google.android.youtube com.netflix.mediaclient org.videolan.vlc tv.danmaku.bili com.amazon.avod.thirdpartyclient com.disney.disneyplus tv.twitch.android.app com.google.android.videos"
@@ -24,7 +23,7 @@ case ${1:-all} in
 quick) $A install -r -d "$apk"; allow; upright; exit;;
 undo)
 	$A shell "wm set-ignore-orientation-request reset; for p in $apps; do am compat reset FORCE_NON_RESIZE_APP \$p >/dev/null; done"
-	$A remount >/dev/null; $A shell 'pm uninstall dev.tenshell; settings delete secure enabled_accessibility_services; settings put global heads_up_notifications_enabled 1; ime reset; pm enable com.android.dialer/.main.impl.MainActivity; pm enable com.android.contacts; pm enable org.lineageos.aperture; pm enable com.android.calculator2; pm enable org.lineageos.etar; pm enable com.android.deskclock; pm enable org.lineageos.glimpse; pm enable com.android.messaging; for f in /system/etc/fonts.xml /system/etc/font_fallback.xml /product/etc/fonts_customization.xml; do [ ! -f $f.before ] || mv $f.before $f; done; rm -f /system/fonts/TenShellSans-*.ttf /product/fonts/TenShellSans-*.ttf; rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop; sed -i "/region_sampling/d" /vendor/build.prop; settings put system font_scale 1.0; for n in 1 2 3 4 5 6 7 8 9; do sed -i -E "s/^key $((n+1)) .*/key $((n+1))     $n/" /vendor/usr/keylayout/Q25_keyboard.kl; done'
+	$A remount >/dev/null; $A shell 'pm uninstall dev.tenshell; settings delete secure enabled_accessibility_services; settings put global heads_up_notifications_enabled 1; ime reset; pm enable com.android.dialer/.main.impl.MainActivity; pm enable com.android.contacts; pm enable org.lineageos.aperture; pm enable com.android.calculator2; pm enable org.lineageos.etar; pm enable com.android.deskclock; pm enable org.lineageos.glimpse; pm enable com.android.messaging; for f in /system/etc/fonts.xml /system/etc/font_fallback.xml /product/etc/fonts_customization.xml; do [ ! -f $f.before ] || mv $f.before $f; done; rm -f /system/fonts/TenShellSans-*.ttf /product/fonts/TenShellSans-*.ttf; rm -rf /system_ext/priv-app/TenShell /system_ext/overlay/TenShell*.apk /product/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; sed -i "s/^ro.sf.lcd_density=.*/ro.sf.lcd_density=193/" /vendor/build.prop; sed -i "/region_sampling/d" /vendor/build.prop; settings put system font_scale 1.0; for n in 1 2 3 4 5 6 7 8 9; do sed -i -E "s/^key $((n+1)) .*/key $((n+1))     $n/" /vendor/usr/keylayout/Q25_keyboard.kl; done'
 	$A reboot; exit;;
 esac
 if ! $A remount 2>&1 | tee /dev/stderr | grep -qi "remount succeeded"; then
@@ -34,7 +33,8 @@ $A shell 'mkdir -p /system_ext/priv-app/TenShell /system_ext/overlay'
 $A push "$apk" /system_ext/priv-app/TenShell/TenShell.apk
 $A push "$rro" /system_ext/overlay/TenShellRecents.apk
 $A push "$sizes" /system_ext/overlay/TenShellSizes.apk
-$A push "$music" /system_ext/overlay/TenShellMusic.apk
+# These apps accept changes only from the product partition.
+for a in files music permissions recorder; do $A push "$here/apps/$a/build/outputs/apk/release/$a-release.apk" "/product/overlay/TenShellApp-$a.apk"; done
 $A push "$look" /system_ext/overlay/TenShellLook.apk
 $A push "$bar" /system_ext/overlay/TenShellBar.apk
 $A push "$pad" /system_ext/overlay/TenShellPad.apk
@@ -66,7 +66,7 @@ $A shell 'sed -i "/region_sampling/d" /vendor/build.prop; printf "debug.sf.regio
 # Map these codes to the same letters, so that the lock has no effect.
 $A shell 'k=/vendor/usr/keylayout/Q25_keyboard.kl; sed -i -E "s/^key 172 .*/key 172   ENDCALL/; s/^key 580 .*/key 580   MENU/" $k
 n=2; for l in W E R S D F Z X C; do sed -i -E "s/^key $n .*/key $n     $l/" $k; n=$((n+1)); done'
-$A shell 'chmod 755 /system_ext/priv-app/TenShell; chmod 644 /system_ext/priv-app/TenShell/TenShell.apk /system_ext/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; restorecon -R /system_ext/priv-app/TenShell /system_ext/overlay /system_ext/etc/permissions'
+$A shell 'chmod 755 /system_ext/priv-app/TenShell; chmod 644 /system_ext/priv-app/TenShell/TenShell.apk /system_ext/overlay/TenShell*.apk /product/overlay/TenShell*.apk /system_ext/etc/permissions/privapp-permissions-tenshell.xml; restorecon -R /system_ext/priv-app/TenShell /system_ext/overlay /product/overlay /system_ext/etc/permissions'
 $A reboot; sleep 5; $A wait-for-device; up; $A root >/dev/null; sleep 2; $A wait-for-device
 # Replace the copy from an earlier quick install.
 $A install -r -d "$apk"

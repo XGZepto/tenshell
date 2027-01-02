@@ -38,8 +38,8 @@ class Wire(private val user: String, private val secret: String, private val inc
     /** For token sign-in, gets a new token in place of a rejected one. */
     private val renew: ((String?) -> String)? = null) : AutoCloseable {
     /** Checks that the certificate matches the host name, which the mail library does not do by default. */
-    private class Sure(private val by: SSLSocketFactory) : SSLSocketFactory() {
-        private fun java.net.Socket.sure() = apply { (this as SSLSocket).sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" } }
+    private inner class Sure(private val by: SSLSocketFactory) : SSLSocketFactory() {
+        private fun java.net.Socket.sure() = mine().apply { (this as SSLSocket).sslParameters = sslParameters.apply { endpointIdentificationAlgorithm = "HTTPS" } }
         override fun createSocket() = by.createSocket().sure()
         override fun createSocket(s: java.net.Socket?, host: String?, port: Int, close: Boolean) = by.createSocket(s, host, port, close).sure()
         override fun createSocket(host: String?, port: Int) = by.createSocket(host, port).sure()
@@ -49,12 +49,22 @@ class Wire(private val user: String, private val secret: String, private val inc
         override fun getDefaultCipherSuites(): Array<String> = by.defaultCipherSuites
         override fun getSupportedCipherSuites(): Array<String> = by.supportedCipherSuites
     }
+    private val sockets = java.util.concurrent.CopyOnWriteArrayList<java.net.Socket>()
+    private fun java.net.Socket.mine() = apply { sockets.removeAll { it.isClosed }; sockets += this }
+    /** Plain connections, as the start of StartTLS. */
+    private inner class Open(private val by: javax.net.SocketFactory) : javax.net.SocketFactory() {
+        override fun createSocket() = by.createSocket().mine()
+        override fun createSocket(host: String?, port: Int) = by.createSocket(host, port).mine()
+        override fun createSocket(host: String?, port: Int, l: java.net.InetAddress?, lp: Int) = by.createSocket(host, port, l, lp).mine()
+        override fun createSocket(host: java.net.InetAddress?, port: Int) = by.createSocket(host, port).mine()
+        override fun createSocket(host: java.net.InetAddress?, port: Int, l: java.net.InetAddress?, lp: Int) = by.createSocket(host, port, l, lp).mine()
+    }
     private val session: Session = Session.getInstance(Properties().apply {
         fun set(p: String, at: Place) {
-            put("mail.$p.host", at.host); put("mail.$p.port", "${at.port}"); put("mail.$p.connectiontimeout", "20000"); put("mail.$p.writetimeout", "60000")
+            put("mail.$p.host", at.host); put("mail.$p.port", "${at.port}"); put("mail.$p.connectiontimeout", "10000"); put("mail.$p.writetimeout", "60000")
             // A connection that waits for new mail may be silent for a long time.
-            if (!patient || p == "smtp") put("mail.$p.timeout", "60000")
-            if (at.safe == Safe.TLS) put("mail.$p.ssl.enable", "true")
+            if (!patient || p == "smtp") put("mail.$p.timeout", "30000")
+            if (at.safe == Safe.TLS) put("mail.$p.ssl.enable", "true") else put("mail.$p.socketFactory", Open(javax.net.SocketFactory.getDefault()))
             if (at.safe == Safe.START) { put("mail.$p.starttls.enable", "true"); put("mail.$p.starttls.required", "true") }
             put("mail.$p.ssl.checkserveridentity", "true"); put("mail.$p.ssl.socketFactory", Sure(SSLSocketFactory.getDefault() as SSLSocketFactory)); put("mail.$p.ssl.protocols", "TLSv1.2 TLSv1.3")
         }
@@ -77,7 +87,11 @@ class Wire(private val user: String, private val secret: String, private val inc
         val s = store(); open?.let { if (it.fullName == path && it.isOpen) return it; try { if (it.isOpen) it.close(false) } catch (e: Exception) {} }
         return (s.getFolder(path) as IMAPFolder).also { try { it.open(Folder.READ_WRITE) } catch (e: javax.mail.ReadOnlyFolderException) { it.open(Folder.READ_ONLY) }; open = it }
     }
-    override fun close() { try { open?.forceClose() } catch (e: Exception) {}; open = null; try { store?.close() } catch (e: Exception) {}; store = null }
+    /**
+     * Ends the connection from any thread, also while another one waits for the server. The sockets go first:
+     * the mail library's own close waits for an answer, which a dead connection never gives.
+     */
+    override fun close() { for (k in sockets) try { k.close() } catch (e: Exception) {}; sockets.clear(); try { open?.forceClose() } catch (e: Exception) {}; open = null; try { store?.close() } catch (e: Exception) {}; store = null }
 
     fun shelves(): List<Shelf> {
         val all = (store().defaultFolder.list("*")).filterIsInstance<IMAPFolder>()

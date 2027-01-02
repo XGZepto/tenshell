@@ -1,0 +1,8 @@
+<resources>
+    <color name="ten_card">#FFFFFF</color>
+    <color name="ten_plate">#F0F0F0</color>
+    <color name="ten_press">#D9D9D9</color>
+    <color name="ten_gap">#E5E5E5</color>
+    <color name="ten_word">#323232</color>
+    <color name="ten_title">#262626</color>
+</resources>

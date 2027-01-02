@@ -1,6 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <application android:label="Chatter" android:icon="@android:drawable/sym_action_chat">
         <activity android:name=".Front" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter></activity>
         <receiver android:name=".Say" android:exported="true" />
@@ -9,6 +13,7 @@
         <receiver android:name=".Signed" android:exported="true" />
         <service android:name=".Keeper" android:exported="true"><intent-filter><action android:name="android.accounts.AccountAuthenticator" /></intent-filter><meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/keeper" /></service>
         <service android:name=".Syncer" android:exported="true"><intent-filter><action android:name="android.content.SyncAdapter" /></intent-filter><meta-data android:name="android.content.SyncAdapter" android:resource="@xml/syncer" /></service>
+        <activity android:name=".Ask" android:exported="true" />
         <activity android:name=".Plain" android:exported="true" android:theme="@android:style/Theme.DeviceDefault.DayNight" />
     </application>
 </manifest>

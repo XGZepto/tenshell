@@ -1,0 +1,113 @@
+<!-- Permission questions as BlackBerry dialogs: a square card, the text on the left, and buttons as wide as the card. In values-v37, as Android's own values are marked with a version. -->
+<resources>
+    <bool name="config_useMaterial3PermissionGrantDialog">false</bool>
+    <bool name="config_enableExpressiveDesignInRequestPermissionDialog">false</bool>
+    <style name="PermissionGrantDialog" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@color/ten_card</item>
+        <item name="android:layout_margin">16px</item>
+    </style>
+    <style name="PermissionGrantContent" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">24px</item>
+        <item name="android:paddingEnd">24px</item>
+        <item name="android:paddingTop">28px</item>
+        <item name="android:paddingBottom">30px</item>
+    </style>
+    <style name="PermissionGrantDescription" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="PermissionGrantTitleIcon" parent="">
+        <item name="android:layout_width">48px</item>
+        <item name="android:layout_height">48px</item>
+        <item name="android:layout_marginEnd">20px</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/ten_title</item>
+    </style>
+    <style name="PermissionGrantTitleMessage" parent="">
+        <item name="android:layout_width">0px</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">start</item>
+        <item name="android:paddingStart">18px</item>
+        <item name="android:textSize">34px</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ten_title</item>
+    </style>
+    <style name="PermissionGrantDetailMessage" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">20px</item>
+        <item name="android:gravity">start</item>
+        <item name="android:textSize">30px</item>
+        <item name="android:textColor">@color/ten_title</item>
+        <item name="android:textColorLink">#0092CC</item>
+    </style>
+    <style name="PermissionGrantButtonList" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@color/ten_gap</item>
+    </style>
+    <style name="PermissionGrantButton" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">80px</item>
+        <item name="android:layout_marginTop">2px</item>
+        <item name="android:background">@drawable/ten_button</item>
+        <item name="android:textColor">@color/ten_button_word</item>
+        <item name="android:textSize">32px</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:gravity">center</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:minHeight">0px</item>
+        <item name="android:paddingStart">12px</item>
+        <item name="android:paddingEnd">12px</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+    <style name="PermissionGrantButtonAllow" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowAll" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowForeground" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowOneTime" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowSelected" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDeny" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDontAllowMore" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonNoUpgrade" parent="PermissionGrantButton" />
+    <!-- The names Android uses for its newer looks. -->
+    <style name="PermissionGrantDialogMaterial3" parent="PermissionGrantDialog" />
+    <style name="PermissionGrantTitleIconMaterial3" parent="PermissionGrantTitleIcon" />
+    <style name="PermissionGrantTitleMessageExpressive" parent="PermissionGrantTitleMessage" />
+    <style name="PermissionGrantDetailMessageExpressive" parent="PermissionGrantDetailMessage" />
+    <style name="PermissionGrantButtonListMaterial3" parent="PermissionGrantButtonList" />
+    <style name="PermissionGrantButtonListExpressive" parent="PermissionGrantButtonList" />
+    <style name="PermissionGrantButtonTop" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonMiddle" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonBottom" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowAllMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowAllExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowForegroundMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowForegroundExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowOneTimeMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowOneTimeExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowSelectedMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonAllowSelectedExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDenyMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDenyExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDontAllowMoreMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonDontAllowMoreExpressive" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonNoUpgradeMaterial3" parent="PermissionGrantButton" />
+    <style name="PermissionGrantButtonNoUpgradeExpressive" parent="PermissionGrantButton" />
+</resources>
