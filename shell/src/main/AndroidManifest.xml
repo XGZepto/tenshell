@@ -50,6 +50,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.GET_ACCOUNTS_PRIVILEGED" />
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
@@ -157,6 +158,62 @@
             <meta-data android:name="com.android.settings.icon" android:resource="@drawable/tiles" />
             <meta-data android:name="com.android.settings.summary" android:value="Customize Quick Settings" />
         </activity>
+        <activity
+            android:name=".cal.CalendarActivity"
+            android:exported="true"
+            android:label="Calendar"
+            android:icon="@drawable/app_calendar"
+            android:launchMode="singleTask"
+            android:taskAffinity="dev.tenshell.cal"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/Home">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.APP_CALENDAR" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="com.android.calendar" android:pathPrefix="/time" />
+                <data android:mimeType="time/epoch" android:scheme="content" android:host="com.android.calendar" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".cal.EventActivity"
+            android:exported="true"
+            android:label="Calendar"
+            android:icon="@drawable/app_calendar"
+            android:taskAffinity=""
+            android:documentLaunchMode="always"
+            android:autoRemoveFromRecents="true"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|uiMode|density"
+            android:theme="@style/Home">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <action android:name="android.intent.action.INSERT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.item/event" />
+                <data android:mimeType="vnd.android.cursor.dir/event" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/calendar" />
+                <data android:mimeType="application/ics" />
+                <data android:mimeType="text/x-vcalendar" />
+            </intent-filter>
+        </activity>
+        <receiver android:name=".cal.Bell" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.EVENT_REMINDER" />
+                <data android:scheme="content" />
+            </intent-filter>
+        </receiver>
         <!-- The priority puts it before the phone's own camera app. -->
         <activity
             android:name=".calc.CalcActivity"
@@ -226,6 +283,7 @@
             android:name=".people.CardActivity"
             android:exported="true"
             android:taskAffinity=""
+            android:documentLaunchMode="always"
             android:autoRemoveFromRecents="true"
             android:label="Contacts"
             android:icon="@drawable/app_contacts"

@@ -145,13 +145,15 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
     private var x0 = 0f; private var y0 = 0f; private var from = 0f
     private var took = false; private var not = false
 
+    /** Where a page was going when a finger stopped it, or -1. */
+    private var bound = -1f; private var x1 = 0f
     override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
         if (!deep || menu.up || dialog.up) return false
         track(e)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 x0 = e.rawX; y0 = e.rawY; took = false; not = false
-                if (x.moving) { x.stop(); from = x.at; x0 += SLOP; took = true; return true }
+                if (x.moving) { bound = x.to; x.stop(); from = x.at; x1 = e.rawX; x0 += SLOP; took = true; return true }
             }
             MotionEvent.ACTION_MOVE -> {
                 val dx = e.rawX - x0; val dy = e.rawY - y0
@@ -177,8 +179,10 @@ class Pages(context: Context, first: Page, private val card: Boolean) : FrameLay
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 took = false
                 speed.computeCurrentVelocity(1)
-                val v = speed.xVelocity
-                if (e.actionMasked == MotionEvent.ACTION_UP && (v >= .4f || (v > -.4f && x.at > .42f * W))) { x.go(W, Glide.ms(W - x.at)) { drop() } }
+                val v = speed.xVelocity; val b = bound; bound = -1f
+                // A tap on a page that is still moving lets it go on.
+                if (b >= 0f && abs(e.rawX - x1) < SLOP) { if (b > 0f) x.go(W, Glide.ms(W - x.at)) { drop() } else x.go(0f, Glide.ms(x.at)) { rest() } }
+                else if (e.actionMasked == MotionEvent.ACTION_UP && (v >= .4f || (v > -.4f && x.at > .42f * W))) { x.go(W, Glide.ms(W - x.at)) { drop() } }
                 else x.go(0f, Glide.ms(x.at)) { rest() }
             }
         }

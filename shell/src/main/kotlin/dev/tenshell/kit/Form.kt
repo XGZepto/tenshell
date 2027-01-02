@@ -38,6 +38,9 @@ abstract class Part {
     open fun grab(x: Float, y: Float) = false
     open fun drag(by: Float) {}
     open fun let(speed: Float) {}
+    /** Return true to handle a sideways drag that starts here. */
+    open fun side(x: Float, y: Float) = false
+    open fun slid(by: Float) {}
     /** Handles a key while [stop] has focus. */
     open fun key(code: Int, stop: Stop) = false
     open fun step(now: Long) = false
@@ -56,6 +59,8 @@ abstract class FormPage(context: Context) : Page(context) {
     /** True when enough is filled in to save. */
     protected open val ready get() = true
     protected open val accept = "Save"
+    /** A title at the left instead of Cancel, the title and Save. Changes then apply at once. */
+    protected open val plain get() = false
     protected abstract fun save()
     /** True when there are unsaved changes. */
     protected open val changed get() = false
@@ -158,6 +163,7 @@ abstract class FormPage(context: Context) : Page(context) {
         if (more) postInvalidateOnAnimation()
     }
     private fun head(c: Canvas) {
+        if (plain) { title(c, Look.short(name, big.apply { typeface = Look.semibold }, 690f).toString()); return }
         super.head(c, TOP)
         val lamp = on == On.HEAD
         for (n in 0..if (accept.isEmpty()) 0 else 1) {
@@ -187,7 +193,7 @@ abstract class FormPage(context: Context) : Page(context) {
 
     private val speed = VelocityTracker.obtain()
     private var x0 = 0f; private var y0 = 0f; private var last = 0f
-    private var drags = false; private var not = false; private var by: Part? = null; private var mine: Part? = null
+    private var drags = false; private var not = false; private var by: Part? = null; private var mine: Part? = null; private var side: Part? = null; private var sideways = false; private var lastX = 0f
     private fun take(e: MotionEvent) { last = e.rawY; by = mine; drags = by == null }
     private fun partAt(y: Float) = live.firstOrNull { val t = it.y - scroll.at; y >= t && y < t + it.tall }
 
@@ -210,6 +216,7 @@ abstract class FormPage(context: Context) : Page(context) {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> if (!drags && clearAt(e.x, e.y)?.let { f -> hit = Stop(0f, 0f, 0f, 0f, key = f) { f.setText("") }; true } == true) {} else if (!drags && by == null) {
                 val p = partAt(e.y); val y = e.y - (p?.y ?: 0f) + scroll.at
+                side = p?.takeIf { it.side(e.x, y) }; sideways = false
                 hit = p?.stops?.firstOrNull { e.x >= it.x0 && e.x < it.x1 && y >= it.y0 && y < it.y1 }
                 pressed = hit?.takeIf { it.field == null }?.key; pressedAt = SystemClock.uptimeMillis(); if (hit?.held != null) postDelayed(hold, 500)
                 if (on != On.NONE) { on = On.NONE; foot.light(-1) }; invalidate()
@@ -217,7 +224,9 @@ abstract class FormPage(context: Context) : Page(context) {
             MotionEvent.ACTION_MOVE -> {
                 val dy = e.rawY - last
                 if (menus) { pages.menu.finger(e.rawX, e.rawY); return true }
-                if (by != null) { by!!.drag(dy); last = e.rawY }
+                if (sideways) { side!!.slid(e.rawX - lastX); lastX = e.rawX }
+                else if (by == null && !drags && side != null && abs(e.rawX - x0) > 12 && abs(e.rawX - x0) > abs(e.rawY - y0)) { sideways = true; lastX = e.rawX; pressed = null; hit = null }
+                else if (by != null) { by!!.drag(dy); last = e.rawY }
                 else if (drags) { scroll.drag(dy); last = e.rawY; pressed = null; hit = null }
                 else if (abs(e.rawY - y0) > 12) { take(e); pressed = null; hit = null }
                 else if (abs(e.rawX - x0) > 24) { pressed = null; hit = null }
@@ -238,7 +247,7 @@ abstract class FormPage(context: Context) : Page(context) {
     private fun track(e: MotionEvent) { if (e.actionMasked == MotionEvent.ACTION_DOWN) speed.clear(); val raw = MotionEvent.obtain(e).apply { offsetLocation(e.rawX - e.x, e.rawY - e.y) }; speed.addMovement(raw); raw.recycle() }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        val n = if (e.y in BAR..TOP) { if (e.x < 120f) 0 else if (e.x >= 600f) 1 else -1 } else -1
+        val n = if (!plain && e.y in BAR..TOP) { if (e.x < 120f) 0 else if (e.x >= 600f) 1 else -1 } else -1
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { pressed = if (n >= 0) "head$n" else null; pressedAt = SystemClock.uptimeMillis(); on = On.NONE }
             MotionEvent.ACTION_MOVE -> if (pressed != "head$n") pressed = null
@@ -278,7 +287,7 @@ abstract class FormPage(context: Context) : Page(context) {
     protected fun rest() { on = On.NONE; foot.light(-1) }
     /** The menu of the focused item. */
     override fun litActs() = lit?.second?.held?.invoke()
-    private fun toHead() { on = On.HEAD; headAt = if (ready) 1 else 0; pages.requestFocus(); invalidate() }
+    private fun toHead() { if (plain) return; on = On.HEAD; headAt = if (ready) 1 else 0; pages.requestFocus(); invalidate() }
 
     override fun key(code: Int, e: KeyEvent): Boolean {
         when (code) {
@@ -420,23 +429,17 @@ class Day(private val words: String, start: java.time.LocalDate?, private val go
     override val stops: List<Stop> get() = listOf(Stop(20f, 648f, 0f, 56f, key = this) { if (open) close() else { drop.go(1f, 150f) { form.reveal(this) } } }, Stop(650f, 706f, 0f, 56f, key = this to "gone") { gone(this) }) +
         if (drop.at == 1f) (0..2).map { n -> Stop(20f + 209f * n, 229f + 209f * n, 136f, 216f, key = this to n) { inside = if (inside == n) -1 else n } } else emptyList()
     fun close() { inside = -1; drop.go(0f, 150f) }
-    /** The wheel the trackpad is turning, or -1. */
-    private var inside = -1
-    private val wheels = Array(3) { Wheel() }
-    private var held = 0
-    private fun turned(n: Int, by: Int) { date = when (n) { 0 -> date.plusMonths(by.toLong()); 1 -> date.withDayOfMonth((date.dayOfMonth - 1 + by).mod(date.lengthOfMonth()) + 1); else -> date.plusYears(by.toLong()) } }
+    private val wheels = dateWheels(628f, { date }) { date = it }
+    private var inside by wheels::inside
 
-    override fun grab(x: Float, y: Float): Boolean { if (!open || y < 56f || x < 20f || x > 648f) return false; held = ((x - 20f) / 209f).toInt().coerceIn(0, 2); wheels[held].grab(); return true }
-    override fun drag(by: Float) { wheels[held].drag(by) { turned(held, it) }; form.invalidate() }
-    override fun let(speed: Float) { wheels[held].let(speed / 1000f); form.invalidate() }
-    override fun step(now: Long): Boolean { var more = false; for ((n, w) in wheels.withIndex()) more = w.step(now) { turned(n, it) } || more; return more }
+    override fun grab(x: Float, y: Float): Boolean { if (!open || y < 56f || x < 20f || x > 648f) return false; wheels.grab(x - 20f); return true }
+    override fun drag(by: Float) { wheels.drag(by); form.invalidate() }
+    override fun let(speed: Float) { wheels.let(speed); form.invalidate() }
+    override fun step(now: Long) = wheels.step(now)
     override fun key(code: Int, stop: Stop): Boolean {
         val n = (stop.key as? Pair<*, *>)?.second as? Int ?: return false
         if (inside != n) return false
-        when (code) {
-            android.view.KeyEvent.KEYCODE_DPAD_UP -> wheels[n].by(-1); android.view.KeyEvent.KEYCODE_DPAD_DOWN -> wheels[n].by(1)
-            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> { inside = -1; return false }; android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { inside = -1; return false }
-        }
+        if (!wheels.key(code)) { inside = -1; return false }
         form.invalidate(); return true
     }
 
@@ -450,24 +453,10 @@ class Day(private val words: String, start: java.time.LocalDate?, private val go
         Line.cross(c, form, this to "gone", y + 28f)
         if (drop.at == 0f) return
         c.save(); c.clipRect(20f, y + 56f, 648f, y + 56f + 240f * drop.at)
-        for (n in 0..2) {
-            val x = 20f + 209f * n; val top = y + 56f; val w = wheels[n]; val inUse = inside == n || w.moving || form.lights(this to n)
-            p.color = if (bright) 0xFFF3F3F3.toInt() else 0xFF191919.toInt(); c.drawRect(x, top, x + 209f, top + 240f, p)
-            p.color = if (inUse) Look.FOCUS else if (bright) 0xFFFAFAFA.toInt() else 0xFF0F0F0F.toInt(); c.drawRect(x, top + 80f, x + 209f, top + 160f, p)
-            for (i in -2..2) {
-                val mid = top + 120f + i * 80f - w.at; if (mid < top - 40f || mid > top + 280f) continue
-                val d = when (n) { 0 -> date.plusMonths(i.toLong()); 1 -> date.withDayOfMonth((date.dayOfMonth - 1 + i).mod(date.lengthOfMonth()) + 1); else -> date.plusYears(i.toLong()) }
-                val on = mid > top + 80f && mid < top + 160f; val note = if (!on) "" else when (n) { 0 -> d.format(java.time.format.DateTimeFormatter.ofPattern("MMMM")); 1 -> d.format(java.time.format.DateTimeFormatter.ofPattern("EEEE")); else -> "" }
-                number.color = if (on && inUse) Color.WHITE else form.colors.text
-                c.drawText("${when (n) { 0 -> d.monthValue; 1 -> d.dayOfMonth; else -> d.year }}", x + 104f, mid + if (note.isEmpty()) 10f else 0f, number)
-                if (note.isNotEmpty()) { small.color = if (inUse) 0xD0FFFFFF.toInt() else form.colors.second; c.drawText(note, x + 104f, mid + 25f, small) }
-            }
-            if (n > 0) { p.color = form.colors.bandRule; for (r in 0..2) c.drawRect(x - 1f, top + r * 80f + 20f, x + 1f, top + r * 80f + 60f, p) }
-        }
-        p.color = Look.ACCENT; c.drawRect(20f, y + 134f, 648f, y + 136f, p); c.drawRect(20f, y + 216f, 648f, y + 218f, p)
+        wheels.draw(c, 20f, y + 56f, bright, (0..2).firstOrNull { form.lights(this to it) } ?: -1)
         c.restore()
     }
-    private companion object { val name = Look.text(27.5f, Look.semibold, 0); val value = Look.text(27.2f, Look.regular, 0, Paint.Align.RIGHT); val number = Look.text(28f, Look.regular, 0, Paint.Align.CENTER); val small = Look.text(19f, Look.regular, 0, Paint.Align.CENTER) }
+    private companion object { val name = Look.text(27.5f, Look.semibold, 0); val value = Look.text(27.2f, Look.regular, 0, Paint.Align.RIGHT) }
 }
 
 /** BlackBerry 10 picker wheel. It follows the finger, spins on a fast flick and springs to a row. Rows are 80. */

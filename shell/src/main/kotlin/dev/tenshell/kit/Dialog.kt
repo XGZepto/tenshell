@@ -14,6 +14,17 @@ import dev.tenshell.system.Swipe
 import dev.tenshell.ui.Look
 import kotlin.math.max
 
+/** Something to choose with inside a dialog, in place of its text. */
+interface Inside {
+    val tall: Float
+    fun draw(c: Canvas, x: Float, y: Float)
+    /** A touch, with (x, y) from its own corner. */
+    fun touch(e: MotionEvent, x: Float, y: Float)
+    /** Return false to move on to the buttons. */
+    fun key(code: Int): Boolean
+    fun step(now: Long): Boolean
+}
+
 /** BlackBerry 10 question dialog, white in both themes. */
 class Dialog(context: Context) : View(context) {
     private var title = ""; private var text: StaticLayout? = null
@@ -29,12 +40,14 @@ class Dialog(context: Context) : View(context) {
     /** The last button is focused at first. With three buttons, the second one is. */
     fun ask(title: String, words: String, vararg acts: Act) {
         this.title = title; this.acts = acts.toList(); lit = if (acts.size == 3) 1 else acts.size - 1; pressed = -1
-        text = if (words.isEmpty()) null else StaticLayout.Builder.obtain(words, 0, words.length, body, 570).setLineSpacing(0f, 1.05f).build()
+        inside = null; text = if (words.isEmpty()) null else StaticLayout.Builder.obtain(words, 0, words.length, body, 570).setLineSpacing(0f, 1.05f).build()
         up = true; shown.set(0f); shown.go(1f, 200f, 50); invalidate()
     }
+    private var inside: Inside? = null; private var holds = false
+    fun ask(title: String, of: Inside, vararg acts: Act) { ask(title, "", *acts); inside = of; lit = -1 }
     fun dismiss() { if (!up) return; up = false; shown.go(0f, 170f, ease = Swipe::outQuad) }
 
-    private val tall get() = (text?.let { 95f + it.height + 34f } ?: 110f)
+    private val tall get() = inside?.let { 88f + it.tall } ?: (text?.let { 95f + it.height + 34f } ?: 110f)
     /** With three buttons, two are side by side and the third is below, as in BlackBerry 10. */
     private val rows get() = if (acts.size <= 2) 1 else acts.size - 1
     private val top get() = max(BAR_GAP, (720f - tall - rows * 82f) / 2 - 17f)
@@ -53,6 +66,7 @@ class Dialog(context: Context) : View(context) {
         if (up) c.scale(.7f + .3f * s, .7f + .3f * s, 360f, (y + end) / 2)
         c.drawRect(50f, y, 670f, end, shadow)
         c.drawText(title, 75f, y + 62f, head)
+        inside?.let { c.save(); c.clipRect(50f, y + 88f, 670f, y + 88f + it.tall); it.draw(c, 50f, y + 88f); c.restore(); if (it.step(System.nanoTime())) postInvalidateOnAnimation() }
         text?.let { c.save(); c.translate(75f, y + 95f); it.draw(c); c.restore() }
         fill.color = 0xFFE5E5E5.toInt(); c.drawRect(50f, y + tall, 670f, end, fill)
         for ((n, a) in acts.withIndex()) {
@@ -67,6 +81,10 @@ class Dialog(context: Context) : View(context) {
     private fun at(e: MotionEvent) = acts.indices.firstOrNull { val r = cell(it); e.x >= r[0] && e.x < r[2] && e.y >= r[1] && e.y < r[3] } ?: -1
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!up) return false
+        inside?.let { w ->
+            val y = e.y - top - 88f; if (e.actionMasked == MotionEvent.ACTION_DOWN) holds = e.x in 50f..670f && y >= 0 && y < w.tall
+            if (holds) { lit = -1; w.touch(e, e.x - 50f, y); invalidate(); return true }
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { pressed = at(e); if (pressed < 0 && (e.x < 50 || e.x > 670 || e.y < top || e.y > top + tall + rows * 82f)) dismiss() }
             MotionEvent.ACTION_MOVE -> if (at(e) != pressed) pressed = -1
@@ -78,6 +96,11 @@ class Dialog(context: Context) : View(context) {
     private fun run(n: Int) { val a = acts.getOrNull(n) ?: return; dismiss(); a.run() }
 
     fun key(code: Int, e: KeyEvent): Boolean {
+        val w = inside
+        if (w != null && code != KeyEvent.KEYCODE_BACK) {
+            if (lit < 0) { if (!w.key(code)) lit = if (acts.size == 3) 1 else acts.size - 1; invalidate(); return true }
+            if (code == KeyEvent.KEYCODE_DPAD_UP && lit < 2) { lit = -1; w.key(0); invalidate(); return true }
+        }
         when (code) {
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> lit = max(0, lit - 1)
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_DOWN -> lit = minOf(acts.size - 1, lit + 1)

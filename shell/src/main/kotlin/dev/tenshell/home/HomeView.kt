@@ -101,10 +101,11 @@ class HomeView(context: Context) : View(context) {
     }
 
     private fun bitmap(info: LauncherActivityInfo): Bitmap {
-        Look.appIcon(Own.picture(Own.id(info.componentName)))?.let { return if (info.componentName.packageName == "org.lineageos.etar") today(it) else it }
+        val calendar = Own.id(info.componentName).endsWith("/CalendarActivity")
+        Look.appIcon(Own.picture(Own.id(info.componentName)))?.let { return if (calendar) today(it) else it }
         val b = Bitmap.createBitmap(ICON, ICON, Bitmap.Config.ARGB_8888)
         info.getIcon(320).apply { setBounds(0, 0, ICON, ICON) }.draw(Canvas(b))
-        return b.copy(Bitmap.Config.HARDWARE, false)
+        return if (calendar) today(b) else b.copy(Bitmap.Config.HARDWARE, false)
     }
 
     /** The Calendar icon is blank, so today's date is drawn on it. */

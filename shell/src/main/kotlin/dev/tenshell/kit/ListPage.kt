@@ -128,8 +128,11 @@ abstract class ListPage(context: Context) : Page(context) {
     /** How far the rows are pushed down by a panel opened from the title. */
     protected open val drop get() = 0f
 
+    /** How far the rows are moved sideways by a swipe between pages of rows. */
+    protected open val across get() = 0f
+
     private fun list(c: Canvas) {
-        c.translate(0f, drop)
+        c.translate(across, drop)
         if (rows.isEmpty()) {
             none.color = colors.second
             c.drawText(if (searching && words.isNotBlank()) "No matches" else empty, W / 2, (top + foots) / 2, none); return
@@ -146,7 +149,7 @@ abstract class ListPage(context: Context) : Page(context) {
             rows[b].draw(c, this, top + minOf(0f, next), at == On.LIST && rows[b].key == lit)
         }
         line(c)
-        c.translate(0f, -drop)
+        c.translate(-across, -drop)
     }
 
     /** A row's vertical offset while other content makes room. */

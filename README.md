@@ -116,6 +116,22 @@ The calculator, tip and converter pages follow BlackBerry 10. Swipe the keys sid
 
 Type with the digits and signs printed on the letter keys. Enter works out the sum, and Backspace deletes. The trackpad moves between the keys.
 
+## Calendar
+
+The calendar has day, week, month and agenda views. It shows every calendar that Android syncs, including Google and work accounts, and calendars that are only on the phone. Choose the ones to show with Calendars in the menu.
+
+Swipe sideways to change the day or week, and up or down to change the month. Tap a free hour, then tap it again to add an event. Hold an event for its menu. Calendar files (.ics) open as an event to save.
+
+| Key | Action |
+| --- | --- |
+| M, W, D, A | Month, week, day, agenda |
+| T | Today |
+| N, P | Next, previous |
+| C | Add an event |
+| G | Go to a date |
+| S | Search |
+| E, Backspace | Edit or delete the highlighted event |
+
 ## Camera
 
 The camera follows the BlackBerry Classic. The picture fills the screen, and the keys do the work.
