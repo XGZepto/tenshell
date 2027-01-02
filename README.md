@@ -110,6 +110,25 @@ ringtone, notification and alarm volume separately. The BlackBerry key moves the
 
 The brightness slider is in Quick Settings, below the switches. Tap the sun icon for automatic brightness.
 
+## Camera
+
+The camera follows the BlackBerry Classic. The picture fills the screen, and the keys do the work.
+
+| Key | Action |
+| --- | --- |
+| Space or a volume key | Takes a picture. Hold to focus, and release to take it |
+| Trackpad click | Presses the highlighted button |
+| Trackpad left and right | Moves the highlight |
+| Trackpad up and down | Zooms |
+| BlackBerry key | Opens the settings |
+| S | Switches the camera |
+| V | Records a video |
+| P | Opens the last picture |
+| F, T, R, N, H, G | Flash, timer, aspect ratio, scene, HDR, grid lines |
+
+Tap the picture to focus there. Hold to lock the focus. Drag the small picture in the corner up to see it, share it or
+delete it. Codes are read automatically, and a bar at the top offers to open them.
+
 ## Limitations
 
 - Google may block email sign-in with the phone's Google account. Use an app password instead.
@@ -119,5 +138,6 @@ The brightness slider is in Quick Settings, below the switches. Tap the sun icon
 
 - [Source Sans 3](licenses/Source-Sans-3.md): SIL Open Font License 1.1
 - [Phosphor Icons](licenses/Phosphor.txt): MIT License
+- [ZXing](licenses/ZXing.txt): Apache License 2.0
 - Android Mail (Eclipse Angus): Eclipse Public License 2.0
 - Word lists: see [NOTICE](shell/src/main/assets/words/NOTICE)
